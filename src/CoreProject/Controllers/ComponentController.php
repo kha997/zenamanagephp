@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Controllers;
 
+use App\Support\ComponentTenantBoundary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Src\CoreProject\Models\Component;
@@ -14,6 +15,10 @@ use Src\Foundation\Utils\JSendResponse;
 
 /**
  * Controller xử lý các hoạt động CRUD cho Component
+ *
+ * OWN-2026-024 CMP-1: every action requires the canonical component.* permission AND stays inside the actor's tenant through
+ * the component's project. The boundary is checked BEFORE any try/catch so a foreign id is a plain 404 (like a missing one)
+ * and a missing permission a 403.
  * 
  * @package Src\CoreProject\Controllers
  */
@@ -37,8 +42,11 @@ class ComponentController
      */
     public function index(Request $request, string $projectId): JsonResponse
     {
+        $tenantId = ComponentTenantBoundary::authorize($request->user(), 'component.read');
+        ComponentTenantBoundary::assertProject($projectId, $tenantId);
+
         try {
-            $components = Component::where('project_id', $projectId)->get();
+            $components = ComponentTenantBoundary::scope(Component::query(), $tenantId)->where('project_id', $projectId)->get();
             return JSendResponse::success(ComponentResource::collection($components));
         } catch (\Throwable $e) {
             return JSendResponse::error('Không thể lấy danh sách components: ' . $e->getMessage());
@@ -54,12 +62,14 @@ class ComponentController
      */
     public function store(StoreComponentRequest $request, string $projectId): JsonResponse
     {
+        $tenantId = ComponentTenantBoundary::authorize($request->user(), 'component.create');
+        ComponentTenantBoundary::assertProject($projectId, $tenantId);
+
         try {
-            $request->merge(['project_id' => $projectId]);
             $data = $request->validated();
             
             $componentService = new ComponentService();
-            $component = $componentService->createComponent($projectId, $data);
+            $component = $componentService->createComponent($projectId, $data, $tenantId);
             return JSendResponse::success(new ComponentResource($component), 201);
         } catch (\Throwable $e) {
             return JSendResponse::error('Không thể tạo component: ' . $e->getMessage());
@@ -74,8 +84,10 @@ class ComponentController
      */
     public function show(string $id): JsonResponse
     {
+        $tenantId = ComponentTenantBoundary::authorize(request()->user(), 'component.read');
+        $component = ComponentTenantBoundary::find(Component::class, $id, $tenantId);
+
         try {
-            $component = Component::where('id', $id)->firstOrFail();
             return JSendResponse::success(new ComponentResource($component));
         } catch (\Throwable $e) {
             return JSendResponse::error('Không tìm thấy component: ' . $e->getMessage());
@@ -91,9 +103,12 @@ class ComponentController
      */
     public function update(UpdateComponentRequest $request, string $id): JsonResponse
     {
+        $tenantId = ComponentTenantBoundary::authorize($request->user(), 'component.update');
+        ComponentTenantBoundary::find(Component::class, $id, $tenantId);
+
         try {
             $componentService = new ComponentService();
-            $component = $componentService->updateComponent($id, $request->validated());
+            $component = $componentService->updateComponent($id, $request->validated(), $tenantId);
             return JSendResponse::success(new ComponentResource($component));
         } catch (\Throwable $e) {
             return JSendResponse::error('Không thể cập nhật component: ' . $e->getMessage());
@@ -108,9 +123,12 @@ class ComponentController
      */
     public function destroy(string $id): JsonResponse
     {
+        $tenantId = ComponentTenantBoundary::authorize(request()->user(), 'component.delete');
+        ComponentTenantBoundary::find(Component::class, $id, $tenantId);
+
         try {
             $componentService = new ComponentService();
-            $componentService->deleteComponent($id);
+            $componentService->deleteComponent($id, $tenantId);
             return JSendResponse::success();
         } catch (\Throwable $e) {
             return JSendResponse::error('Không thể xóa component: ' . $e->getMessage());
@@ -125,11 +143,11 @@ class ComponentController
      */
     public function tree(string $projectId): JsonResponse
     {
+        $tenantId = ComponentTenantBoundary::authorize(request()->user(), 'component.read');
+        ComponentTenantBoundary::assertProject($projectId, $tenantId);
+
         try {
-            $components = Component::where('project_id', $projectId)
-                                 ->whereNull('parent_component_id')
-                                 ->with('children')
-                                 ->get();
+            $components = (new ComponentService())->getComponentTree($projectId, $tenantId);
             return JSendResponse::success(ComponentResource::collection($components));
         } catch (\Throwable $e) {
             return JSendResponse::error('Không thể lấy cây components: ' . $e->getMessage());

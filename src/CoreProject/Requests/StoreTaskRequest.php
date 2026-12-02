@@ -110,7 +110,8 @@ class StoreTaskRequest extends BaseApiRequest
             'component_id' => [
                 'nullable',
                 'string',
-                Rule::exists('components', 'id')->where('project_id', (string) $projectId)
+                // OWN-2026-024 CMP-1: and inside the actor's tenant, so a foreign project cannot be probed for its components.
+                \App\Support\ComponentTenantBoundary::existsRule((string) $this->user()?->tenant_id, (string) $projectId)
             ],
             'phase_id' => [
                 'nullable',

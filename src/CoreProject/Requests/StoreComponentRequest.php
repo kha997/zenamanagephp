@@ -3,6 +3,7 @@
 namespace Src\CoreProject\Requests;
 
 use App\Http\Requests\BaseApiRequest;
+use App\Support\ComponentTenantBoundary;
 use Illuminate\Validation\Rule;
 
 /**
@@ -17,7 +18,16 @@ class StoreComponentRequest extends BaseApiRequest
      */
     public function authorize(): bool
     {
-        return true; // Authorization được xử lý bởi RBAC middleware
+        // OWN-2026-024 CMP-1: decided BEFORE validation, so no rule can reveal anything about another company's data.
+        $tenantId = ComponentTenantBoundary::authorize($this->user(), 'component.create');
+        ComponentTenantBoundary::assertProject($this->routeProjectId(), $tenantId);
+
+        return true;
+    }
+
+    private function routeProjectId(): string
+    {
+        return (string) ($this->route('projectId') ?? $this->route('project_id'));
     }
 
     /**
@@ -28,22 +38,13 @@ class StoreComponentRequest extends BaseApiRequest
         return [
             'project_id' => [
                 'required',
-                'string',
-                'exists:projects,id'
+                'string'
             ],
             'parent_component_id' => [
                 'nullable',
                 'string',
-                'exists:components,id',
-                function ($attribute, $value, $fail) {
-                    // Kiểm tra parent component phải thuộc cùng project
-                    if ($value && $this->project_id) {
-                        $parentComponent = \Src\CoreProject\Models\Component::find($value);
-                        if ($parentComponent && $parentComponent->project_id !== $this->project_id) {
-                            $fail('Parent component phải thuộc cùng dự án.');
-                        }
-                    }
-                }
+                // Same tenant and same project; a foreign id reads exactly like a missing one.
+                ComponentTenantBoundary::existsRule((string) $this->user()?->tenant_id, $this->routeProjectId())
             ],
             'name' => [
                 'required',
@@ -100,14 +101,14 @@ class StoreComponentRequest extends BaseApiRequest
     protected function prepareForValidation(): void
     {
         // Đặt giá trị mặc định
-        $routeProjectId = $this->route('projectId') ?? $this->route('project_id');
         $this->merge([
             'progress_percent' => $this->progress_percent ?? 0,
             'planned_cost' => $this->planned_cost ?? 0,
             'actual_cost' => $this->actual_cost ?? 0,
             'visibility' => $this->visibility ?? 'internal',
             'client_approved' => $this->client_approved ?? false,
-            'project_id' => $this->project_id ?? $routeProjectId
+            // The route is authoritative; a body value can never redirect the write to another project.
+            'project_id' => $this->routeProjectId()
         ]);
     }
 }

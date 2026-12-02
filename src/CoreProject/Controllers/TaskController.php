@@ -68,7 +68,8 @@ class TaskController
         $validated = $request->validate([
             'search' => 'nullable|string|max:255',
             'status' => ['nullable', Rule::in(['todo', 'in_progress', 'done', 'pending'])],
-            'component_id' => 'nullable|integer|exists:components,id',
+            // OWN-2026-024 CMP-1: tenant-bound, so a foreign component id reads like a missing one.
+            'component_id' => ['nullable', 'integer', \App\Support\ComponentTenantBoundary::existsRule((string) $request->user()?->tenant_id)],
             'conditional_tag' => 'nullable|string|max:100',
             'assigned_to' => 'nullable|integer|exists:users,id',
             'sort_by' => ['nullable', Rule::in(['name', 'created_at', 'start_date', 'end_date'])],

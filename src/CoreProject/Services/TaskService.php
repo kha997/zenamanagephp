@@ -461,6 +461,9 @@ class TaskService
         // OWN-2026-024: take the task-row lock BEFORE touching assignment rows, the same order as
         // TaskAssignmentShares::withTaskLock (task, then assignments), so a concurrent assignment write cannot deadlock with this.
         \Illuminate\Support\Facades\DB::table('tasks')->where('id', $task->id)->lockForUpdate()->first(['id']);
+        // M4: replacing the assignment set would silently delete rows whose share was never recorded. Fail closed until they are
+        // reconciled (`task-assignments:shares`); the whole update transaction rolls back.
+        \App\Services\TaskAssignmentShares::assertNoUnresolved((string) $task->id);
 
         // Xóa assignments cũ
         $task->assignments()->delete();

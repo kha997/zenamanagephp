@@ -288,15 +288,23 @@ class UatRecovery08SplitPercentTest extends TestCase
 
     // ------------------------------------------------------------------ historical rows
 
-    public function test_historical_rows_without_a_recorded_share_are_not_counted_or_rewritten(): void
+    /**
+     * Owner decision M4 (2026-11-27) replaced the earlier interim contract ("NULL rows are not counted", which let a 100 %
+     * allocation succeed next to them): NULL = unrecorded, never zero, so allocation on such a task fails closed (409) and the
+     * row is never rewritten. Reconciliation and the remaining M4 rules are pinned in UatRecovery08cNullShareSafetyTest.
+     */
+    public function test_historical_rows_without_a_recorded_share_block_allocation_and_are_not_rewritten(): void
     {
         $t = $this->task();
         $historic = $this->historicRow($t, $this->memberA);
+        $before = $this->rows($t);
 
         $res = $this->api($this->pm, 'POST', "/api/dashboard/tasks/{$t->id}/assignments", ['user_id' => $this->memberB->id, 'role' => 'assignee', 'split_percent' => 100]);
-        $this->assertSame(201, $res->getStatusCode(), 'a NULL (unrecorded) share does not consume capacity');
+        $this->assertSame(409, $res->getStatusCode(), (string) $res->getContent());
+        $v1 = $this->api($this->pm, 'POST', '/api/v1/task-assignments', ['task_id' => $t->id, 'user_id' => $this->memberC->id, 'role' => 'assignee', 'split_percent' => 10]);
+        $this->assertSame(409, $v1->getStatusCode(), (string) $v1->getContent());
+        $this->assertSame($before, $this->rows($t), 'nothing written');
         $this->assertNull(DB::table('task_assignments')->where('id', $historic)->value('split_percent'), 'historical rows are never rewritten');
-        $this->assertEqualsWithDelta(100.0, $this->recordedTotal($t), 0.001);
     }
 
     // ------------------------------------------------------------------ helpers

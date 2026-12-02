@@ -52,6 +52,21 @@ class TaskAssignment extends Model
         'split_percent' => 100.0
     ];
 
+    protected static function booted(): void
+    {
+        // OWN-2026-024 M4: an explicit NULL can no longer create an unrecorded share (the 100 % default above still applies
+        // when the share is omitted).
+        static::creating(static function (TaskAssignment $assignment): void {
+            \App\Services\TaskAssignmentShares::assertRecorded($assignment->getAttribute('split_percent'));
+        });
+        // ... and a recorded share can never be erased back to "unrecorded".
+        static::updating(static function (TaskAssignment $assignment): void {
+            if ($assignment->isDirty('split_percent')) {
+                \App\Services\TaskAssignmentShares::assertRecorded($assignment->getAttribute('split_percent'));
+            }
+        });
+    }
+
     /**
      * Relationship: Assignment thuộc về task
      */
@@ -95,8 +110,12 @@ class TaskAssignment extends Model
     /**
      * Tính toán compensation value cho assignment này
      */
-    public function calculateCompensationValue(): float
+    public function calculateCompensationValue(): ?float
     {
+        // OWN-2026-024 M4: an unrecorded share is unknown, never 0 % — no value can be computed until it is reconciled.
+        if ($this->split_percent === null) {
+            return null;
+        }
         $compensation = $this->taskCompensation;
         if (!$compensation || !$compensation->contract) {
             return 0.0;

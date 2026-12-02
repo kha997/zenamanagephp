@@ -222,6 +222,9 @@ class V1DashboardTaskAssignmentsCompatibilityTest extends TestCase
             'task_id' => $taskId,
             'user_id' => $userId,
             'role' => $role,
+            // OWN-2026-024 M4: rows record a share (NULL = unrecorded legacy state, which blocks allocation on the task).
+            // 0 % keeps room for the store under test, which uses the documented 100 % default.
+            'split_percent' => 0.0,
             'status' => $status,
             'assignment_type' => 'user',
             'assigned_at' => now(),

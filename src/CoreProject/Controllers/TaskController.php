@@ -239,6 +239,8 @@ class TaskController
             ]);
         } catch (ModelNotFoundException $e) {
             return JSendResponse::error('Task không tồn tại', 404);
+        } catch (\App\Services\TaskAssignmentShareException $e) {
+            return JSendResponse::error($e->getMessage(), $e->httpStatus());
         } catch (InvalidArgumentException $e) {
             return JSendResponse::error($e->getMessage(), 400);
         } catch (\Exception $e) {

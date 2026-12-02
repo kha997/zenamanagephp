@@ -114,7 +114,17 @@ class TaskAssignment extends Model
      */
     protected static function booted(): void
     {
+        // OWN-2026-024 M4: a recorded share can never be erased back to "unrecorded".
+        static::updating(static function (TaskAssignment $assignment): void {
+            if ($assignment->isDirty('split_percent')) {
+                \App\Services\TaskAssignmentShares::assertRecorded($assignment->getAttribute('split_percent'));
+            }
+        });
+
         static::creating(function (TaskAssignment $assignment): void {
+            // OWN-2026-024 M4: never create a row without a recorded share (NULL = unrecorded legacy state only).
+            \App\Services\TaskAssignmentShares::assertRecorded($assignment->getAttribute('split_percent'));
+
             if (empty($assignment->tenant_id) && !empty($assignment->task_id)) {
                 $task = Task::withoutGlobalScopes()->find($assignment->task_id);
 

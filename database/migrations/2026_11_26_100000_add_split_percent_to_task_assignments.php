@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -13,8 +14,9 @@ use Illuminate\Support\Facades\Schema;
  * check, workload statistics and compensation (CompensationService), but no migration ever created the column: on MySQL every
  * write or SUM failed (SQLSTATE 42S22) and on SQLite SUM("split_percent") silently summed a string literal (0).
  *
- * The column is NULLABLE with NO default and NO backfill: existing (historical) rows keep NULL = "share not recorded". Their
- * business meaning is not inferred here (separate Owner decision); totals count only recorded shares. New rows get the value
+ * The column is NULLABLE with NO default and NO backfill: existing (historical) rows keep NULL = "share not recorded" — unknown,
+ * never zero (Owner decision M4). Allocation on a task that still has such a row fails closed until it is reconciled through
+ * the audited `task-assignments:shares` command. New rows get the value
  * the API supplies, or 100 when it is omitted (the existing API contract), written explicitly by the application.
  */
 return new class () extends Migration {
@@ -29,8 +31,18 @@ return new class () extends Migration {
 
     public function down(): void
     {
-        // Production is roll-forward-only (OWN-2026-024). Rolling back discards recorded shares.
+        // Production is roll-forward-only (OWN-2026-024). Dropping the column would silently destroy every recorded share, so
+        // the rollback refuses while any share is recorded (M4). There is deliberately no override: an operator who really
+        // must roll back exports the shares and clears them through an explicit, audited step first.
         if (Schema::hasColumn('task_assignments', 'split_percent')) {
+            $recorded = DB::table('task_assignments')->whereNotNull('split_percent')->count();
+            if ($recorded > 0) {
+                throw new RuntimeException(
+                    "Refusing to drop task_assignments.split_percent: {$recorded} assignment(s) hold a recorded share and would be "
+                    . 'lost. Production is roll-forward-only (OWN-2026-024).'
+                );
+            }
+
             Schema::table('task_assignments', function (Blueprint $table) {
                 $table->dropColumn('split_percent');
             });

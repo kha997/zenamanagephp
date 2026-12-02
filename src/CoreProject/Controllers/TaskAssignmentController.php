@@ -116,8 +116,9 @@ class TaskAssignmentController
                 return JSendResponse::error(match ($e->reason) {
                     TaskAssignmentShareException::REASON_DUPLICATE => 'User đã được phân công cho task này.',
                     TaskAssignmentShareException::REASON_EXCEEDS_TOTAL => 'Tổng phần trăm phân chia không được vượt quá 100%. Hiện tại: ' . $e->currentTotal . '%',
+                    TaskAssignmentShareException::REASON_UNRESOLVED_LEGACY_SHARES => $e->getMessage(),
                     default => 'Task không tồn tại.',
-                }, $e->reason === TaskAssignmentShareException::REASON_TASK_NOT_FOUND ? 404 : 400);
+                }, $e->httpStatus());
             }
 
             $assignment = TaskAssignment::query()->with(['task'])->findOrFail($assignmentId);
@@ -184,10 +185,12 @@ class TaskAssignmentController
                 });
             } catch (TaskAssignmentShareException $e) {
                 return JSendResponse::error(
-                    $e->reason === TaskAssignmentShareException::REASON_EXCEEDS_TOTAL
-                        ? 'Tổng phần trăm phân chia không được vượt quá 100%. Hiện tại (không bao gồm assignment này): ' . $e->currentTotal . '%'
-                        : 'Task không tồn tại.',
-                    $e->reason === TaskAssignmentShareException::REASON_TASK_NOT_FOUND ? 404 : 400
+                    match ($e->reason) {
+                        TaskAssignmentShareException::REASON_EXCEEDS_TOTAL => 'Tổng phần trăm phân chia không được vượt quá 100%. Hiện tại (không bao gồm assignment này): ' . $e->currentTotal . '%',
+                        TaskAssignmentShareException::REASON_UNRESOLVED_LEGACY_SHARES => $e->getMessage(),
+                        default => 'Task không tồn tại.',
+                    },
+                    $e->httpStatus()
                 );
             }
 
@@ -321,7 +324,9 @@ class TaskAssignmentController
 
             $stats = [
                 'total_assignments' => $assignments->count(),
-                'total_workload_percentage' => $assignments->sum('split_percent'),
+                'total_workload_percentage' => $assignments->whereNotNull('split_percent')->sum('split_percent'),
+                // OWN-2026-024 M4: unrecorded shares are reported, never counted as 0 %.
+                'unrecorded_shares' => $assignments->whereNull('split_percent')->count(),
                 'tasks_by_status' => $assignments->groupBy('task.status')->map->count(),
                 'assignments' => TaskAssignmentResource::collection($assignments)
             ];

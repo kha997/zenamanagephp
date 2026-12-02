@@ -18,6 +18,7 @@ use App\Models\WorkTemplateStep;
 use App\Models\WorkTemplateTaskAssignment;
 use App\Models\WorkTemplateTrigger;
 use App\Models\WorkTemplateVersion;
+use App\Services\TaskAssignmentShares;
 use App\Services\WorkTemplateCrudService;
 use App\Services\WorkTemplatePackageService;
 use App\Services\ZenaAuditLogger;
@@ -1620,8 +1621,13 @@ class WorkTemplateController extends BaseApiController
         \Illuminate\Support\Carbon $now
     ): array {
         $rows = [];
+        $userIds = array_values(array_unique($userIds));
+        // OWN-2026-024 M4: every new row records its share (NULL = unrecorded is no longer written). These rows belong to a task
+        // created by this same apply, so the shares are the task's whole allocation: primary assignees split 100 % equally
+        // (one assignee = the approved 100 % default); reviewer/watcher rows carry no workload and record an explicit 0 %.
+        $shares = $role === 'assignee' ? TaskAssignmentShares::evenSplit(count($userIds)) : array_fill(0, count($userIds), 0.0);
 
-        foreach (array_values(array_unique($userIds)) as $assigneeId) {
+        foreach ($userIds as $index => $assigneeId) {
             $rows[] = [
                 'id' => (string) Str::ulid(),
                 'tenant_id' => $tenantId,
@@ -1629,6 +1635,7 @@ class WorkTemplateController extends BaseApiController
                 'user_id' => $assigneeId,
                 'assignment_type' => 'user',
                 'role' => $role,
+                'split_percent' => $shares[$index],
                 'status' => 'assigned',
                 'assigned_at' => $now,
                 'assigned_by' => $userId,

@@ -27,6 +27,8 @@ class TaskAssignmentFactory extends Factory
             'user_id' => User::factory(),
             'tenant_id' => Tenant::factory(),
             'assignment_type' => 'user',
+            // OWN-2026-024 M4: rows are never created without a recorded share; the approved single-assignee default.
+            'split_percent' => 100.0,
             'assigned_at' => $this->faker->dateTimeBetween('-1 month', 'now'),
             'status' => $this->faker->randomElement(['assigned', 'accepted', 'in_progress', 'completed']),
             'priority' => $this->faker->randomElement(['low', 'medium', 'high', 'urgent']),

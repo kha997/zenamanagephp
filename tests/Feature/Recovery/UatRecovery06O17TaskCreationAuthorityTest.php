@@ -550,6 +550,32 @@ class UatRecovery06O17TaskCreationAuthorityTest extends TestCase
         foreach (DB::table('task_assignments')->whereIn('task_id', $created->pluck('id'))->pluck('user_id') as $assignee) {
             $this->assertSame((string) $this->pm1->id, (string) $assignee, 'template assignee resolved to the project PM only');
         }
+        // OWN-2026-024 M4: no row is written without a recorded share; a single primary assignee gets the approved 100 % default.
+        foreach ($created as $t) {
+            $rows = DB::table('task_assignments')->where('task_id', $t->id)->get(['role', 'split_percent']);
+            $this->assertCount(0, $rows->whereNull('split_percent'), 'template rows always record a share');
+            $this->assertEqualsWithDelta(100.0, (float) $rows->where('role', 'assignee')->sum('split_percent'), 0.001);
+        }
+    }
+
+    #[Group('uat-recovery-06')]
+    public function test_template_with_several_primary_assignees_records_shares_totalling_exactly_100(): void
+    {
+        $template = $this->publishedTemplate();
+        $versionIds = DB::table('work_template_versions')->where('work_template_id', $template)->pluck('id');
+        // The project-role selector resolves every active participant holding that project role (creator, member, applier).
+        DB::table('work_template_steps')->whereIn('work_template_version_id', $versionIds)->update(['assignee_rule_json' => json_encode(['project_role' => 'O17 Participant'])]);
+
+        $res = $this->send($this->pm1, 'api', "/api/zena/projects/{$this->p1->id}/apply-template", ['work_template_id' => $template]);
+        $this->assertSame(201, $res->getStatusCode(), $res->getContent());
+        $created = DB::table('tasks')->where('project_id', $this->p1->id)->whereNotNull('work_instance_id')->pluck('id');
+        $this->assertGreaterThan(0, $created->count());
+        foreach ($created as $taskId) {
+            $rows = DB::table('task_assignments')->where('task_id', $taskId)->where('role', 'assignee')->orderByDesc('split_percent')->pluck('split_percent')->map(fn ($v) => (float) $v)->all();
+            $this->assertCount(3, $rows);
+            $this->assertEqualsWithDelta([33.34, 33.33, 33.33], $rows, 0.001, 'equal parts, remainder on one, never NULL');
+            $this->assertEqualsWithDelta(100.0, array_sum($rows), 0.001);
+        }
     }
 
     #[Group('uat-recovery-06')]

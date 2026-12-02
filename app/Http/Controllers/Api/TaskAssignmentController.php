@@ -122,7 +122,7 @@ class TaskAssignmentController extends BaseApiController
 
             return $this->successResponse($assignment, 'Assignment created successfully', 201);
         } catch (TaskAssignmentShareException $e) {
-            return $this->errorResponse($e->getMessage(), $e->reason === TaskAssignmentShareException::REASON_TASK_NOT_FOUND ? 404 : 400);
+            return $this->errorResponse($e->getMessage(), $e->httpStatus());
         } catch (\Exception $e) {
             return $this->errorResponse('Failed to create assignment: ' . $e->getMessage(), 500);
         }
@@ -207,7 +207,7 @@ class TaskAssignmentController extends BaseApiController
 
             return $this->successResponse($fresh, 'Assignment updated successfully');
         } catch (TaskAssignmentShareException $e) {
-            return $this->errorResponse($e->getMessage(), $e->reason === TaskAssignmentShareException::REASON_TASK_NOT_FOUND ? 404 : 400);
+            return $this->errorResponse($e->getMessage(), $e->httpStatus());
         } catch (\Exception $e) {
             return $this->errorResponse('Failed to update assignment: ' . $e->getMessage(), 500);
         }

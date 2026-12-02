@@ -48,8 +48,9 @@ class AuthSensitiveRoutesProtectionTest extends TestCase
             'assigned_to' => $this->baseUser->id,
         ]);
 
-        Storage::makeDirectory('exports');
-        Storage::put('exports/' . $this->downloadFilename, "id,name\n1,test");
+        // OWN-2026-024 BLK-2: the download route serves only the caller's own company folder.
+        Storage::makeDirectory('exports/bulk/' . $this->tenant->id);
+        Storage::put('exports/bulk/' . $this->tenant->id . '/' . $this->downloadFilename, "id,name\n1,test");
 
         $this->mock(AuthenticationService::class, function ($mock): void {
             $mock->shouldReceive('logout')->andReturn(['success' => true, 'message' => 'ok']);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\ExportTenantProjectionService;
+use App\Support\BulkExportFiles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,15 +19,29 @@ class ExportController extends Controller
     {
     }
 
-    private function trustedTenantId(Request $request): string
+    /**
+     * OWN-2026-024 BLK-2 closure: the company is the authenticated user's own. The tenant middleware's context must agree with it;
+     * a user without a company exports nothing (it used to export the company named by its `X-Tenant-ID` header).
+     */
+    private function trustedTenantId(Request $request): ?string
     {
-        $tenantId = trim((string) $request->attributes->get('tenant_id', ''));
+        $user = $request->user();
+        $userTenantId = trim((string) ($user->tenant_id ?? ''));
+        $contextTenantId = trim((string) $request->attributes->get('tenant_id', ''));
 
-        if ($tenantId === '') {
-            throw new \RuntimeException('Trusted tenant context is required for export.');
+        if ($userTenantId === '' || $contextTenantId !== $userTenantId) {
+            return null;
         }
 
-        return $tenantId;
+        return $userTenantId;
+    }
+
+    private function noCompanyResponse(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Export is only available to a user of a company.',
+        ], 403);
     }
 
     public function exportTasks(Request $request): JsonResponse
@@ -42,6 +57,9 @@ class ExportController extends Controller
             $taskIds = $request->input('task_ids', []);
             $filters = $request->input('filters', []);
             $trustedTenantId = $this->trustedTenantId($request);
+            if ($trustedTenantId === null) {
+                return $this->noCompanyResponse();
+            }
 
             $query = Task::query()
                 ->where('tenant_id', $trustedTenantId)
@@ -65,8 +83,8 @@ class ExportController extends Controller
                 $query->where('project_id', $filters['project_id']);
             }
 
-            $timestamp = now()->format('Y-m-d_H-i-s');
-            $filename = "tasks_export_{$timestamp}.{$format}";
+            // OWN-2026-024 BLK-2: a random part, so two exports in the same second never share (and overwrite) a file.
+            $filename = BulkExportFiles::newFilename('tasks', $format);
 
             if ($format === 'csv') {
                 $result = $this->generateTaskCsv($query, $filename, $trustedTenantId);
@@ -93,7 +111,9 @@ class ExportController extends Controller
                 'message' => 'Export completed successfully',
                 'data' => [
                     'filename' => $filename,
-                    'download_url' => Storage::url($filePath),
+                    // OWN-2026-024 BLK-2: no route serves the shared `exports/` folder (Storage::url named an unserved path,
+                    // or a public one on a public disk); the file stays server-side until an authenticated download exists.
+                    'download_url' => null,
                     'total_tasks' => $total,
                 ],
             ]);
@@ -118,6 +138,9 @@ class ExportController extends Controller
             $format = $request->input('format', 'csv');
             $projectIds = $request->input('project_ids', []);
             $trustedTenantId = $this->trustedTenantId($request);
+            if ($trustedTenantId === null) {
+                return $this->noCompanyResponse();
+            }
 
             $query = Project::query()->where('tenant_id', $trustedTenantId);
 
@@ -125,8 +148,8 @@ class ExportController extends Controller
                 $query->whereIn('id', $projectIds);
             }
 
-            $timestamp = now()->format('Y-m-d_H-i-s');
-            $filename = "projects_export_{$timestamp}.{$format}";
+            // OWN-2026-024 BLK-2: a random part, so two exports in the same second never share (and overwrite) a file.
+            $filename = BulkExportFiles::newFilename('projects', $format);
 
             if ($format === 'csv') {
                 $result = $this->generateProjectCsv($query, $filename, $trustedTenantId);
@@ -156,7 +179,9 @@ class ExportController extends Controller
                 'message' => 'Export completed successfully',
                 'data' => [
                     'filename' => $filename,
-                    'download_url' => Storage::url($filePath),
+                    // OWN-2026-024 BLK-2: no route serves the shared `exports/` folder (Storage::url named an unserved path,
+                    // or a public one on a public disk); the file stays server-side until an authenticated download exists.
+                    'download_url' => null,
                     'total_projects' => $total,
                 ],
             ]);

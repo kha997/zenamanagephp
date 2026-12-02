@@ -25,3 +25,7 @@
 /api/v1/universal-frame/filters/deep|reason=NEGATIVE_PROBE_LEGACY_SURFACE
 /api/v1/universal-frame/filters/saved-views|reason=NEGATIVE_PROBE_LEGACY_SURFACE
 /api/v1/universal-frame/filters/saved-views/1|reason=NEGATIVE_PROBE_LEGACY_SURFACE
+# OWN-2026-024 BLK-2 closure (09k): legacy download paths that must stay unregistered (never 200).
+/api/v1/bulk/download/own.csv|reason=NEGATIVE_PROBE_LEGACY_SURFACE
+/api/v1/bulk/download/shared-legacy.csv|reason=NEGATIVE_PROBE_LEGACY_SURFACE
+/api/reports/download/shared-legacy.csv|reason=NEGATIVE_PROBE_LEGACY_SURFACE

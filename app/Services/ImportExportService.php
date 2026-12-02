@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\BulkExportFiles;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -46,12 +47,9 @@ class ImportExportService
      */
     public function exportUsers(array $filters = [], string $format = 'xlsx'): string
     {
-        $query = User::query();
-
-        // Apply filters
-        if (isset($filters['tenant_id'])) {
-            $query->where('tenant_id', $filters['tenant_id']);
-        }
+        // OWN-2026-024 BLK-2: the caller's company only; a `tenant_id` filter is ignored.
+        $tenantId = $this->exportTenantId();
+        $query = User::query()->where('tenant_id', $tenantId);
 
         if (isset($filters['status'])) {
             $query->where('is_active', $filters['status'] === 'active');
@@ -91,12 +89,9 @@ class ImportExportService
      */
     public function exportProjects(array $filters = [], string $format = 'xlsx'): string
     {
-        $query = Project::query();
-
-        // Apply filters
-        if (isset($filters['tenant_id'])) {
-            $query->where('tenant_id', $filters['tenant_id']);
-        }
+        // OWN-2026-024 BLK-2: the caller's company only; a `tenant_id` filter is ignored.
+        $tenantId = $this->exportTenantId();
+        $query = Project::query()->where('tenant_id', $tenantId);
 
         if (isset($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -128,7 +123,11 @@ class ImportExportService
      */
     public function exportTasks(array $filters = [], string $format = 'xlsx'): string
     {
-        $query = Task::query();
+        // OWN-2026-024 BLK-2: the caller's company only, and only tasks whose project is also the company's.
+        $tenantId = $this->exportTenantId();
+        $query = Task::query()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('project_id', Project::query()->where('tenant_id', $tenantId)->select('id'));
 
         // Apply filters
         if (isset($filters['project_id'])) {
@@ -165,9 +164,34 @@ class ImportExportService
     }
 
     /**
-     * Export data to Excel file.
+     * OWN-2026-024 BLK-2: the company of the authenticated caller; nothing is read without one, nor without the spreadsheet library
+     * (absent today: export would otherwise read every row and then fail).
      */
-    private function exportToExcel(Collection $data, string $filename, array $columns): string
+    private function exportTenantId(): string
+    {
+        $actor = Auth::user();
+        $tenantId = $actor instanceof User ? trim((string) $actor->tenant_id) : '';
+        if ($tenantId === '') {
+            throw new \RuntimeException('Export requires a signed-in user of a company.');
+        }
+        if (!$this->spreadsheetAvailable()) {
+            throw new \RuntimeException('Spreadsheet export is not available on this installation.');
+        }
+
+        return $tenantId;
+    }
+
+    protected function spreadsheetAvailable(): bool
+    {
+        return class_exists(Spreadsheet::class);
+    }
+
+    /**
+     * Export data to Excel file.
+     *
+     * @param \Illuminate\Support\Collection<array-key, mixed> $data rows read by getColumnValue() (models, or none for a template)
+     */
+    protected function exportToExcel(\Illuminate\Support\Collection $data, string $filename, array $columns): string
     {
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -195,7 +219,9 @@ class ImportExportService
 
         // Save file
         $writer = new Xlsx($spreadsheet);
-        $filepath = storage_path('app/exports/' . $filename);
+        // OWN-2026-024 BLK-2: the company's own folder, the only one the download route serves.
+        $actor = Auth::user();
+        $filepath = BulkExportFiles::directory($actor instanceof User ? (string) $actor->tenant_id : '') . '/' . $filename;
 
         // Ensure directory exists
         if (!file_exists(dirname($filepath))) {
@@ -442,9 +468,8 @@ class ImportExportService
      */
     private function generateExportFilename(string $type, string $format): string
     {
-        $timestamp = Carbon::now()->format('Y-m-d_H-i-s');
-
-        return "{$type}_export_{$timestamp}.{$format}";
+        // OWN-2026-024 BLK-2: unguessable, and written to the company's own folder (see exportToExcel).
+        return BulkExportFiles::newFilename($type, $format);
     }
 
     /**
@@ -522,6 +547,7 @@ class ImportExportService
             default => throw new \Exception("Unknown template type: {$type}")
         };
 
+        $this->exportTenantId(); // OWN-2026-024 BLK-2: a company folder and the library are required
         $filename = "{$type}_import_template.xlsx";
         $filepath = $this->exportToExcel(collect([]), $filename, $columns);
 

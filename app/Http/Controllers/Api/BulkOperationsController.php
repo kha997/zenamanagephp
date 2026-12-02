@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\BulkOperationsService;
 use App\Services\ImportExportService;
+use App\Support\BulkExportFiles;
 use App\Support\TaskCreationAuthority;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -329,8 +330,9 @@ class BulkOperationsController extends Controller
                 'status' => 'success',
                 'message' => 'Users exported successfully',
                 'data' => [
-                    'filepath' => $filepath,
-                    'download_url' => url('api/v1/bulk/download/' . basename($filepath)),
+                    // OWN-2026-024 BLK-2: the name and the route that serves it; never the server path.
+                    'filename' => basename($filepath),
+                    'download_url' => BulkExportFiles::downloadUrl($filepath),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -361,8 +363,9 @@ class BulkOperationsController extends Controller
                 'status' => 'success',
                 'message' => 'Projects exported successfully',
                 'data' => [
-                    'filepath' => $filepath,
-                    'download_url' => url('api/v1/bulk/download/' . basename($filepath)),
+                    // OWN-2026-024 BLK-2: the name and the route that serves it; never the server path.
+                    'filename' => basename($filepath),
+                    'download_url' => BulkExportFiles::downloadUrl($filepath),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -393,8 +396,9 @@ class BulkOperationsController extends Controller
                 'status' => 'success',
                 'message' => 'Tasks exported successfully',
                 'data' => [
-                    'filepath' => $filepath,
-                    'download_url' => url('api/v1/bulk/download/' . basename($filepath)),
+                    // OWN-2026-024 BLK-2: the name and the route that serves it; never the server path.
+                    'filename' => basename($filepath),
+                    'download_url' => BulkExportFiles::downloadUrl($filepath),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -534,8 +538,9 @@ class BulkOperationsController extends Controller
                 'status' => 'success',
                 'message' => 'Import template generated',
                 'data' => [
-                    'filepath' => $filepath,
-                    'download_url' => url('api/v1/bulk/download/' . basename($filepath)),
+                    // OWN-2026-024 BLK-2: the name and the route that serves it; never the server path.
+                    'filename' => basename($filepath),
+                    'download_url' => BulkExportFiles::downloadUrl($filepath),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -549,11 +554,12 @@ class BulkOperationsController extends Controller
     /**
      * Download file.
      */
-    public function downloadFile(string $filename)
+    public function downloadFile(Request $request, string $filename)
     {
-        $filepath = storage_path('app/exports/' . $filename);
+        // OWN-2026-024 BLK-2: only the caller's own company folder is served; anything else reads like a missing file.
+        $filepath = BulkExportFiles::resolve((string) $request->user()->tenant_id, $filename);
 
-        if (!file_exists($filepath)) {
+        if ($filepath === null) {
             abort(404, 'File not found');
         }
 

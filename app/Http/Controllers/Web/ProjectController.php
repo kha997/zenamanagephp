@@ -233,14 +233,15 @@ class ProjectController extends Controller // Thêm extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        // Tenant gate TRƯỚC khi gọi service: bảng baselines không có tenant_id,
-        // và BaselineService chỉ findOrFail trơn theo project id.
+        // Tenant gate TRƯỚC khi gọi service (service cũng tự kiểm project thuộc tenant: bảng baselines không có tenant_id).
+        $tenantId = (string) Auth::user()?->tenant_id;
         $project = AppProject::query()
-            ->where('tenant_id', (string) Auth::user()?->tenant_id)
+            ->where('tenant_id', $tenantId)
             ->findOrFail($projectId);
 
         app(\Src\CoreProject\Services\BaselineService::class)->createBaselineFromProject(
             (string) $project->id,
+            $tenantId,
             $validated['type'],
             (string) Auth::id(),
             $validated['note'] ?? null

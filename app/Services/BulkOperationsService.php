@@ -5,10 +5,12 @@ namespace App\Services;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\Rbac\RbacProtection;
 use App\Support\TaskCreationAuthority;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,19 @@ class BulkOperationsService
     private int $batchSize;
 
     private int $maxOperations;
+
+    /**
+     * OWN-2026-024 BLK-1: what a bulk row may write. Identity, authority and ownership columns (id, tenant_id, role, status on
+     * create, email_verified_at, oidc_*, saml_*, ...) are never taken from input.
+     */
+    private const USER_CREATE_FIELDS = ['name', 'email', 'password', 'phone', 'first_name', 'last_name', 'department', 'job_title'];
+
+    /** No email, password, tenant, role or SSO binding: those have their own audited paths. */
+    private const USER_UPDATE_FIELDS = ['name', 'first_name', 'last_name', 'phone', 'department', 'job_title', 'status', 'is_active'];
+
+    private const PROJECT_CREATE_FIELDS = ['name', 'code', 'description', 'start_date', 'end_date', 'status', 'priority', 'budget_total', 'budget'];
+
+    private const PROJECT_UPDATE_FORBIDDEN_FIELDS = ['id', 'tenant_id', 'created_by'];
 
     public function __construct(SecureAuditService $auditService)
     {
@@ -48,6 +63,7 @@ class BulkOperationsService
     {
         $totalOperations = count($userData);
         $this->validateBulkOperation($totalOperations, 'create_users');
+        [, $tenantId] = $this->actingCompany($tenantId);
 
         $results = [
             'success' => 0,
@@ -73,11 +89,7 @@ class BulkOperationsService
                             'password' => ['required', 'string', 'min:6'],
                         ];
 
-                        if ($tenantId !== null) {
-                            $rules['tenant_id'] = ['nullable', 'string'];
-                        } else {
-                            $rules['tenant_id'] = ['required', 'string'];
-                        }
+                        $this->assertRowTenant($data, $tenantId);
 
                         $validation = Validator::make($data, $rules);
 
@@ -95,7 +107,7 @@ class BulkOperationsService
                             action: 'bulk_user_create',
                             entityType: 'User',
                             entityId: $user->id,
-                            newData: $data
+                            newData: Arr::except(Arr::only($data, self::USER_CREATE_FIELDS), ['password'])
                         );
                     } catch (\Exception $e) {
                         $results['failed']++;
@@ -151,6 +163,7 @@ class BulkOperationsService
     public function bulkUpdateUsers(array $updates): array
     {
         $this->validateBulkOperation(count($updates), 'update_users');
+        [$actor, $tenantId] = $this->actingCompany();
 
         $results = [
             'success' => 0,
@@ -165,10 +178,20 @@ class BulkOperationsService
             foreach (array_chunk($updates, $this->batchSize) as $batch) {
                 foreach ($batch as $index => $update) {
                     try {
-                        $user = User::findOrFail($update['id']);
+                        // A foreign user is a missing user.
+                        $user = User::query()->where('tenant_id', $tenantId)->whereKey((string) $update['id'])->firstOrFail();
                         $oldData = $user->toArray();
 
-                        $user->forceFill($update['data']);
+                        $data = $update['data'];
+                        $refused = array_diff(array_keys($data), self::USER_UPDATE_FIELDS);
+                        if ($refused !== []) {
+                            throw new \InvalidArgumentException('Fields not allowed in a bulk update: ' . implode(', ', $refused));
+                        }
+                        $locks = (array_key_exists('is_active', $data) && !filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN))
+                            || (array_key_exists('status', $data) && $data['status'] !== 'active');
+                        $this->assertMayChangeAccount($actor, $user, $locks);
+
+                        $user->forceFill($data);
                         $user->save();
                         $results['updated_users'][] = $user;
                         $results['success']++;
@@ -215,6 +238,7 @@ class BulkOperationsService
     public function bulkDeleteUsers(array $userIds): array
     {
         $this->validateBulkOperation(count($userIds), 'delete_users');
+        [$actor, $tenantId] = $this->actingCompany();
 
         $results = [
             'success' => 0,
@@ -227,13 +251,15 @@ class BulkOperationsService
             DB::beginTransaction();
 
             foreach (array_chunk($userIds, $this->batchSize) as $batch) {
-                $cacheKey = 'bulk:users:' . md5(implode(',', $batch));
-                $users = Cache::remember($cacheKey, 300, function () use ($batch) {
-                    return User::whereIn('id', $batch)->get();
-                });
+                // Read fresh and inside the company (a cache keyed by ids alone could hand over another company's rows).
+                $query = User::query()->where('tenant_id', $tenantId);
+                $query->whereIn('id', $batch);
+                /** @var \Illuminate\Database\Eloquent\Collection<int, User> $users */
+                $users = $query->get();
 
                 foreach ($users as $user) {
                     try {
+                        $this->assertMayChangeAccount($actor, $user, true);
                         $oldData = $user->toArray();
                         $user->delete();
 
@@ -286,6 +312,7 @@ class BulkOperationsService
     public function bulkCreateProjects(array $projectData, string $tenantId = null): array
     {
         $this->validateBulkOperation(count($projectData), 'create_projects');
+        [$actor, $tenantId] = $this->actingCompany($tenantId);
 
         $results = [
             'success' => 0,
@@ -301,7 +328,8 @@ class BulkOperationsService
             foreach (array_chunk($projectData, $this->batchSize) as $batch) {
                 foreach ($batch as $index => $data) {
                     try {
-                        $project = $this->createProject($data, $tenantId);
+                        $this->assertRowTenant($data, $tenantId);
+                        $project = $this->createProject($data, $tenantId, $actor);
                         $results['created_projects'][] = $project->id;
                         $results['success']++;
 
@@ -343,6 +371,7 @@ class BulkOperationsService
     public function bulkUpdateProjects(array $updates): array
     {
         $this->validateBulkOperation(count($updates), 'update_projects');
+        [, $tenantId] = $this->actingCompany();
 
         $results = [
             'success' => 0,
@@ -357,8 +386,14 @@ class BulkOperationsService
             foreach (array_chunk($updates, $this->batchSize) as $batch) {
                 foreach ($batch as $index => $update) {
                     try {
-                        $project = Project::findOrFail($update['id']);
+                        $project = Project::query()->where('tenant_id', $tenantId)->whereKey((string) $update['id'])->firstOrFail();
                         $oldData = $project->toArray();
+
+                        // OWN-2026-024 BLK-1: a project never changes company or creator through a bulk edit.
+                        $refused = array_intersect(array_keys($update['data'] ?? []), self::PROJECT_UPDATE_FORBIDDEN_FIELDS);
+                        if ($refused !== []) {
+                            throw new \InvalidArgumentException('Fields not allowed in a bulk update: ' . implode(', ', $refused));
+                        }
 
                         // UAT-RECOVERY-04b (O-11): pm_id is PM authority; bulk edits obey the same rule as the project update endpoint.
                         $actor = Auth::user() ?? Auth::guard('api')->user();
@@ -366,9 +401,9 @@ class BulkOperationsService
                             throw new \RuntimeException('Forbidden: pm_id change not permitted');
                         }
 
-                        $oldPm = $project->pm_id === null ? null : (string) $project->pm_id;
+                        $oldPm = $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id');
                         $project->update($update['data']);
-                        \App\Support\ProjectPmAssignment::audit($actor, $project, $oldPm, $project->pm_id === null ? null : (string) $project->pm_id, 'bulk.project.update');
+                        \App\Support\ProjectPmAssignment::audit($actor, $project, $oldPm, $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id'), 'bulk.project.update');
                         $results['updated_projects'][] = $project;
                         $results['success']++;
 
@@ -657,24 +692,78 @@ class BulkOperationsService
     }
 
     /**
-     * Create user with validation.
+     * OWN-2026-024 BLK-1: the company is the authenticated user's, never a value supplied by the caller.
+     *
+     * @return array{0: User, 1: string}
      */
-    private function createUser(array $data, string $tenantId = null): User
+    private function actingCompany(?string $requestedTenantId = null): array
     {
-        $data['password'] = bcrypt($data['password'] ?? 'defaultpassword123');
-        $data['tenant_id'] = $tenantId ?? Auth::user()?->tenant_id;
+        $actor = Auth::user();
+        if (!$actor instanceof User || (string) $actor->tenant_id === '') {
+            throw new AuthorizationException('Authentication required for bulk operations.');
+        }
+        $tenantId = (string) $actor->tenant_id;
+        if ($requestedTenantId !== null && $requestedTenantId !== '' && $requestedTenantId !== $tenantId) {
+            throw new \InvalidArgumentException('tenant_id does not match the authenticated tenant.');
+        }
 
-        return User::create($data);
+        return [$actor, $tenantId];
+    }
+
+    /** @param array<string, mixed> $data */
+    private function assertRowTenant(array $data, string $tenantId): void
+    {
+        if (!in_array($data['tenant_id'] ?? null, [null, '', $tenantId], true)) {
+            throw new \InvalidArgumentException('tenant_id does not match the authenticated tenant.');
+        }
+    }
+
+    /**
+     * OWN-2026-024 BLK-1: nobody deletes or locks their own account, and an account holding a privileged role (the Owner role or
+     * any role with a protected code) is changed only with canonical Owner authority — which only an active Owner has, so the
+     * company can never lose its last active Owner here. Platform Operator accounts are server-managed.
+     */
+    private function assertMayChangeAccount(User $actor, User $target, bool $removesAccess): void
+    {
+        if ($removesAccess && (string) $actor->id === (string) $target->id) {
+            throw new AuthorizationException('You cannot delete or deactivate your own account.');
+        }
+        foreach ($target->roles()->pluck('roles.id') as $roleId) {
+            if (RbacProtection::roleName((string) $roleId) === RbacProtection::PLATFORM_OPERATOR_ROLE) {
+                throw new AuthorizationException('Platform Operator accounts are managed on the server only.');
+            }
+            if (RbacProtection::isPrivilegedRole((string) $roleId) && !RbacProtection::hasOwnerAuthority($actor)) {
+                throw new AuthorizationException('Owner authority is required to change this account.');
+            }
+        }
+    }
+
+    /**
+     * Create user with validation.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function createUser(array $data, string $tenantId): User
+    {
+        $row = Arr::only($data, self::USER_CREATE_FIELDS);
+        $row['password'] = bcrypt($row['password'] ?? 'defaultpassword123');
+        $row['tenant_id'] = $tenantId;
+
+        return User::create($row);
     }
 
     /**
      * Create project with validation.
+     *
+     * @param array<string, mixed> $data
      */
-    private function createProject(array $data, string $tenantId = null): Project
+    private function createProject(array $data, string $tenantId, User $actor): Project
     {
-        $data['tenant_id'] = $tenantId ?? Auth::user()?->tenant_id;
+        $row = Arr::only($data, self::PROJECT_CREATE_FIELDS);
+        $row['tenant_id'] = $tenantId;
+        $row['created_by'] = (string) $actor->id;
 
-        return Project::create($data);
+        return Project::create($row);
     }
 
     /**

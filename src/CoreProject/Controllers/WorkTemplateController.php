@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Controllers;
 
+use App\Support\ComponentTenantBoundary;
 use App\Support\TaskCreationAuthority;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,8 +38,10 @@ class WorkTemplateController
      */
     public function index(Request $request): JsonResponse
     {
+        $tenantId = $this->authorizedTenant('template.view');
+
         try {
-            $query = WorkTemplate::query();
+            $query = $this->templatesOf($tenantId);
 
             // Filter theo category
             if ($request->has('category')) {
@@ -81,6 +84,8 @@ class WorkTemplateController
      */
     public function store(StoreWorkTemplateRequest $request): JsonResponse
     {
+        $this->authorizedTenant('template.create');
+
         try {
             $templateData = $request->validated();
             
@@ -111,8 +116,10 @@ class WorkTemplateController
      */
     public function show(string $templateId): JsonResponse
     {
+        $tenantId = $this->authorizedTenant('template.view');
+
         try {
-            $template = WorkTemplate::findOrFail($templateId);
+            $template = $this->templatesOf($tenantId)->findOrFail($templateId);
 
             return JSendResponse::success([
                 'template' => new WorkTemplateResource($template)
@@ -133,8 +140,10 @@ class WorkTemplateController
      */
     public function update(UpdateWorkTemplateRequest $request, string $templateId): JsonResponse
     {
+        $tenantId = $this->authorizedTenant('template.edit');
+
         try {
-            $template = WorkTemplate::findOrFail($templateId);
+            $template = $this->templatesOf($tenantId)->findOrFail($templateId);
 
             $templateData = $request->validated();
             
@@ -167,8 +176,10 @@ class WorkTemplateController
      */
     public function destroy(string $templateId): JsonResponse
     {
+        $tenantId = $this->authorizedTenant('template.delete');
+
         try {
-            $template = WorkTemplate::findOrFail($templateId);
+            $template = $this->templatesOf($tenantId)->findOrFail($templateId);
             $template->delete();
 
             // Dispatch event
@@ -192,8 +203,10 @@ class WorkTemplateController
      */
     public function duplicate(string $templateId): JsonResponse
     {
+        $tenantId = $this->authorizedTenant('template.create');
+
         try {
-            $originalTemplate = WorkTemplate::findOrFail($templateId);
+            $originalTemplate = $this->templatesOf($tenantId)->findOrFail($templateId);
             
             $newTemplate = $originalTemplate->replicate();
             $newTemplate->name = $originalTemplate->name . ' (Copy)';
@@ -218,6 +231,8 @@ class WorkTemplateController
      */
     public function categories(): JsonResponse
     {
+        $this->authorizedTenant('template.view');
+
         try {
             $categories = [
                 'design' => 'Thiết kế',
@@ -271,7 +286,8 @@ class WorkTemplateController
                 'preview_only' => 'nullable|boolean'
             ]);
             
-            $template = WorkTemplate::findOrFail($templateId);
+            // OWN-2026-024 CWT-1: only the caller's own template can be previewed or applied.
+            $template = $this->templatesOf($tenantId)->findOrFail($templateId);
             $component = $request->component_id ? 
                 \Src\CoreProject\Models\Component::findOrFail($request->component_id) : null;
             
@@ -328,6 +344,8 @@ class WorkTemplateController
      */
     public function conditionalTags(): JsonResponse
     {
+        $this->authorizedTenant('template.view');
+
         try {
             $conditionalTagService = app(\Src\CoreProject\Services\ConditionalTagService::class);
             $tags = $conditionalTagService->getPredefinedTags();
@@ -338,5 +356,27 @@ class WorkTemplateController
         } catch (\Exception $e) {
             return JSendResponse::error('Không thể lấy danh sách conditional tags: ' . $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * OWN-2026-024 CWT-1: the caller's company, after proving the canonical code (403 otherwise). The legacy routes carry only
+     * the parameterless gate, so the permission is decided here for every route.
+     */
+    private function authorizedTenant(string $permissionCode): string
+    {
+        return ComponentTenantBoundary::authorize(request()->user(), $permissionCode);
+    }
+
+    /**
+     * The company's live templates. Another company's template behaves exactly like a missing one.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<WorkTemplate>
+     */
+    private function templatesOf(string $tenantId): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = WorkTemplate::query();
+        $query->where('work_templates.tenant_id', $tenantId)->whereNull('work_templates.deleted_at');
+
+        return $query;
     }
 }

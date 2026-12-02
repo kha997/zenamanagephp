@@ -13,6 +13,7 @@ use Src\InteractionLogs\Resources\InteractionLogCollection;
 use Src\InteractionLogs\Services\InteractionLogService; // Sửa từ App\ thành Src\
 use Src\Foundation\Utils\JSendResponse;
 use Src\Foundation\Helpers\AuthHelper;
+use App\Support\InteractionLogTenantBoundary;
 
 /**
  * Controller quản lý Interaction Logs
@@ -63,8 +64,11 @@ class InteractionLogController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        // OWN-2026-024 ILOG-1: the project is decided inside the caller's company before anything is read.
+        $projectId = (string) $request->validate(['project_id' => 'required|string'])['project_id'];
+        InteractionLogTenantBoundary::assertProject($projectId, InteractionLogTenantBoundary::tenant($request->user()));
+
         try {
-            $projectId = $request->get('project_id');
             $filters = $request->only(['type', 'visibility', 'tag_path', 'linked_task_id', 'client_approved']);
             $perPage = (int) $request->get('per_page', 15);
 
@@ -114,23 +118,17 @@ class InteractionLogController extends Controller
     /**
      * Hiển thị chi tiết interaction log
      * 
-     * @param InteractionLog $interactionLog
+     * @param Request $request
+     * @param string $interactionLog
      * @return JsonResponse
      */
-    public function show(InteractionLog $interactionLog): JsonResponse
+    public function show(Request $request, string $interactionLog): JsonResponse
     {
+        $log = $this->findInTenant($request, $interactionLog);
+
         try {
-            $tenantId = \Src\Foundation\Helpers\AuthHelper::user()?->tenant_id;
-
-            if ($tenantId && $interactionLog->tenant_id !== $tenantId) {
-                return JSendResponse::error(
-                    'Interaction log not found',
-                    404
-                );
-            }
-
             return JSendResponse::success(
-                new InteractionLogResource($interactionLog->load(['project', 'linkedTask', 'creator'])),
+                new InteractionLogResource($log->load(['project', 'linkedTask', 'creator'])),
                 'Chi tiết interaction log được tải thành công'
             );
         } catch (\Exception $e) {
@@ -145,14 +143,17 @@ class InteractionLogController extends Controller
      * Cập nhật interaction log
      * 
      * @param UpdateInteractionLogRequest $request
-     * @param InteractionLog $interactionLog
+     * @param string $interactionLog
      * @return JsonResponse
      */
-    public function update(UpdateInteractionLogRequest $request, InteractionLog $interactionLog): JsonResponse
+    public function update(UpdateInteractionLogRequest $request, string $interactionLog): JsonResponse
     {
+        $log = $this->findInTenant($request, $interactionLog);
+        abort_unless(InteractionLogTenantBoundary::mayChange($request->user(), $log), 403);
+
         try {
             $updatedLog = $this->interactionLogService->updateLogInstance(
-                $interactionLog,
+                $log,
                 $request->validated()
             );
 
@@ -171,13 +172,17 @@ class InteractionLogController extends Controller
     /**
      * Xóa interaction log
      * 
-     * @param InteractionLog $interactionLog
+     * @param Request $request
+     * @param string $interactionLog
      * @return JsonResponse
      */
-    public function destroy(InteractionLog $interactionLog): JsonResponse
+    public function destroy(Request $request, string $interactionLog): JsonResponse
     {
+        $log = $this->findInTenant($request, $interactionLog);
+        abort_unless(InteractionLogTenantBoundary::mayChange($request->user(), $log), 403);
+
         try {
-            $this->interactionLogService->deleteLogInstance($interactionLog);
+            $this->interactionLogService->deleteLogInstance($log);
 
             return JSendResponse::success(
                 null,
@@ -226,6 +231,8 @@ class InteractionLogController extends Controller
      */
     public function indexByProject(Request $request, string $projectId): JsonResponse
     {
+        InteractionLogTenantBoundary::assertProject($projectId, InteractionLogTenantBoundary::tenant($request->user()));
+
         try {
             $type = $request->get('type');
             $visibility = $request->get('visibility', 'internal');
@@ -423,5 +430,11 @@ class InteractionLogController extends Controller
                 500
             );
         }
+    }
+
+    /** OWN-2026-024 ILOG-1: a foreign log is a 404 identical to a missing one. */
+    private function findInTenant(Request $request, string $logId): InteractionLog
+    {
+        return InteractionLogTenantBoundary::find($logId, InteractionLogTenantBoundary::tenant($request->user()));
     }
 }

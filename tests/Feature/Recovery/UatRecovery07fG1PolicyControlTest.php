@@ -30,7 +30,6 @@ class UatRecovery07fG1PolicyControlTest extends TestCase
 {
     private const ROLE_NAME_DECISIONS = [
         'app/Http/Controllers/Api/AuthenticationController.php' => 6,
-        'app/Http/Controllers/Api/DashboardRoleBasedController.php' => 1,
         'app/Http/Controllers/Api/LegacyRouteMonitoringController.php' => 4,
         'app/Http/Controllers/Api/ProjectController.php' => 1,
         'app/Http/Controllers/Api/ProjectManagerController.php' => 2,
@@ -52,7 +51,8 @@ class UatRecovery07fG1PolicyControlTest extends TestCase
         'app/Services/AlertService.php' => 1,
         'app/Services/AnalysisService.php' => 1,
         'app/Services/DashboardCustomizationService.php' => 1,
-        'app/Services/DashboardRoleBasedService.php' => 2,
+        // OWN-2026-024 DASH-1 removed the users.role project grants here and in DashboardRoleBasedController (report 110).
+        'app/Services/DashboardRoleBasedService.php' => 1,
         'app/Services/FilterService.php' => 1,
         'app/Services/NotificationService.php' => 1,
         'app/Services/RateLimitService.php' => 1,

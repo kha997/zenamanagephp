@@ -40,7 +40,10 @@ class StoreChangeRequestRequest extends FormRequest
             'project_id' => [
                 'required',
                 'string',
-                'exists:projects,id'
+                // OWN-2026-024 CR-1: a live project of the caller's company; anything else reads like a missing one.
+                Rule::exists('projects', 'id')
+                    ->where('tenant_id', (string) ($this->user()?->tenant_id ?? ''))
+                    ->whereNull('deleted_at')
             ],
             'impact_days' => [
                 'nullable',

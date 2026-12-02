@@ -76,6 +76,9 @@ class BulkOperationsTest extends TestCase
             'created_by' => $this->user->id,
         ]);
 
+        // OWN-2026-024 BLK-1: bulk operations act only for an authenticated user, inside that user's company.
+        $this->actingAs($this->user);
+
         // Mock BulkOperationsService
         $this->bulkService = $this->app->make(BulkOperationsService::class);
     }

@@ -3,6 +3,7 @@
 namespace Src\InteractionLogs\Services;
 
 use Src\Foundation\Helpers\AuthHelper;
+use App\Support\InteractionLogTenantBoundary;
 
 use Src\InteractionLogs\Models\InteractionLog;
 use Src\CoreProject\Models\Project;
@@ -32,8 +33,12 @@ class InteractionLogService
         // Validate dữ liệu đầu vào
         $this->validateLogData($data);
         
-        // Kiểm tra project tồn tại
+        // Kiểm tra project tồn tại. OWN-2026-024 ILOG-1: an authenticated caller stays inside their own company; a system
+        // caller (no user) writes into the project's own company.
         $project = Project::findOrFail($data['project_id']);
+        $actor = AuthHelper::user();
+        $tenantId = $actor !== null ? InteractionLogTenantBoundary::tenant($actor) : (string) $project->getAttribute('tenant_id');
+        InteractionLogTenantBoundary::assertProject((string) $data['project_id'], $tenantId);
         
         // Kiểm tra task nếu có linked_task_id
         if (!empty($data['linked_task_id'])) {
@@ -53,7 +58,7 @@ class InteractionLogService
                 'tag_path' => $data['tag_path'] ?? null,
                 'visibility' => $data['visibility'] ?? InteractionLog::VISIBILITY_INTERNAL,
                 'client_approved' => false, // Mặc định chưa approve
-                'tenant_id' => $data['tenant_id'] ?? AuthHelper::user()?->tenant_id,
+                'tenant_id' => $tenantId,
                 'created_by' => AuthHelper::id() ?? $data['created_by']
             ];
             
@@ -93,13 +98,13 @@ class InteractionLogService
      */
     public function updateLog(string $id, array $data): InteractionLog
     {
-        $log = InteractionLog::findOrFail($id);
+        $log = $this->findForActor($id);
         
         // Validate dữ liệu cập nhật
         $this->validateLogData($data, true);
         
         // Kiểm tra quyền cập nhật (chỉ người tạo hoặc admin mới được cập nhật)
-        if ($log->created_by !== AuthHelper::id() && !$this->hasAdminPermission()) {
+        if (!InteractionLogTenantBoundary::mayChange(AuthHelper::user(), $log)) {
             throw new \Exception('Không có quyền cập nhật interaction log này');
         }
         
@@ -160,10 +165,10 @@ class InteractionLogService
      */
     public function deleteLog(string $id): bool
     {
-        $log = InteractionLog::findOrFail($id);
+        $log = $this->findForActor($id);
         
         // Kiểm tra quyền xóa
-        if ($log->created_by !== AuthHelper::id() && !$this->hasAdminPermission()) {
+        if (!InteractionLogTenantBoundary::mayChange(AuthHelper::user(), $log)) {
             throw new \Exception('Không có quyền xóa interaction log này');
         }
         
@@ -201,10 +206,10 @@ class InteractionLogService
      */
     public function approveForClient(string $id): InteractionLog
     {
-        $log = InteractionLog::findOrFail($id);
+        $log = $this->findForActor($id);
         
         // Kiểm tra quyền approve (chỉ admin hoặc project manager)
-        if (!$this->hasApprovalPermission($log->project_id)) {
+        if (!InteractionLogTenantBoundary::mayApprove(AuthHelper::user())) {
             throw new \Exception('Không có quyền approve interaction log này');
         }
         
@@ -245,10 +250,10 @@ class InteractionLogService
      */
     public function revokeClientApproval(string $id): InteractionLog
     {
-        $log = InteractionLog::findOrFail($id);
+        $log = $this->findForActor($id);
         
         // Kiểm tra quyền revoke
-        if (!$this->hasApprovalPermission($log->project_id)) {
+        if (!InteractionLogTenantBoundary::mayApprove(AuthHelper::user())) {
             throw new \Exception('Không có quyền revoke approval cho interaction log này');
         }
         
@@ -291,12 +296,16 @@ class InteractionLogService
                 'project_id' => 'required|string|exists:projects,id',
                 'type' => 'required|string|in:' . implode(',', InteractionLog::VALID_TYPES),
                 'description' => 'required|string|max:5000',
+                // OWN-2026-024 ILOG-1: only a task of the same project; an update never writes this field, so it is not looked up.
+                'linked_task_id' => [
+                    'nullable', 'string',
+                    \Illuminate\Validation\Rule::exists('tasks', 'id')->where('project_id', (string) ($data['project_id'] ?? '')),
+                ],
             ];
         }
         
         // Rules cho cả create và update
         $commonRules = [
-            'linked_task_id' => 'nullable|string|exists:tasks,id',
             'tag_path' => 'nullable|string|max:500',
             'visibility' => 'nullable|string|in:' . implode(',', InteractionLog::VALID_VISIBILITIES),
         ];
@@ -310,29 +319,16 @@ class InteractionLogService
         }
     }
 
-    /**
-     * Kiểm tra quyền admin
-     * 
-     * @return bool
-     */
-    private function hasAdminPermission(): bool
+    /** OWN-2026-024 ILOG-1: the log inside the authenticated user's company, or ModelNotFoundException. */
+    private function findForActor(string $id): InteractionLog
     {
-        // TODO: Implement proper RBAC check
-        // Tạm thời return true, sẽ implement sau khi có RBAC
-        return true;
+        return InteractionLogTenantBoundary::find($id, InteractionLogTenantBoundary::tenant(AuthHelper::user()));
     }
 
-    /**
-     * Kiểm tra quyền approve cho project
-     * 
-     * @param string $projectId
-     * @return bool
-     */
-    private function hasApprovalPermission(string $projectId): bool
+    /** OWN-2026-024 ILOG-1: reads are limited to the authenticated user's company (nothing without one). */
+    private function scopedLogs(): \Illuminate\Database\Eloquent\Builder
     {
-        // TODO: Implement proper RBAC check for project-specific permissions
-        // Tạm thời return true, sẽ implement sau khi có RBAC
-        return true;
+        return InteractionLogTenantBoundary::scope(InteractionLog::query(), (string) (AuthHelper::user()?->tenant_id ?? ''));
     }
 
     /**
@@ -346,7 +342,7 @@ class InteractionLogService
      */
     public function getProjectLogs(string $projectId, ?string $type = null, string $visibility = 'internal', int $perPage = 15)
     {
-        $query = InteractionLog::query()
+        $query = $this->scopedLogs()
             ->with(['linkedTask', 'creator'])
             ->where('project_id', $projectId)
             ->orderBy('created_at', 'desc');
@@ -377,7 +373,7 @@ class InteractionLogService
      */
     public function getLogsByTagPath(string $projectId, string $tagPath, int $perPage = 15)
     {
-        return InteractionLog::query()
+        return $this->scopedLogs()
             ->with(['linkedTask', 'creator'])
             ->where('project_id', $projectId)
             ->where('tag_path', 'LIKE', "%{$tagPath}%")
@@ -395,7 +391,7 @@ class InteractionLogService
      */
     public function autocompleteTagPath(string $projectId, string $query = '', int $limit = 10): array
     {
-        $queryBuilder = InteractionLog::query()
+        $queryBuilder = $this->scopedLogs()
             ->select('tag_path')
             ->where('project_id', $projectId)
             ->whereNotNull('tag_path')
@@ -430,7 +426,7 @@ class InteractionLogService
      */
     public function getProjectStats(int $projectId, ?string $dateFrom = null, ?string $dateTo = null): array
     {
-        $query = InteractionLog::query()->where('project_id', $projectId);
+        $query = $this->scopedLogs()->where('project_id', $projectId);
 
         // Apply date filters if provided
         if ($dateFrom) {
@@ -506,11 +502,13 @@ class InteractionLogService
      */
     public function updateLogInstance(InteractionLog $log, array $data): InteractionLog
     {
+        $log = $this->findForActor((string) $log->getKey());
+
         // Validate dữ liệu cập nhật
         $this->validateLogData($data, true);
         
         // Kiểm tra quyền cập nhật (chỉ người tạo hoặc admin mới được cập nhật)
-        if ($log->created_by !== AuthHelper::id() && !$this->hasAdminPermission()) {
+        if (!InteractionLogTenantBoundary::mayChange(AuthHelper::user(), $log)) {
             throw new \Exception('Không có quyền cập nhật interaction log này');
         }
         
@@ -570,8 +568,10 @@ class InteractionLogService
      */
     public function deleteLogInstance(InteractionLog $log): bool
     {
+        $log = $this->findForActor((string) $log->getKey());
+
         // Kiểm tra quyền xóa
-        if ($log->created_by !== AuthHelper::id() && !$this->hasAdminPermission()) {
+        if (!InteractionLogTenantBoundary::mayChange(AuthHelper::user(), $log)) {
             throw new \Exception('Không có quyền xóa interaction log này');
         }
         
@@ -608,8 +608,10 @@ class InteractionLogService
      */
     public function approveForClientInstance(InteractionLog $log): InteractionLog
     {
+        $log = $this->findForActor((string) $log->getKey());
+
         // Kiểm tra quyền approve (chỉ admin hoặc project manager)
-        if (!$this->hasApprovalPermission($log->project_id)) {
+        if (!InteractionLogTenantBoundary::mayApprove(AuthHelper::user())) {
             throw new \Exception('Không có quyền approve interaction log này');
         }
         

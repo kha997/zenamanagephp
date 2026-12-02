@@ -349,6 +349,18 @@ jobs:
               exit 0
             fi
 
+            if [ ! -f "${ROOT}/releases/${PREV_SHA}/app/Support/Rbac/PermissionRevocations.php" ]; then
+              # OWN-2026-024 RB-1 (Owner: RB1_APPROVED; explicit RBAC is roll-forward-only). The previous release predates
+              # revocation-aware RBAC: running it would restore the role-name super_admin bypass, and its production:rbac would
+              # re-add every durably revoked grant. Never roll back to it automatically — retain maintenance mode and follow the
+              # Owner-only emergency gate (docs/audits/UAT-RECOVERY-01/105 §7, 107 §6).
+              echo "Previous release ${PREV_SHA} predates revocation-aware RBAC — NOT rolling back automatically (it would restore a dangerous permission state)."
+              cd "${ROOT}/releases/${SHA}"
+              php artisan down --render="errors::503" || true
+              echo "RECOVERY_MODE=rbac_rollback_gate_required — see docs/audits/UAT-RECOVERY-01/105-o17h-h4-review.md §7"
+              exit 0
+            fi
+
             echo "Expand-migration deployment failed post-cutover verification — automatically rolling back to the explicit previous release ${PREV_SHA} (captured before this deploy's cutover, never inferred)."
             "${ROOT}/releases/${PREV_SHA}/scripts/deploy/rollback.sh" "$ROOT" "$PREV_SHA"
 

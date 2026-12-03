@@ -1,8 +1,8 @@
 # OWN-2026-024 TPL-1 and SEC-Q1 — template catalogue and security report bound to the reader's company (local)
 
-Status: **implemented and verified locally; uncommitted.** Owner decision: `TPL1_SECQ1_LOCAL_REPAIR_APPROVED` (2026-12-03). No push, merge, deploy, production access, H0, `production:rbac` on any real database, new permission grant or real-data change. Gate 3 is not approved by this report.
+Status: **implemented and verified locally; committed as `b3273a47c` (TPL-1) and `36940f769` (SEC-Q1 + 09l test), documents `9943a9298`; pushed to PR #422 (Draft) on Owner instruction 2026-12-03.** Owner decision: `TPL1_SECQ1_LOCAL_REPAIR_APPROVED` (2026-12-03). No push, merge, deploy, production access, H0, `production:rbac` on any real database, new permission grant or real-data change. Gate 3 is not approved by this report.
 
-Tree: `integration/uat-recovery-s1-s4d`, baseline `f4863b4e7c9c9d81cd2442b30f4d0db69e14ad0f` (PR 422 head, GitHub CI 37/37 green at that SHA) plus the uncommitted change described here. The 13 commits up to the baseline are not re-run except where the final-tree suites below cover them.
+Tree: `integration/uat-recovery-s1-s4d`, baseline `f4863b4e7c9c9d81cd2442b30f4d0db69e14ad0f` (PR 422 head, GitHub CI 37/37 green at that SHA) plus the change described here (originally an uncommitted diff, now the commits named above). The 13 commits up to the baseline are not re-run except where the final-tree suites below cover them.
 
 ## 1. Summary
 

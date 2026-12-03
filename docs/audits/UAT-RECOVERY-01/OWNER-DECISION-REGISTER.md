@@ -69,7 +69,7 @@ The Status column above records each decision **as it stood when it was written*
 | Gate 3 preparation and evidence documents (107–111) | committed, pushed | `6e074979c` |
 | Laravel CVE-2026-142612 | committed, pushed | `f25d10f8d` (`composer.lock` only) |
 | npm `ws` GHSA-37g9-w4hg-h9qr | committed, pushed; `overrides` entry to be removed once `engine.io-client` allows `ws` >= 8.23.1 (watched, not removed) | `f4863b4e7` |
-| TPL-1, SEC-Q1 | implemented and verified locally, **uncommitted** | — (112) |
+| TPL-1, SEC-Q1 | committed, pushed 2026-12-03 (Owner: "Yes, push"); GitHub CI on the new head recorded separately | `b3273a47c`, `36940f769` (documents `9943a9298` and this update) |
 
 At `f4863b4e7` GitHub CI was 8/8 workflows and 37/37 checks green, including the Recovery suite on MySQL 8.0.46 (349/349). The PR is Draft; nothing is merged or deployed; Gate 3, H0 and `production:rbac` on production remain Owner/release matters. Still open: O-8/O-2, M4-a, O-17j/k, CST-Q1, OPT-1, CWT-Q1, ILOG-Q1/Q2, CMP-Q1, BSL-Q1, TPL-Q1/Q2, SEC-Q2/Q3, the 33 abilities without a code (G1), and the production inventories (TNT-HDR-1, M4 NULL shares, H0 + Q11, RB-1, TPL-INV).
 

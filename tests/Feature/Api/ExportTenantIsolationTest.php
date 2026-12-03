@@ -339,7 +339,10 @@ class ExportTenantIsolationTest extends TestCase
         $controller = app(\App\Http\Controllers\Api\ExportController::class);
         $response = $controller->exportTasks($request);
 
-        $this->assertSame(500, $response->status());
+        // OWN-2026-024 BLK-2: without a trusted company context the export now refuses as "not a company user" (403) instead of
+        // erroring (500). Still fail-closed before any query.
+        $this->assertSame(403, $response->status());
+        $this->assertSame('Export is only available to a user of a company.', $response->getData(true)['message'] ?? null);
         $this->assertSame([], DB::getQueryLog(), 'No query must execute when tenant context is missing');
     }
 

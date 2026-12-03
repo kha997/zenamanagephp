@@ -62,8 +62,8 @@ class TemplateControllerTest extends TestCase
     public function test_can_get_templates_list(): void
     {
         // Tạo test data
-        Template::factory()->count(3)->create();
-        Template::factory()->inactive()->create(); // Template không active
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->count(3)->create();
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->inactive()->create(); // Template không active
 
         $response = $this->authenticatedJson('GET', '/api/v1/work-template/templates');
 
@@ -99,8 +99,8 @@ class TemplateControllerTest extends TestCase
      */
     public function test_can_filter_templates_by_category(): void
     {
-        Template::factory()->withCategory('Design')->count(2)->create();
-        Template::factory()->withCategory('Construction')->create();
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->withCategory('Design')->count(2)->create();
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->withCategory('Construction')->create();
 
         $response = $this->authenticatedJson('GET', '/api/v1/work-template/templates?category=Design');
 
@@ -117,7 +117,7 @@ class TemplateControllerTest extends TestCase
      */
     public function test_can_get_template_detail(): void
     {
-        $template = Template::factory()->withComplexStructure()->create();
+        $template = Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->withComplexStructure()->create();
 
         $response = $this->authenticatedJson('GET', "/api/v1/work-template/templates/{$template->id}");
 
@@ -230,7 +230,7 @@ class TemplateControllerTest extends TestCase
      */
     public function test_can_update_template(): void
     {
-        $template = Template::factory()->create([
+        $template = Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->create([
             'version' => 1,
         ]);
 
@@ -290,7 +290,7 @@ class TemplateControllerTest extends TestCase
      */
     public function test_can_delete_template(): void
     {
-        $template = Template::factory()->create();
+        $template = Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->create();
 
         $response = $this->authenticatedJson('DELETE', "/api/v1/work-template/templates/{$template->id}");
 
@@ -311,7 +311,7 @@ class TemplateControllerTest extends TestCase
      */
     public function test_can_apply_template_to_project(): void
     {
-        $template = Template::factory()->withComplexStructure()->create();
+        $template = Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->withComplexStructure()->create();
         $project = Project::factory()->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // O-17 fixture (UAT-RECOVERY 06)
 
         $applyData = [
@@ -353,7 +353,7 @@ class TemplateControllerTest extends TestCase
      */
     public function test_apply_template_to_project_with_existing_template(): void
     {
-        $template = Template::factory()->create();
+        $template = Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->create();
         $project = Project::factory()->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // O-17 fixture (UAT-RECOVERY 06)
 
         // Tạo phases và tasks từ template khác trước đó
@@ -381,7 +381,7 @@ class TemplateControllerTest extends TestCase
      */
     public function test_can_get_template_versions(): void
     {
-        $template = Template::factory()->create();
+        $template = Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->create();
 
         // Tạo một số versions
         TemplateVersion::factory()->count(3)->create([
@@ -442,7 +442,7 @@ class TemplateControllerTest extends TestCase
      */
     public function test_templates_pagination(): void
     {
-        Template::factory()->count(25)->create();
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->count(25)->create();
 
         $response = $this->authenticatedJson('GET', '/api/v1/work-template/templates?per_page=10&page=2');
 
@@ -471,9 +471,9 @@ class TemplateControllerTest extends TestCase
      */
     public function test_search_templates(): void
     {
-        Template::factory()->create(['template_name' => 'Design Template']);
-        Template::factory()->create(['template_name' => 'Construction Template']);
-        Template::factory()->create(['template_name' => 'QC Template']);
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->create(['template_name' => 'Design Template']);
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->create(['template_name' => 'Construction Template']);
+        Template::factory()->state(['tenant_id' => (string) $this->tenant->id])->create(['template_name' => 'QC Template']);
 
         $response = $this->authenticatedJson('GET', '/api/v1/work-template/templates?search=Design');
 

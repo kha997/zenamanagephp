@@ -27,17 +27,20 @@ class SecurityDashboardController extends Controller
     /**
      * Get security overview.
      */
-    public function getSecurityOverview(): JsonResponse
+    public function getSecurityOverview(Request $request): JsonResponse
     {
+        if (($company = $this->readerCompany($request)) === null) {
+            return $this->notACompanyReader();
+        }
         try {
             $overview = [
-                'total_users' => $this->getTotalUsers(),
-                'active_users' => $this->getActiveUsers(),
-                'failed_logins_24h' => $this->getFailedLogins24h(),
-                'suspicious_activities_24h' => $this->getSuspiciousActivities24h(),
-                'security_events_24h' => $this->getSecurityEvents24h(),
-                'mfa_enabled_users' => $this->getMFAEnabledUsers(),
-                'unverified_users' => $this->getUnverifiedUsers(),
+                'total_users' => $this->getTotalUsers($company),
+                'active_users' => $this->getActiveUsers($company),
+                'failed_logins_24h' => $this->getFailedLogins24h($company),
+                'suspicious_activities_24h' => $this->getSuspiciousActivities24h($company),
+                'security_events_24h' => $this->getSecurityEvents24h($company),
+                'mfa_enabled_users' => $this->getMFAEnabledUsers($company),
+                'unverified_users' => $this->getUnverifiedUsers($company),
                 'last_security_scan' => $this->getLastSecurityScan(),
             ];
 
@@ -58,6 +61,11 @@ class SecurityDashboardController extends Controller
      */
     public function getSecurityEventsTimeline(Request $request): JsonResponse
     {
+        // OWN-2026-024 SEC-Q1: refused before any service call unless the reader belongs to a company (the service methods
+        // do not exist yet; any implementation must take this company).
+        if ($this->readerCompany($request) === null) {
+            return $this->notACompanyReader();
+        }
         try {
             $request->validate([
                 'days' => 'nullable|integer|min:1|max:30',
@@ -86,6 +94,11 @@ class SecurityDashboardController extends Controller
      */
     public function getFailedLoginAttempts(Request $request): JsonResponse
     {
+        // OWN-2026-024 SEC-Q1: refused before any service call unless the reader belongs to a company (the service methods
+        // do not exist yet; any implementation must take this company).
+        if ($this->readerCompany($request) === null) {
+            return $this->notACompanyReader();
+        }
         try {
             $request->validate([
                 'days' => 'nullable|integer|min:1|max:30',
@@ -114,6 +127,11 @@ class SecurityDashboardController extends Controller
      */
     public function getSuspiciousActivities(Request $request): JsonResponse
     {
+        // OWN-2026-024 SEC-Q1: refused before any service call unless the reader belongs to a company (the service methods
+        // do not exist yet; any implementation must take this company).
+        if ($this->readerCompany($request) === null) {
+            return $this->notACompanyReader();
+        }
         try {
             $request->validate([
                 'days' => 'nullable|integer|min:1|max:30',
@@ -142,6 +160,11 @@ class SecurityDashboardController extends Controller
      */
     public function getUserSecurityStatus(Request $request): JsonResponse
     {
+        // OWN-2026-024 SEC-Q1: refused before any service call unless the reader belongs to a company (the service methods
+        // do not exist yet; any implementation must take this company).
+        if ($this->readerCompany($request) === null) {
+            return $this->notACompanyReader();
+        }
         try {
             $request->validate([
                 'user_id' => 'nullable|string',
@@ -168,8 +191,12 @@ class SecurityDashboardController extends Controller
     /**
      * Get security recommendations.
      */
-    public function getSecurityRecommendations(): JsonResponse
+    public function getSecurityRecommendations(Request $request): JsonResponse
     {
+        // OWN-2026-024 SEC-Q1: see getSecurityEventsTimeline().
+        if ($this->readerCompany($request) === null) {
+            return $this->notACompanyReader();
+        }
         try {
             $recommendations = $this->securityMonitoringService->getSecurityRecommendations();
 
@@ -190,6 +217,11 @@ class SecurityDashboardController extends Controller
      */
     public function getSecurityAlerts(Request $request): JsonResponse
     {
+        // OWN-2026-024 SEC-Q1: refused before any service call unless the reader belongs to a company (the service methods
+        // do not exist yet; any implementation must take this company).
+        if ($this->readerCompany($request) === null) {
+            return $this->notACompanyReader();
+        }
         try {
             $request->validate([
                 'severity' => 'nullable|string|in:low,medium,high,critical',
@@ -224,14 +256,17 @@ class SecurityDashboardController extends Controller
             ]);
 
             $period = $request->input('period', '24h');
+            if (($company = $this->readerCompany($request)) === null) {
+                return $this->notACompanyReader();
+            }
 
             $metrics = [
-                'login_success_rate' => $this->getLoginSuccessRate($period),
-                'mfa_adoption_rate' => $this->getMFAAdoptionRate(),
+                'login_success_rate' => $this->getLoginSuccessRate($period, $company),
+                'mfa_adoption_rate' => $this->getMFAAdoptionRate($company),
                 'password_strength_score' => $this->getPasswordStrengthScore(),
-                'security_events_trend' => $this->getSecurityEventsTrend($period),
-                'user_activity_score' => $this->getUserActivityScore($period),
-                'threat_level' => $this->getThreatLevel($period),
+                'security_events_trend' => $this->getSecurityEventsTrend($period, $company),
+                'user_activity_score' => $this->getUserActivityScore($period, $company),
+                'threat_level' => $this->getThreatLevel($period, $company),
             ];
 
             return response()->json([
@@ -269,7 +304,10 @@ class SecurityDashboardController extends Controller
                 default => 7,
             };
 
-            $report = $this->securityMonitoringService->generateSecurityReport($days, $includeDetails);
+            if (($company = $this->readerCompany($request)) === null) {
+                return $this->notACompanyReader();
+            }
+            $report = $this->securityMonitoringService->generateSecurityReport($days, $company);
 
             return response()->json([
                 'status' => 'success',
@@ -294,66 +332,112 @@ class SecurityDashboardController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    private function getTotalUsers(): int
+    /**
+     * OWN-2026-024 SEC-Q1: the company whose figures the current request may see — the authenticated reader's own company,
+     * never a request value. Every helper below counts only rows of this company (users.tenant_id / audit_logs.tenant_id),
+     * and its cache keys carry the company, so one company's figures can never feed another's. A platform-wide report needs
+     * its own Platform Operator route and grant; none is opened here.
+     */
+    private function readerCompany(Request $request): ?string
     {
-        return Cache::remember('security_total_users', 300, function () {
-            return DB::table('users')->count();
+        $company = trim((string) ($request->user()->tenant_id ?? ''));
+        $context = trim((string) ($request->attributes->get('tenant_id') ?? ''));
+
+        return $company === '' || ($context !== '' && $context !== $company) ? null : $company;
+    }
+
+    private function notACompanyReader(): JsonResponse
+    {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'The security report is only available to a user of a company.',
+        ], 403);
+    }
+
+    private function scopedCompany(string $company): string
+    {
+        if (trim($company) === '') {
+            throw new \LogicException('OWN-2026-024 SEC-Q1: security figures need the reader\'s company.');
+        }
+
+        return $company;
+    }
+
+    private function users(string $company): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('users')->where('tenant_id', $this->scopedCompany($company));
+    }
+
+    private function events(string $company): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('audit_logs')->where('tenant_id', $this->scopedCompany($company));
+    }
+
+    private function cacheKey(string $name, string $company): string
+    {
+        return $name . ':' . $this->scopedCompany($company);
+    }
+
+    private function getTotalUsers(string $company): int
+    {
+        return Cache::remember($this->cacheKey('security_total_users', $company), 300, function () use ($company) {
+            return $this->users($company)->count();
         });
     }
 
-    private function getActiveUsers(): int
+    private function getActiveUsers(string $company): int
     {
-        return Cache::remember('security_active_users', 300, function () {
-            return DB::table('users')
+        return Cache::remember($this->cacheKey('security_active_users', $company), 300, function () use ($company) {
+            return $this->users($company)
                 ->where('is_active', true)
                 ->where('last_login_at', '>=', Carbon::now()->subDays(30))
                 ->count();
         });
     }
 
-    private function getFailedLogins24h(): int
+    private function getFailedLogins24h(string $company): int
     {
-        return Cache::remember('security_failed_logins_24h', 300, function () {
-            return DB::table('audit_logs')
+        return Cache::remember($this->cacheKey('security_failed_logins_24h', $company), 300, function () use ($company) {
+            return $this->events($company)
                 ->where('action', 'login_failure')
                 ->where('created_at', '>=', Carbon::now()->subDay())
                 ->count();
         });
     }
 
-    private function getSuspiciousActivities24h(): int
+    private function getSuspiciousActivities24h(string $company): int
     {
-        return Cache::remember('security_suspicious_activities_24h', 300, function () {
-            return DB::table('audit_logs')
+        return Cache::remember($this->cacheKey('security_suspicious_activities_24h', $company), 300, function () use ($company) {
+            return $this->events($company)
                 ->where('action', 'suspicious_request')
                 ->where('created_at', '>=', Carbon::now()->subDay())
                 ->count();
         });
     }
 
-    private function getSecurityEvents24h(): int
+    private function getSecurityEvents24h(string $company): int
     {
-        return Cache::remember('security_events_24h', 300, function () {
-            return DB::table('audit_logs')
+        return Cache::remember($this->cacheKey('security_events_24h', $company), 300, function () use ($company) {
+            return $this->events($company)
                 ->whereIn('action', ['login_failure', 'suspicious_request', 'file_upload', 'admin_action', 'unusual_login'])
                 ->where('created_at', '>=', Carbon::now()->subDay())
                 ->count();
         });
     }
 
-    private function getMFAEnabledUsers(): int
+    private function getMFAEnabledUsers(string $company): int
     {
-        return Cache::remember('security_mfa_enabled_users', 300, function () {
-            return DB::table('users')
+        return Cache::remember($this->cacheKey('security_mfa_enabled_users', $company), 300, function () use ($company) {
+            return $this->users($company)
                 ->where('mfa_enabled', true)
                 ->count();
         });
     }
 
-    private function getUnverifiedUsers(): int
+    private function getUnverifiedUsers(string $company): int
     {
-        return Cache::remember('security_unverified_users', 300, function () {
-            return DB::table('users')
+        return Cache::remember($this->cacheKey('security_unverified_users', $company), 300, function () use ($company) {
+            return $this->users($company)
                 ->where('email_verified', false)
                 ->where('created_at', '<', Carbon::now()->subDays(1))
                 ->count();
@@ -365,7 +449,7 @@ class SecurityDashboardController extends Controller
         return Cache::get('last_security_scan');
     }
 
-    private function getLoginSuccessRate(string $period): float
+    private function getLoginSuccessRate(string $period, string $company): float
     {
         $startTime = match ($period) {
             '1h' => Carbon::now()->subHour(),
@@ -375,12 +459,12 @@ class SecurityDashboardController extends Controller
             default => Carbon::now()->subDay(),
         };
 
-        $totalLogins = DB::table('audit_logs')
+        $totalLogins = $this->events($company)
             ->whereIn('action', ['login_success', 'login_failure'])
             ->where('created_at', '>=', $startTime)
             ->count();
 
-        $successfulLogins = DB::table('audit_logs')
+        $successfulLogins = $this->events($company)
             ->where('action', 'login_success')
             ->where('created_at', '>=', $startTime)
             ->count();
@@ -388,10 +472,10 @@ class SecurityDashboardController extends Controller
         return $totalLogins > 0 ? ($successfulLogins / $totalLogins) * 100 : 0;
     }
 
-    private function getMFAAdoptionRate(): float
+    private function getMFAAdoptionRate(string $company): float
     {
-        $totalUsers = $this->getTotalUsers();
-        $mfaUsers = $this->getMFAEnabledUsers();
+        $totalUsers = $this->getTotalUsers($company);
+        $mfaUsers = $this->getMFAEnabledUsers($company);
 
         return $totalUsers > 0 ? ($mfaUsers / $totalUsers) * 100 : 0;
     }
@@ -403,7 +487,7 @@ class SecurityDashboardController extends Controller
         return 85.0;
     }
 
-    private function getSecurityEventsTrend(string $period): array
+    private function getSecurityEventsTrend(string $period, string $company): array
     {
         $startTime = match ($period) {
             '1h' => Carbon::now()->subHour(),
@@ -413,7 +497,7 @@ class SecurityDashboardController extends Controller
             default => Carbon::now()->subDay(),
         };
 
-        $events = DB::table('audit_logs')
+        $events = $this->events($company)
             ->whereIn('action', ['login_failure', 'suspicious_request', 'file_upload', 'admin_action', 'unusual_login'])
             ->where('created_at', '>=', $startTime)
             ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
@@ -429,7 +513,7 @@ class SecurityDashboardController extends Controller
         })->toArray();
     }
 
-    private function getUserActivityScore(string $period): float
+    private function getUserActivityScore(string $period, string $company): float
     {
         $startTime = match ($period) {
             '1h' => Carbon::now()->subHour(),
@@ -439,16 +523,16 @@ class SecurityDashboardController extends Controller
             default => Carbon::now()->subDay(),
         };
 
-        $activeUsers = DB::table('users')
+        $activeUsers = $this->users($company)
             ->where('last_login_at', '>=', $startTime)
             ->count();
 
-        $totalUsers = $this->getTotalUsers();
+        $totalUsers = $this->getTotalUsers($company);
 
         return $totalUsers > 0 ? ($activeUsers / $totalUsers) * 100 : 0;
     }
 
-    private function getThreatLevel(string $period): string
+    private function getThreatLevel(string $period, string $company): string
     {
         $startTime = match ($period) {
             '1h' => Carbon::now()->subHour(),
@@ -458,7 +542,7 @@ class SecurityDashboardController extends Controller
             default => Carbon::now()->subDay(),
         };
 
-        $threatCount = DB::table('audit_logs')
+        $threatCount = $this->events($company)
             ->whereIn('action', ['suspicious_request', 'unusual_login'])
             ->where('created_at', '>=', $startTime)
             ->count();

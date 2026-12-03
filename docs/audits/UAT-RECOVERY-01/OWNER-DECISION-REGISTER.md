@@ -48,6 +48,30 @@ Single index of Owner decision IDs for the UAT-RECOVERY-01 program (S1–S4d). E
 | **CST-Q1, OPT-1, SEC-Q1** | **Cloud-storage API repair or retire; how task/project exports are delivered; security report across companies** | **OPEN — Owner decision** | 111 §7 |
 | **ILOG-Q1, ILOG-Q2, CWT-Q1** | **Interaction-log grants; approval after edit; repair or retire core work templates** | **OPEN — Owner decision** | 110 §7 |
 | **SEC-DEP** | **5 Composer advisories in `symfony/http-kernel`, `symfony/mailer`, `symfony/routing`** | **Resolved by patch upgrade to v7.4.24 (+ `http-foundation` v7.4.24) in `38f51e3df`, `composer.lock` only; `composer audit` clean; Security CI unchanged** | 106 §3 |
+| **TPL-1** | **Work-template catalogue `templates` had no company: any user of any company read, changed and deleted every company's templates; `api/templates/{id}` needed no template grant** | **Repair approved 2026-12-03 (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY on top of `f4863b4e7` (uncommitted); additive migration `templates.tenant_id`** | `112-own2026024-tpl1-secq1-tenant-isolation.md`; `evidence/own024-tpl1-secq1-red-run.txt` |
+| **SEC-Q1** | **Security dashboard and report (`api/auth/security/*`) counted users and events of all companies** | **Decided 2026-12-03 as per company (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY (uncommitted). A platform-wide report is not opened (separate Platform Operator design)** | 112 |
+| **TPL-Q1, TPL-Q2, SEC-Q2, SEC-Q3** | **Global project-template catalogue; dead v1 template routes; unimplemented security endpoints / platform report; company-less security events** | **OPEN — Owner decision** | 112 §7 |
+
+## Status reconciliation — 2026-12-03 (PR #422 head `f4863b4e7`)
+
+The Status column above records each decision **as it stood when it was written** and is kept as history. Rows that say "LOCALLY (uncommitted)" were later committed and pushed. This table gives the **current** state; it does not change any decision.
+
+| Item(s) | Current state | Commit on `integration/uat-recovery-s1-s4d` |
+|---|---|---|
+| M4 (unrecorded-share safety) | committed, pushed | `03c1724d7` (+ `3485a9416` layering refactor) |
+| RB-1 | committed, pushed | `7af4047dd` |
+| G1 tripwire | committed, pushed | `7fc9bf19b` |
+| CMP-1 | committed, pushed | `92fef323b` |
+| PRJ-1 | committed, pushed | `8889023cb` |
+| BSL-1 | committed, pushed | `122ecf0d6` |
+| ILOG-1, WTPT-1, CWT-1, CR-1, BLK-1, DASH-1 | committed, pushed | `d0deacbf7` |
+| BLK-2, TNT-HDR-1 | committed, pushed | `bb0d51500` (+ test contract `58c70a2de`) |
+| Gate 3 preparation and evidence documents (107–111) | committed, pushed | `6e074979c` |
+| Laravel CVE-2026-142612 | committed, pushed | `f25d10f8d` (`composer.lock` only) |
+| npm `ws` GHSA-37g9-w4hg-h9qr | committed, pushed; `overrides` entry to be removed once `engine.io-client` allows `ws` >= 8.23.1 (watched, not removed) | `f4863b4e7` |
+| TPL-1, SEC-Q1 | implemented and verified locally, **uncommitted** | — (112) |
+
+At `f4863b4e7` GitHub CI was 8/8 workflows and 37/37 checks green, including the Recovery suite on MySQL 8.0.46 (349/349). The PR is Draft; nothing is merged or deployed; Gate 3, H0 and `production:rbac` on production remain Owner/release matters. Still open: O-8/O-2, M4-a, O-17j/k, CST-Q1, OPT-1, CWT-Q1, ILOG-Q1/Q2, CMP-Q1, BSL-Q1, TPL-Q1/Q2, SEC-Q2/Q3, the 33 abilities without a code (G1), and the production inventories (TNT-HDR-1, M4 NULL shares, H0 + Q11, RB-1, TPL-INV).
 
 ## Erratum — O-16 identifier collision
 - The 50-recovery-04c report (§D, §M) used **O-16** for the task-creation authorization question (created by any `task.create`/`template.apply` holder in any project of the tenant). Later, the Owner issued decision **"O-16" = grant `project.assign_manager` to System Admin only**, implemented in S4d (code comments, tests, 60 report).

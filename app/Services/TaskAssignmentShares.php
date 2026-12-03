@@ -121,8 +121,6 @@ final class TaskAssignmentShares
     /** @throws \LogicException when a new assignment row would be written without a recorded share (M4) */
     public static function assertRecorded(mixed $percent): void
     {
-        if ($percent === null || $percent === '') {
-            throw new \LogicException('OWN-2026-024 M4: a task assignment cannot be created without a recorded split_percent.');
-        }
+        \App\Support\TaskAssignmentShareRule::assertRecorded($percent);
     }
 }

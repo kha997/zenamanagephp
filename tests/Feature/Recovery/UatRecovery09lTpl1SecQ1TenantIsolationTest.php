@@ -286,6 +286,7 @@ class UatRecovery09lTpl1SecQ1TenantIsolationTest extends TestCase
         $theirs = $this->template($this->b, 'B-SECRET-TEMPLATE');
         $projectA = \Src\CoreProject\Models\Project::query()->findOrFail($this->makeProject($this->a, 'A-PROJECT')->id);
         $before = $this->templateState();
+
         try {
             app(\Src\WorkTemplate\Services\TemplateService::class)->applyTemplate((string) $theirs->id, (string) $projectA->id);
             $this->fail('a foreign template must not be applied');

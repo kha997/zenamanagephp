@@ -32,6 +32,7 @@ class SecurityDashboardController extends Controller
         if (($company = $this->readerCompany($request)) === null) {
             return $this->notACompanyReader();
         }
+
         try {
             $overview = [
                 'total_users' => $this->getTotalUsers($company),
@@ -66,6 +67,7 @@ class SecurityDashboardController extends Controller
         if ($this->readerCompany($request) === null) {
             return $this->notACompanyReader();
         }
+
         try {
             $request->validate([
                 'days' => 'nullable|integer|min:1|max:30',
@@ -99,6 +101,7 @@ class SecurityDashboardController extends Controller
         if ($this->readerCompany($request) === null) {
             return $this->notACompanyReader();
         }
+
         try {
             $request->validate([
                 'days' => 'nullable|integer|min:1|max:30',
@@ -132,6 +135,7 @@ class SecurityDashboardController extends Controller
         if ($this->readerCompany($request) === null) {
             return $this->notACompanyReader();
         }
+
         try {
             $request->validate([
                 'days' => 'nullable|integer|min:1|max:30',
@@ -165,6 +169,7 @@ class SecurityDashboardController extends Controller
         if ($this->readerCompany($request) === null) {
             return $this->notACompanyReader();
         }
+
         try {
             $request->validate([
                 'user_id' => 'nullable|string',
@@ -197,6 +202,7 @@ class SecurityDashboardController extends Controller
         if ($this->readerCompany($request) === null) {
             return $this->notACompanyReader();
         }
+
         try {
             $recommendations = $this->securityMonitoringService->getSecurityRecommendations();
 
@@ -222,6 +228,7 @@ class SecurityDashboardController extends Controller
         if ($this->readerCompany($request) === null) {
             return $this->notACompanyReader();
         }
+
         try {
             $request->validate([
                 'severity' => 'nullable|string|in:low,medium,high,critical',

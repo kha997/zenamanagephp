@@ -268,7 +268,8 @@ class WorkTemplateController
                 'project_id' => ['required', 'string', Rule::exists('projects', 'id')->where(fn ($q) => $q->where('tenant_id', $tenantId))],
             ]);
             $project = \Src\CoreProject\Models\Project::query()->where('tenant_id', $tenantId)->whereKey((string) $request->project_id)->firstOrFail();
-            $denial = TaskCreationAuthority::denialReason($actor, $project, true);
+            $denial = TaskCreationAuthority::denialReason($actor, $project, true)
+                ?? ($request->boolean('preview_only') ? null : TaskCreationAuthority::assignmentDenialReason($actor, TaskCreationAuthority::namesAssignees($request->input('default_assignee_id'))));
             if ($denial !== null) {
                 TaskCreationAuthority::logDenial($actor, $project, $denial, 'api.work-templates.apply');
 

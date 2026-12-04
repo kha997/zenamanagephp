@@ -118,6 +118,22 @@ final class TaskAssignmentShares
         return $shares;
     }
 
+    /**
+     * OWN-2026-024 M4-a (Owner, 2026-12-04): the deterministic order of a task's primary assignees, the lowest user id first and
+     * each user once. evenSplit() puts the rounding remainder on the first entry, so the division never depends on the order
+     * the database returned the participants in.
+     *
+     * @param array<int, mixed> $userIds
+     * @return list<string>
+     */
+    public static function orderedPrimaryAssignees(array $userIds): array
+    {
+        $ids = array_values(array_unique(array_map(static fn ($id): string => (string) $id, $userIds)));
+        sort($ids, SORT_STRING);
+
+        return $ids;
+    }
+
     /** @throws \LogicException when a new assignment row would be written without a recorded share (M4) */
     public static function assertRecorded(mixed $percent): void
     {

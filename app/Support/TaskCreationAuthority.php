@@ -29,6 +29,7 @@ final class TaskCreationAuthority
 {
     public const PERMISSION = 'task.create';
     public const TEMPLATE_PERMISSION = 'template.apply';
+    public const ASSIGN_PERMISSION = 'task.assign';
     public const AUDIT_ACTION = 'zena.task.created';
 
     public const DENY_UNAUTHENTICATED = 'unauthenticated';
@@ -36,6 +37,7 @@ final class TaskCreationAuthority
     public const DENY_PERMISSION = 'missing_task_create';
     public const DENY_TEMPLATE_PERMISSION = 'missing_template_apply';
     public const DENY_RELATIONSHIP = 'no_project_relationship';
+    public const DENY_ASSIGN_PERMISSION = 'missing_task_assign';
 
     /** Null when allowed; otherwise a stable machine-readable denial reason. */
     public static function denialReason(?Authenticatable $actor, Model $project, bool $viaTemplate = false): ?string
@@ -67,6 +69,30 @@ final class TaskCreationAuthority
     public static function allows(?Authenticatable $actor, Model $project, bool $viaTemplate = false): bool
     {
         return self::denialReason($actor, $project, $viaTemplate) === null;
+    }
+
+    /**
+     * OWN-2026-024 O-17j (Owner, 2026-12-04): creating a task that names assignees, or that writes assignment rows as a
+     * template application does, also needs the canonical, revocable `task.assign` (User::hasPermission). There is no
+     * role-name, `users.role` or Owner exception. Null when allowed or when nothing is assigned; otherwise the denial reason.
+     */
+    public static function assignmentDenialReason(?Authenticatable $actor, bool $assigns): ?string
+    {
+        if (!$assigns) {
+            return null;
+        }
+
+        return $actor instanceof User && $actor->hasPermission(self::ASSIGN_PERMISSION) ? null : self::DENY_ASSIGN_PERMISSION;
+    }
+
+    /** Does a request value name at least one assignee? (a non-empty id, or a non-empty list) */
+    public static function namesAssignees(mixed $value): bool
+    {
+        if (is_array($value)) {
+            return $value !== [];
+        }
+
+        return $value !== null && trim((string) $value) !== '';
     }
 
     public static function isProjectPm(string $userId, Model $project): bool

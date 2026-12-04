@@ -198,6 +198,19 @@ class BulkOperationsController extends Controller
             return $project;
         }
 
+        // O-17j: rows that name an assignee need task.assign as well; refused as a whole, before anything is validated or written.
+        $rows = is_array($request->input('tasks')) ? $request->input('tasks') : [];
+        $namesAssignee = false;
+        foreach ($rows as $row) {
+            $namesAssignee = $namesAssignee || (is_array($row) && TaskCreationAuthority::namesAssignees($row['assignee_id'] ?? null));
+        }
+        $assignDenial = TaskCreationAuthority::assignmentDenialReason(Auth::user(), $namesAssignee);
+        if ($assignDenial !== null) {
+            TaskCreationAuthority::logDenial(Auth::user(), $project, $assignDenial, 'api.auth.bulk.tasks.create');
+
+            return response()->json(['status' => 'error', 'message' => 'Bạn không có quyền thực hiện thao tác này.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'tasks' => 'required|array|max:1000',
             'tasks.*.title' => 'required|string|max:255',

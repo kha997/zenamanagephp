@@ -35,6 +35,7 @@ class TaskCreatedPipelineTest extends TestCase
         $this->actor = $this->createTenantUser($this->tenant, [], ['admin'], [
             'task.view',
             'task.create',
+            'task.assign', // O-17j fixture (Owner, 2026-12-04): creating a task with an assignee also needs task.assign
         ]);
 
         $token = $this->apiLoginToken($this->actor, $this->tenant);

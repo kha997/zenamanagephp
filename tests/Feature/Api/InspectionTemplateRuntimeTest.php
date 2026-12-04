@@ -38,7 +38,7 @@ class InspectionTemplateRuntimeTest extends TestCase
         $tenant = Tenant::query()->orderBy('created_at')->firstOrFail();
         $actor = $this->createActorWithPermissions($tenant, [
             'template.view',
-            'template.apply', 'task.create' /* O-17 fixture: applying creates tasks */,
+            'template.apply', 'task.create' /* O-17 fixture: applying creates tasks */, 'task.assign' /* O-17j fixture: applying writes assignment rows */,
             'inspection.create',
             'inspection.view',
             'inspection.conduct',
@@ -194,13 +194,13 @@ class InspectionTemplateRuntimeTest extends TestCase
 
         $actorA = $this->createActorWithPermissions($tenantA, [
             'template.view',
-            'template.apply', 'task.create' /* O-17 fixture: applying creates tasks */,
+            'template.apply', 'task.create' /* O-17 fixture: applying creates tasks */, 'task.assign' /* O-17j fixture: applying writes assignment rows */,
             'inspection.create',
             'inspection.view',
             'inspection.conduct',
             'inspection.complete',
         ]);
-        $actorB = $this->createActorWithPermissions($tenantB, ['template.view', 'template.apply', 'task.create' /* O-17 fixture: applying creates tasks */]);
+        $actorB = $this->createActorWithPermissions($tenantB, ['template.view', 'template.apply', 'task.create' /* O-17 fixture: applying creates tasks */, 'task.assign' /* O-17j fixture: applying writes assignment rows */]);
 
         $projectA = Project::factory()->create([
             'tenant_id' => (string) $tenantA->id,

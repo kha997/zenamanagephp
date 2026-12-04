@@ -32,6 +32,9 @@ class ProjectWorkTemplateApplyTest extends TestCase
         // Seed roles + permissions so RBAC middleware and makeProjectManager() work.
         $this->seed(RoleSeeder::class);
         $this->seed(ZenaPermissionsSeeder::class);
+        // O-17j fixture (Owner, 2026-12-04): applying writes assignment rows, which needs task.assign. That code is catalogued by
+        // PermissionSeeder, which this test does not run; the catalogue row is added here (a code, not a grant).
+        \App\Models\Permission::query()->firstOrCreate(['code' => 'task.assign'], ['module' => 'task', 'action' => 'assign', 'name' => 'task.assign', 'description' => 'Assign tasks']);
     }
 
     private function makeProjectManager(Tenant $tenant, array $permissions): User
@@ -103,7 +106,7 @@ class ProjectWorkTemplateApplyTest extends TestCase
     public function test_preview_returns_summary_without_writing_database(): void
     {
         $tenant = Tenant::factory()->create();
-        $user = $this->makeProjectManager($tenant, ['template.view', 'template.apply', 'task.create']); // O-17 fixture (UAT-RECOVERY 06)
+        $user = $this->makeProjectManager($tenant, ['template.view', 'template.apply', 'task.create', 'task.assign']); // O-17 fixture (UAT-RECOVERY 06); O-17j: applying writes assignment rows
         [$template] = $this->publishedTemplate($tenant, $user, 'WT-PREVIEW-1');
 
         $project = Project::factory()->create([
@@ -133,7 +136,7 @@ class ProjectWorkTemplateApplyTest extends TestCase
     public function test_apply_creates_real_task_and_second_apply_is_duplicate(): void
     {
         $tenant = Tenant::factory()->create();
-        $user = $this->makeProjectManager($tenant, ['template.view', 'template.apply', 'task.create']); // O-17 fixture (UAT-RECOVERY 06)
+        $user = $this->makeProjectManager($tenant, ['template.view', 'template.apply', 'task.create', 'task.assign']); // O-17 fixture (UAT-RECOVERY 06); O-17j: applying writes assignment rows
         [$template] = $this->publishedTemplate($tenant, $user, 'WT-APPLY-1');
 
         $project = Project::factory()->create([

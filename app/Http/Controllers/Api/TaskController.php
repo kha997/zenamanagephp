@@ -297,7 +297,8 @@ class TaskController extends BaseApiController
             if ($project === null) { // e.g. soft-deleted between the exists rule and this lookup; no transaction is open yet
                 return $this->failResponse(['project_id' => ['The selected project id is invalid.']], 'Validation failed', 422);
             }
-            $denial = TaskCreationAuthority::denialReason($user, $project);
+            $denial = TaskCreationAuthority::denialReason($user, $project)
+                ?? TaskCreationAuthority::assignmentDenialReason($user, TaskCreationAuthority::namesAssignees($request->input('assignee_id')));
             if ($denial !== null) {
                 TaskCreationAuthority::logDenial($user, $project, $denial, 'api.tasks.store');
 

@@ -51,6 +51,7 @@ class WorkTemplateAuthoringPageTest extends TestCase
         $this->owner = $this->createTenantUser($this->tenant, ['name' => 'Chủ'], ['wt_owner'], [
             'template.view', 'template.edit_draft', 'template.publish', 'template.apply', 'project.view',
             'task.create', // O-17 fixture (UAT-RECOVERY 06): applying a template creates tasks, which also needs task.create
+            'task.assign', // O-17j fixture (Owner, 2026-12-04): the applied tasks get assignment rows, which needs task.assign
         ]);
         $this->pm = $this->createTenantUser($this->tenant, ['name' => 'PM'], ['wt_pm'], ['template.view', 'template.apply', 'project.view']);
     }

@@ -517,14 +517,15 @@ class BulkOperationsService
                         }
 
                         // O-17 Option B, decided per row inside the service (defence in depth for every caller).
-                        $denial = TaskCreationAuthority::denialReason($actor, $project);
+                        $row = $this->taskRow($data);
+                        $denial = TaskCreationAuthority::denialReason($actor, $project)
+                            ?? TaskCreationAuthority::assignmentDenialReason($actor, TaskCreationAuthority::namesAssignees($row['assignee_id'] ?? null));
                         if ($denial !== null) {
                             TaskCreationAuthority::logDenial($actor, $project, $denial, 'bulk.tasks.create');
 
                             throw new AuthorizationException('Not authorised to create tasks in this project.');
                         }
 
-                        $row = $this->taskRow($data);
                         if (isset($row['assignee_id']) && !TaskCreationAuthority::eligibleAssignee($project, $row['assignee_id'])) {
                             throw new \InvalidArgumentException('assignee_id must be the project manager or an active participant of this project.');
                         }

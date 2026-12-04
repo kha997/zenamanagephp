@@ -34,6 +34,14 @@ class StoreTaskRequest extends BaseApiRequest
             return false;
         }
 
+        // O-17j: assignment rows at creation need task.assign as well (decided before any field is validated).
+        $assignDenial = TaskCreationAuthority::assignmentDenialReason($user, TaskCreationAuthority::namesAssignees($this->input('assignments')));
+        if ($assignDenial !== null) {
+            TaskCreationAuthority::logDenial($user, null, $assignDenial, 'api.v1.tasks.store');
+
+            return false;
+        }
+
         $project = $this->authorisedProjectCandidate();
         if ($project === null) {
             return true;

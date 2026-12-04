@@ -529,6 +529,15 @@ class WorkTemplateController extends BaseApiController
             );
         }
 
+        // O-17j: an application that writes assignment rows assigns people, so it needs task.assign as well (a dry run writes
+        // nothing and stays available). Checked before anything is written.
+        $assignDenial = TaskCreationAuthority::assignmentDenialReason(Auth::user(), $plan['persist']['assignments'] !== []);
+        if ($assignDenial !== null) {
+            TaskCreationAuthority::logDenial(Auth::user(), $project, $assignDenial, 'work-template.apply');
+
+            return $this->errorResponse('Bạn không có quyền thực hiện thao tác này.', 403);
+        }
+
         if ($existing) {
             $duplicatePayload = $this->buildApplyResponsePayload($existing, true, 0, 0);
             $this->auditLogger->log(
@@ -1113,7 +1122,9 @@ class WorkTemplateController extends BaseApiController
             $deadlineAt = $deadlineByStepKey[$stepKey] ?? null;
             $dependsOn = is_array($step->depends_on) ? array_values($step->depends_on) : [];
 
-            $primaryAssignees = $this->resolveUsersForSelector($step->assignee_rule_json, $tenantId, $project);
+            // OWN-2026-024 M4-a: a fixed order (lowest user id first), so the rounding remainder and the task-level assignee do
+            // not depend on the order the database returns participants in.
+            $primaryAssignees = TaskAssignmentShares::orderedPrimaryAssignees($this->resolveUsersForSelector($step->assignee_rule_json, $tenantId, $project));
             if ($primaryAssignees === []) {
                 throw new \RuntimeException(sprintf('Unresolved assignment rule for step "%s".', $stepKey));
             }
@@ -1184,7 +1195,7 @@ class WorkTemplateController extends BaseApiController
                 'depends_on' => $dependsOn,
                 'start_date' => $startAt->toDateString(),
                 'deadline_at' => $deadlineAt?->toIso8601String(),
-                'primary_assignees' => array_values($primaryAssignees),
+                'primary_assignees' => $primaryAssignees,
                 'reviewers' => array_values($secondary['reviewers']),
                 'watchers' => array_values($secondary['watchers']),
                 'fields' => $this->buildSnapshotFields($step),

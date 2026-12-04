@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * UAT-RECOVERY-04d (O-15): READ-ONLY report of projects that have no PM, grouped by tenant.
  * It never writes and never assigns anyone — adoption of a legacy PM-less project is a per-project, audited action by a
- * project.assign_manager holder (Owner decision O-15).
+ * project.assign_manager holder (Owner decision O-15) or, with change O16-1, by the tenant Owner (canonical Owner authority).
  *
  *   php artisan projects:pm-less-report [--tenant=<id>]
  */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Models\User;
+use App\Support\Rbac\RbacProtection;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,13 @@ use Illuminate\Support\Facades\DB;
  *     — hand-over — OR the actor holds the independent permission project.assign_manager);
  *   - the new PM (if any) must belong to the project's tenant;
  *   - a project WITHOUT a PM can only be given one by a project.assign_manager holder (no self-claim, no System Admin bypass).
+ *
+ * OWN-2026-024 O16-1 (Owner design approval, 2026-12-04): the tenant Owner may also appoint or replace the PM of a project of
+ * their OWN tenant. "Owner" is the canonical, revocable Owner authority of RbacProtection::hasOwnerAuthority (an active user
+ * holding the Owner role AND the real grant `admin.company.manage`, checked through User::hasPermission), never a role name or
+ * `users.role` alone. It still needs `project.update` and the same tenant, and the self-appointment denial (O-16a) applies to
+ * the Owner as to everyone. O-16 is unchanged: `project.assign_manager` is still granted to System Admin only; this adds NO grant.
+ * Revoking `admin.company.manage` or `project.update` from the Owner role, or deactivating the user, withdraws the authority.
  * Project CREATION still lets the creator (project.create) name the first PM — see ProjectService::createProject.
  * Every change is recorded in audit_logs as `project.manager.changed` with before/after values.
  */
@@ -40,7 +48,9 @@ final class ProjectPmAssignment
 
         $current = $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id');
 
-        return ($current !== null && $current === (string) $actor->id) || $actor->hasPermission(self::PERMISSION);
+        return ($current !== null && $current === (string) $actor->id)
+            || $actor->hasPermission(self::PERMISSION)
+            || RbacProtection::hasOwnerAuthority($actor); // O16-1: canonical tenant Owner authority, same tenant (checked above)
     }
 
     public static function allows(?Authenticatable $actor, Model $project, mixed $newPmId): bool

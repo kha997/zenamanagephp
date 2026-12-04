@@ -66,7 +66,7 @@
                             @endforeach
                         </select>
                     @else
-                        {{-- O-15: changing the PM needs the current PM or project.assign_manager; the field is omitted so the PM stays unchanged. --}}
+                        {{-- O-15 / O16-1: changing the PM needs the current PM, project.assign_manager or the tenant Owner's authority; the field is omitted so the PM stays unchanged. --}}
                         <p class="operator-muted">{{ optional($users->firstWhere('id', $projectData->pm_id))->name ?? 'Chưa có quản lý dự án' }}</p>
                     @endif
                 </div>

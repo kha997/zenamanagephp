@@ -73,12 +73,17 @@ final class ProjectPmAssignment
         // O-15 "no self-claim" is preserved for project.assign_manager holders (O-16): an actor may not appoint THEMSELVES as the
         // PM of a project they do not already manage — another holder (or the current PM's hand-over) must do it. Prevents a
         // System Admin from regaining task authority by self-appointment.
-        if ($new !== null && $new === (string) $actor->id) {
-            return false;
+        if ($new === null) {
+            return true;
         }
 
-        return $new === null
-            || User::query()->whereKey($new)->where('tenant_id', $project->getAttribute('tenant_id'))->exists();
+        // OWN-2026-024 F-3: the lookup runs in SQL, where MySQL's case-insensitive collation also matches a case-changed copy of
+        // an id. Compare the id of the user actually found, not the raw input, and accept only that exact stored id, so a
+        // variant can neither slip past the self-appointment check nor be stored as pm_id (strict id checks would not see it).
+        $pm = User::query()->whereKey($new)->where('tenant_id', $project->getAttribute('tenant_id'))->first(['id']);
+        $pmId = $pm === null ? null : (string) $pm->getKey();
+
+        return $pmId === $new && $pmId !== (string) $actor->id;
     }
 
     /**

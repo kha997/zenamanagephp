@@ -75,6 +75,25 @@ The Status column above records each decision **as it stood when it was written*
 
 At `f4863b4e7` GitHub CI was 8/8 workflows and 37/37 checks green, including the Recovery suite on MySQL 8.0.46 (349/349). The PR is Draft; nothing is merged or deployed; Gate 3, H0 and `production:rbac` on production remain Owner/release matters. Still open: O-8/O-2, M4-a, O-17j/k, CST-Q1, OPT-1, CWT-Q1, ILOG-Q1/Q2, CMP-Q1, BSL-Q1, TPL-Q1/Q2, SEC-Q2/Q3, the 33 abilities without a code (G1), and the production inventories (TNT-HDR-1, M4 NULL shares, H0 + Q11, RB-1, TPL-INV).
 
+## Status reconciliation — 2026-12-04 (PR #422 head `502975c80`)
+
+Adds to the 2026-12-03 reconciliation above, which is kept unchanged as history. Every row below was checked against `git log origin/main..origin/integration/uat-recovery-s1-s4d`. The PR is still Draft, and nothing is merged or deployed.
+
+| Item(s) | Status Column above says | Current state | Commit |
+|---|---|---|---|
+| O-17 (Option B), CB-3, task-creation part of CB-4, O-17i | "local patch, uncommitted" | committed and pushed | `4c717349c` (+ browser fixture `c94ff67c0`) |
+| O-17h H1–H4 (incl. CB-4 middleware short-circuit removal) | "uncommitted" | committed and pushed as one commit (Plan C) | `454545b41` (+ `5ef16fc30`) |
+| DBG-1 | UNRESOLVED, guarded | still unresolved; the guard is committed | `7ffdf9048` |
+| SPLIT-PERCENT, SEC-DEP (Symfony) | pushed | unchanged | `69bd6799b`, `38f51e3df` |
+| TPL-1, SEC-Q1 | "LOCALLY (uncommitted)" (rows above); the row "CST-Q1, OPT-1, SEC-Q1 … OPEN" predates the SEC-Q1 decision | committed and pushed; **SEC-Q1 is decided** (per company), and only CST-Q1 and OPT-1 of that row stay open | `b3273a47c`, `36940f769`; documents `9943a9298`, `4252035ef`; style `502975c80` |
+
+**Exact-head CI at `502975c80`:** 8/8 workflows and 37/37 checks passed. The UAT Recovery suite on MySQL 8.0.46 listed and executed 365 tests (24 971 assertions), with 0 failed and 0 skipped. This evidence was accepted by the Owner on 2026-12-04 without a CI-only documentation commit.
+
+**Still open:**
+- **Owner decisions:** O-8/O-2, M4-a, O-17j/k, CST-Q1, OPT-1, CWT-Q1, ILOG-Q1/Q2, CMP-Q1, BSL-Q1, TPL-Q1/Q2, SEC-Q2/Q3, G1 (33 abilities without a code), O-14 (admin capability), O-18 convergence, and governance packets.
+- **Production prerequisites:** H0 + Q11, TNT-HDR-1, M4 NULL shares, RB-1, TPL-INV and O16-1.
+- **Decision pack:** `113-own2026024-gate3-owner-decision-pack.md`.
+
 ## Erratum — O-16 identifier collision
 - The 50-recovery-04c report (§D, §M) used **O-16** for the task-creation authorization question (created by any `task.create`/`template.apply` holder in any project of the tenant). Later, the Owner issued decision **"O-16" = grant `project.assign_manager` to System Admin only**, implemented in S4d (code comments, tests, 60 report).
 - Resolution (no renumbering of established evidence): the **grant decision keeps O-16** (it is the identifier the Owner issued and that code/tests/report already cite). The **task-creation issue is re-identified as O-17**. Wherever the 50 report says "O-16" about task creation, read **O-17**. The 50 report is intentionally left byte-identical.
@@ -132,6 +151,20 @@ Following the Owner's instruction, re-seeding is now additive: grants an adminis
 **Effect on existing environments:**
 - Environments seeded more than once currently hold 31 codes. They keep them until an approved convergence step revokes the 5 withheld codes, with a dry run and audit.
 - Nothing is revoked automatically.
+
+## Decision record — Gate 3 essential authorization (2026-12-04)
+
+The Owner issued "OWNER GATE 3 DECISION IMPLEMENTATION" in chat for Work ID OWN-2026-024, baseline `502975c80`.
+
+**Limits:** no commit, push, merge, deploy, H0, `production:rbac`, production data access, or self-approval of Gate 3. The decisions below are quoted from the Owner and are not agent-approved. The rows earlier in this register stay as history.
+
+| ID | Owner decision (verbatim in substance) | Reconciliation with report 113 and the code (2026-12-04) |
+|---|---|---|
+| **O-8 / O-2** | Phased migration to canonical, revocable permission codes. No legacy `users.role` authority. No blanket replacement of the 298 routes. | Matches 113 §2.1 option B. Only a per-route-group plan is prepared (`114` §5); no route is changed in this round. |
+| **M4-a** | Deterministic equal division of 100 % among primary assignees. Reviewer/watcher = explicit 0 %. Never treat NULL as zero. | Matches 113 §2.2 option A. **Gap found:** the remainder went to "the first" primary assignee in database row order. When assignees are selected by project role, that order is not defined (no `ORDER BY`), so the division was not deterministic. Fixed by ordering primary assignees by user id (`114` §2). |
+| **O-17j** | Creating a task with assignees requires `task.assign` in addition to `task.create`. No role-name or Owner bypass. | Matches 113 §2.3 option A. Scope is every creation path that names an assignee or writes an assignment row: direct, v1, bulk, import, template applies and change-request apply. Watchers are not assignments. |
+| **O-17k** | The project creator gets no implicit task-creation authority. PM status or active project participation is required under the existing O-17 rules. | Matches 113 §2.4 option A. This is already the behaviour; it is now pinned by an explicit test. |
+| **O16-1** | Design approved for the tenant Owner to appoint or replace a PM inside the same tenant. The existing self-appointment denial is preserved. No implicit global System Admin authority. Explicitly reconcile with the original O-16. No production grant. | **Narrower than 113 §2.13 option A**, which proposed *granting* `project.assign_manager` to the Owner role. That grant is **not** approved and is not made. The prepared design uses the existing canonical, revocable **Owner authority** (`RbacProtection::hasOwnerAuthority`: active user, Owner role and the real grant `admin.company.manage`) together with `project.update` and the same tenant, so no new grant is needed. O-16 stays as it was: the recipients of `project.assign_manager` remain System Admin only. It is prepared as a separate change (`114` §4), not part of the essential patch. |
 
 ## Decision record — F-2 Option B and PM security integration (2026-12-04)
 **Owner decisions (verbatim identifiers):**

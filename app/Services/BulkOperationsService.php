@@ -396,14 +396,20 @@ class BulkOperationsService
                         }
 
                         // UAT-RECOVERY-04b (O-11): pm_id is PM authority; bulk edits obey the same rule as the project update endpoint.
+                        // OWN-2026-024 B-1: `manager_id` is a model alias that writes pm_id (Project::setManagerIdAttribute), so it is
+                        // the same PM change and goes through the same rule; it is normalised to pm_id before the write.
                         $actor = Auth::user() ?? Auth::guard('api')->user();
-                        if (array_key_exists('pm_id', $update['data'] ?? []) && !\App\Support\ProjectPmAssignment::allows($actor, $project, $update['data']['pm_id'])) {
+                        $data = $this->normalisedProjectPm($update['data'] ?? []);
+                        if (array_key_exists('pm_id', $data) && !\App\Support\ProjectPmAssignment::allows($actor, $project, $data['pm_id'])) {
                             throw new \RuntimeException('Forbidden: pm_id change not permitted');
                         }
 
                         $oldPm = $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id');
-                        $project->update($update['data']);
-                        \App\Support\ProjectPmAssignment::audit($actor, $project, $oldPm, $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id'), 'bulk.project.update');
+                        // One savepoint per row: if the PM audit cannot be written, the row's change is undone with it.
+                        DB::transaction(function () use ($project, $data, $actor, $oldPm): void {
+                            $project->update($data);
+                            \App\Support\ProjectPmAssignment::audit($actor, $project, $oldPm, $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id'), 'bulk.project.update');
+                        });
                         $results['updated_projects'][] = $project;
                         $results['success']++;
 
@@ -764,6 +770,38 @@ class BulkOperationsService
         $row['created_by'] = (string) $actor->id;
 
         return Project::create($row);
+    }
+
+    /**
+     * OWN-2026-024 B-1: a bulk project row may name the PM as `pm_id` or through the model alias `manager_id`. Both are folded
+     * into one `pm_id` so ProjectPmAssignment judges the value that is actually written; two keys naming different PMs are
+     * refused (otherwise an "unchanged" pm_id could pass the rule while manager_id overwrites it).
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function normalisedProjectPm(array $data): array
+    {
+        if (!array_key_exists('manager_id', $data)) {
+            return $data;
+        }
+
+        $normalise = static function (mixed $v): ?string {
+            if ($v !== null && !is_scalar($v)) {
+                throw new \InvalidArgumentException('A project manager id must be a single value');
+            }
+
+            return $v === null || $v === '' ? null : (string) $v;
+        };
+        $alias = $normalise($data['manager_id']);
+        if (array_key_exists('pm_id', $data) && $normalise($data['pm_id']) !== $alias) {
+            throw new \InvalidArgumentException('pm_id and manager_id name different project managers');
+        }
+
+        unset($data['manager_id']);
+        $data['pm_id'] = $alias;
+
+        return $data;
     }
 
     /**

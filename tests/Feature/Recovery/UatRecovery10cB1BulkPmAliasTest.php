@@ -155,6 +155,29 @@ class UatRecovery10cB1BulkPmAliasTest extends TestCase
         $this->assertRowRefused($res, $project, $before, 'pm_id and manager_id disagree');
     }
 
+    public function test_if_the_pm_audit_cannot_be_written_the_rows_change_is_undone_L1(): void
+    {
+        // Review finding L-1: the per-row savepoint must undo an allowed PM change whose audit insert fails, so a PM change is
+        // never saved without its `project.manager.changed` row. The failure is forced just before that one insert runs.
+        $project = $this->makeProject($this->a, 'Audit fails', ['pm_id' => (string) $this->pm1->id]);
+        $before = $this->projectRow($project);
+        $forced = 0;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings) use (&$forced): void {
+            if (str_contains(strtolower($query), 'insert into') && str_contains($query, 'audit_logs') && in_array(ProjectPmAssignment::AUDIT_ACTION, $bindings, true)) {
+                $forced++;
+
+                throw new \RuntimeException('forced audit failure (L-1 test)');
+            }
+        });
+
+        $res = $this->bulk($this->owner, $project, ['name' => 'renamed', 'manager_id' => (string) $this->pm2->id]);
+
+        $this->assertSame(1, $forced, 'the PM audit insert was attempted exactly once: ' . $res->getContent());
+        $this->assertStringContainsString('forced audit failure', (string) $res->json('data.errors.0.error'), (string) $res->getContent());
+        $this->assertRowRefused($res, $project, $before, 'PM audit insert failed');
+        $this->assertSame((string) $this->pm1->id, $this->pmOf($project));
+    }
+
     public function test_an_allowed_change_through_manager_id_is_applied_and_audited_with_before_and_after(): void
     {
         $project = $this->makeProject($this->a, 'Replace', ['pm_id' => (string) $this->pm1->id]);

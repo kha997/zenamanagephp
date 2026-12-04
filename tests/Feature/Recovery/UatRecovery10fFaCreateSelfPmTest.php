@@ -206,4 +206,68 @@ class UatRecovery10fFaCreateSelfPmTest extends TestCase
         $this->assertNull($this->projectNamed('F-A service'));
         $this->assertSame(0, $this->pmAudits());
     }
+
+    /** Review F-A L-2: the creator side is compared as a resolved stored id too (only MySQL resolves a case-changed copy). */
+    public function test_the_service_refuses_self_appointment_when_the_creator_id_is_passed_case_changed(): void
+    {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            // On SQLite a case-changed id is not the same user, so there is no self-appointment to refuse; the MySQL run is the evidence.
+            $this->assertNotSame('mysql', DB::connection()->getDriverName());
+
+            return;
+        }
+        $this->actingAs($this->pm1);
+
+        try {
+            app(ProjectService::class)->createProject(
+                ['name' => 'F-A service creator variant', 'pm_id' => (string) $this->pm1->id, 'start_date' => '2026-12-01', 'end_date' => '2027-02-01'],
+                self::caseVariant((string) $this->pm1->id),
+                (string) $this->a->id,
+            );
+            $this->fail('the service created a project whose PM is its creator, passed with a case-changed id');
+        } catch (\InvalidArgumentException) {
+            // refused
+        }
+        $this->assertNull($this->projectNamed('F-A service creator variant'));
+        $this->assertSame(0, $this->pmAudits());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function editPaths(): array
+    {
+        return ['api PUT /api/zena/projects/{id}' => ['api'], 'web edit form' => ['web']];
+    }
+
+    /**
+     * Review F-A L-1: the check is creation-only. The current PM editing their own project and resubmitting their own,
+     * unchanged pm_id is not a self-appointment and must still go through.
+     */
+    #[DataProvider('editPaths')]
+    public function test_the_current_pm_resubmitting_their_own_unchanged_pm_id_on_an_edit_is_not_blocked(string $path): void
+    {
+        $project = $this->makeProject($this->a, 'F-A edit', ['pm_id' => (string) $this->pm1->id]);
+        $renamed = "F-A edit renamed {$path}";
+
+        if ($path === 'api') {
+            $res = $this->callAs($this->pm1, 'PUT', "/api/zena/projects/{$project->id}", [
+                'name' => $renamed, 'start_date' => '2026-12-01', 'end_date' => '2027-02-01', 'pm_id' => (string) $this->pm1->id,
+            ]);
+            $detail = $res->getStatusCode() . ' ' . $res->getContent();
+            $this->assertSame(200, $res->getStatusCode(), $detail);
+        } else {
+            $this->flushHeaders();
+            $this->app['auth']->forgetGuards();
+            session()->forget(['errors', 'error']);
+            $res = $this->actingAs($this->pm1)->withSession(['_token' => 'fa-csrf'])->from("/app/projects/{$project->id}/edit")->put("/app/projects/{$project->id}", [
+                '_token' => 'fa-csrf', 'name' => $renamed, 'pm_id' => (string) $this->pm1->id, 'status' => 'active', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31',
+            ]);
+            $detail = $res->getStatusCode() . ' ' . json_encode(session('errors')?->getBag('default')->toArray()) . ' ' . (string) session('error');
+            $this->assertEmpty(session('errors')?->getBag('default')->get('pm_id'), "web: no pm_id error. {$detail}");
+        }
+
+        $row = DB::table('projects')->where('id', $project->id)->first();
+        $this->assertSame($renamed, (string) $row->name, "{$path}: the edit went through. {$detail}");
+        $this->assertSame((string) $this->pm1->id, (string) $row->pm_id, "{$path}: the PM is unchanged");
+        $this->assertSame(0, $this->pmAudits(), "{$path}: an unchanged PM is not audited");
+    }
 }

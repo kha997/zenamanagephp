@@ -183,7 +183,18 @@ The evidence and the integration review are in the OWN-2026-024 handover; CI is 
 
 **Superseded assertion.** `UatRecovery04bTaskSurfaceTest` asserted that the creator could name themself as PM through the web form. That assertion was changed because of this decision, not to make a test pass. The web path now names another PM, and the self case is shown to create nothing. The task-management flow test now has another authorised user appoint the PM. Its purpose is unchanged.
 
-**Status:** local commit on its own branch. Not pushed. Not Gate 3 acceptance.
+**Consequence for the Owner (relates to O-17k, still open).** Under O-17, a user may create tasks in a project only as its PM or as an active participant. Creating a project does not make the creator either of these. So a creator can no longer create tasks in a project they just made until both of these happen:
+- another authorised user appoints them as PM, or adds them as a participant;
+- that appointment or addition is recorded in the audit log.
+
+**Owner re-confirmation:** `FA_PROJECT_CREATION_SELF_APPOINTMENT_REPAIR_APPROVED`. The creator may not name themself as PM, and that includes the Owner and System Admin. The rule applies to the API and the web form, including ULIDs that differ only in letter case. The creator may still become PM when someone else with authority appoints them, and that appointment is audited.
+
+**Status:** local commits on their own branch. Not pushed. Not Gate 3 acceptance.
+- `ff3268b07`: the fix.
+- A follow-up commit for review findings L-1, L-2 and L-3:
+  - L-1: a test that an edit leaves the current PM unchanged;
+  - L-2: the service compares the creator as a resolved stored id;
+  - L-3: a corrected code comment, and this consequence note.
 
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.

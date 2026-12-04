@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\DB;
  * `users.role` alone. It still needs `project.update` and the same tenant, and the self-appointment denial (O-16a) applies to
  * the Owner as to everyone. O-16 is unchanged: `project.assign_manager` is still granted to System Admin only; this adds NO grant.
  * Revoking `admin.company.manage` or `project.update` from the Owner role, or deactivating the user, withdraws the authority.
- * Project CREATION still lets the creator (project.create) name the first PM — see ProjectService::createProject.
+ * Project CREATION lets the creator (project.create) name the first PM, but never themself (OWN-2026-024 F-A, Owner decision
+ * 2026-12-04) — see ProjectFormRequest and ProjectService::resolvePmId.
  * Every change is recorded in audit_logs as `project.manager.changed` with before/after values.
  */
 final class ProjectPmAssignment

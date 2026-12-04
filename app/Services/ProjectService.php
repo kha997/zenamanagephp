@@ -205,8 +205,10 @@ class ProjectService
         }
 
         // OWN-2026-024 F-A (Owner decision 2026-12-04): the creator never appoints themself as the first PM (O-16a), for any
-        // caller, including those that bypass the form request. Compared on the resolved stored id (F-3/F-3b).
-        if ($resolved === (string) $creatorId) {
+        // caller, including those that bypass the form request. Both sides are compared as resolved stored ids (F-3/F-3b), so
+        // a caller passing a case-changed copy of the creator's id cannot slip past this check on MySQL (review F-A L-2).
+        $creator = \App\Support\ProjectPmAssignment::tenantUserId($creatorId, $tenantId) ?? (string) $creatorId;
+        if ($resolved === $creator) {
             throw new \InvalidArgumentException('The creator cannot appoint themself as project manager');
         }
 

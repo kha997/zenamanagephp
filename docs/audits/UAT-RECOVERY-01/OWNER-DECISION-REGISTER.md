@@ -163,6 +163,28 @@ Following the Owner's instruction, re-seeding is now additive: grants an adminis
 
 The evidence and the integration review are in the OWN-2026-024 handover; CI is recorded against the pushed head.
 
+## Decision record — F-A: no self-appointment at manual project creation (2026-12-04)
+**Background.** The integration review of `423541466` found F-A (Medium, pre-existing): a person creating a project by hand could name themself as its PM. This worked on the API (`/api/zena/projects`, `/api/projects`) and on the web create form (`/app/projects`).
+
+**Owner decision (verbatim), to be fixed before Gate 3:**
+1. Sửa riêng đường tạo dự án thủ công để không ai tự bổ nhiệm mình làm PM.
+2. Dùng cùng cơ chế xác minh danh tính đã áp dụng tại F-3/F-3b.
+3. Giữ khả năng người có thẩm quyền bổ nhiệm một PM khác trong cùng tenant.
+4. Test RED/GREEN: tự bổ nhiệm, ID khác chữ hoa/thường, khác tenant, quyền bị thu hồi và kiểm toán.
+5. Chứng minh không tạo dự án hoặc ghi audit bổ nhiệm sai khi request bị từ chối.
+6. Chạy Recovery MySQL 8, SQLite và kiểm toán độc lập bản vá.
+7. Đề xuất commit riêng sau khi xác minh.
+
+**Fix.**
+- `ProjectFormRequest` refuses a creation `pm_id` whose resolved stored id is the caller's own id (422).
+- `ProjectService::resolvePmId` refuses the same for any caller that bypasses the form request.
+- Both compare on the resolved stored id, as in F-3/F-3b.
+- Naming another same-tenant user is unchanged.
+
+**Superseded assertion.** `UatRecovery04bTaskSurfaceTest` asserted that the creator could name themself as PM through the web form. That assertion was changed because of this decision, not to make a test pass. The web path now names another PM, and the self case is shown to create nothing. The task-management flow test now has another authorised user appoint the PM. Its purpose is unchanged.
+
+**Status:** local commit on its own branch. Not pushed. Not Gate 3 acceptance.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

@@ -396,15 +396,25 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
         $this->assertNotNull($row, 'project visible through the canonical list API');
         $this->assertSame($this->pm->id, $row['pm_id'] ?? null, 'canonical API read-back');
 
-        $this->web($creator, 'POST', '/app/projects', ['name' => 'S4b web project', 'start_date' => '2026-12-01', 'end_date' => '2027-02-01', 'pm_id' => $creator->id]);
-        $this->assertSame($creator->id, DB::table('projects')->where('name', 'S4b web project')->value('pm_id'), 'web create persists pm_id');
+        // OWN-2026-024 F-A (Owner decision 2026-12-04, "Sửa riêng đường tạo dự án thủ công để không ai tự bổ nhiệm mình làm
+        // PM"): this assertion used to have the creator name THEMSELF as PM through the web form. That is now refused (pinned
+        // in UatRecovery10fFaCreateSelfPmTest), so the web path persists an authorised pm_id naming another same-tenant PM, and
+        // the self-appointment is shown to create nothing.
+        $this->web($creator, 'POST', '/app/projects', ['name' => 'S4b web project', 'start_date' => '2026-12-01', 'end_date' => '2027-02-01', 'pm_id' => $this->pm->id]);
+        $this->assertSame($this->pm->id, DB::table('projects')->where('name', 'S4b web project')->value('pm_id'), 'web create persists pm_id');
+        $this->web($creator, 'POST', '/app/projects', ['name' => 'S4b web self', 'start_date' => '2026-12-01', 'end_date' => '2027-02-01', 'pm_id' => $creator->id]);
+        $this->assertNull(DB::table('projects')->where('name', 'S4b web self')->value('id'), 'F-A: the creator cannot name themself as PM');
     }
 
     #[Group('uat-recovery-04b-red')]
     public function test_creator_pm_can_then_manage_tasks_of_the_project_and_another_pm_cannot(): void
     {
+        // OWN-2026-024 F-A (Owner decision 2026-12-04): a creator can no longer name themself as PM, so the project is created by
+        // another authorised user who appoints $creator. What is under test is unchanged: the project's PM manages its tasks and
+        // another PM cannot.
         $creator = $this->actor('Project Manager');
-        $this->web($creator, 'POST', '/app/projects', ['name' => 'S4b flow', 'start_date' => '2026-12-01', 'end_date' => '2027-02-01', 'pm_id' => $creator->id]);
+        $appointer = $this->actor('Project Manager');
+        $this->web($appointer, 'POST', '/app/projects', ['name' => 'S4b flow', 'start_date' => '2026-12-01', 'end_date' => '2027-02-01', 'pm_id' => $creator->id]);
         $projectId = DB::table('projects')->where('name', 'S4b flow')->value('id');
         $this->web($creator, 'POST', '/app/tasks', ['project_id' => $projectId, 'name' => 'S4b flow task']);
         $taskId = DB::table('tasks')->where('name', 'S4b flow task')->value('id');

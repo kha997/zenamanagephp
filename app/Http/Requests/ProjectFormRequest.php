@@ -43,9 +43,19 @@ class ProjectFormRequest extends FormRequest
                 // recognise as that user. Creation only: edits are judged by ProjectPmAssignment::allows (F-3) alone, so an
                 // edit that resubmits a stored pm_id unchanged is never blocked here.
                 function (string $attribute, mixed $value, \Closure $fail): void {
-                    if ($this->isProjectCreation() && $value !== null && $value !== ''
-                        && \App\Support\ProjectPmAssignment::tenantUserId($value, $this->user()?->tenant_id) !== (string) $value) {
+                    if (!$this->isProjectCreation() || $value === null || $value === '') {
+                        return;
+                    }
+                    $resolved = \App\Support\ProjectPmAssignment::tenantUserId($value, $this->user()?->tenant_id);
+                    if ($resolved !== (string) $value) {
                         $fail('Project Manager không tồn tại.');
+
+                        return;
+                    }
+                    // OWN-2026-024 F-A (Owner decision 2026-12-04): nobody appoints themself as PM through manual creation
+                    // (O-16a, consistent with F-2 Option B). Judged on the resolved stored id, as in F-3/F-3b.
+                    if ($resolved === (string) $this->user()?->getAuthIdentifier()) {
+                        $fail('Không thể tự bổ nhiệm mình làm Project Manager.');
                     }
                 },
             ],

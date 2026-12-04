@@ -45,7 +45,7 @@ class ProjectService
             'end_date' => $data['end_date'] ?? null,
             // UAT-RECOVERY-04b (O-11): persist the project manager chosen at creation (same-tenant user only).
             // client_id / priority intentionally remain unmapped (separate gap).
-            'pm_id' => $this->resolvePmId($data['pm_id'] ?? null, $tenantId),
+            'pm_id' => $this->resolvePmId($data['pm_id'] ?? null, $tenantId, $userId),
             'user_id' => $userId,
             'tenant_id' => $tenantId,
         ]);
@@ -191,7 +191,7 @@ class ProjectService
     /**
      * Validate project creation.
      */
-    private function resolvePmId(mixed $pmId, string|int $tenantId): ?string
+    private function resolvePmId(mixed $pmId, string|int $tenantId, string|int $creatorId): ?string
     {
         if ($pmId === null || $pmId === '') {
             return null;
@@ -202,6 +202,12 @@ class ProjectService
         $resolved = \App\Support\ProjectPmAssignment::tenantUserId($pmId, $tenantId);
         if ($resolved === null || $resolved !== (string) $pmId) {
             throw new \InvalidArgumentException('Project manager must belong to the same tenant');
+        }
+
+        // OWN-2026-024 F-A (Owner decision 2026-12-04): the creator never appoints themself as the first PM (O-16a), for any
+        // caller, including those that bypass the form request. Compared on the resolved stored id (F-3/F-3b).
+        if ($resolved === (string) $creatorId) {
+            throw new \InvalidArgumentException('The creator cannot appoint themself as project manager');
         }
 
         return $resolved;

@@ -16,6 +16,7 @@ use App\Models\QuoteLineItem;
 use App\Services\Crm\OpportunityServiceLineClassificationService;
 use App\Services\Crm\OpportunityStageTransitionService;
 use App\Services\ZenaBoqIntegrationService;
+use App\Support\ProjectPmAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -491,6 +492,9 @@ class OpportunityController extends BaseApiController
                 'created_by' => (string) $user->id,
             ]);
 
+            // OWN-2026-024 F-2: naming the first PM at conversion is an auditable appointment (same transaction as the project).
+            $this->auditFirstPm($user, $project, 'crm.opportunity.convert');
+
             $locked->converted_project_id = (string) $project->id;
             $locked->save();
 
@@ -504,6 +508,19 @@ class OpportunityController extends BaseApiController
         }
 
         return $project;
+    }
+
+    /**
+     * OWN-2026-024 F-2: record the PM named at conversion as `project.manager.changed` (before null, after the PM id), like
+     * ProjectService::createProject does for 'project.create'. Call inside the conversion transaction. WHO becomes the first PM
+     * is unchanged (technical owner, else sales owner); whether O-16a should cover conversion is an open Owner decision.
+     */
+    private function auditFirstPm(\Illuminate\Contracts\Auth\Authenticatable $user, Project $project, string $source): void
+    {
+        $pmId = $project->getAttribute('pm_id');
+        if ($pmId !== null && $pmId !== '') {
+            ProjectPmAssignment::audit($user, $project, null, (string) $pmId, $source);
+        }
     }
 
     public function convert(Request $request, string $id): JsonResponse
@@ -692,6 +709,9 @@ class OpportunityController extends BaseApiController
                     'pm_id' => $locked->technical_owner_id ?? $locked->sales_owner_id,
                     'created_by' => (string) $user->id,
                 ]);
+
+                // OWN-2026-024 F-2: same audit as convert(), inside this transaction, so a later failure rolls it back too.
+                $this->auditFirstPm($user, $project, 'crm.opportunity.create-contract');
 
                 $locked->converted_project_id = (string) $project->id;
                 $locked->save();

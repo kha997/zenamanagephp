@@ -34,7 +34,20 @@ class ProjectFormRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:2000'],
             'client_id' => ['nullable', 'string', 'exists:users,id'],
             // UAT-RECOVERY-04b (O-11): the project manager must be a user of the caller's own tenant.
-            'pm_id' => ['nullable', 'string', \Illuminate\Validation\Rule::exists('users', 'id')->where(fn ($q) => $q->where('tenant_id', $this->user()?->tenant_id))],
+            'pm_id' => [
+                'nullable',
+                'string',
+                \Illuminate\Validation\Rule::exists('users', 'id')->where(fn ($q) => $q->where('tenant_id', $this->user()?->tenant_id)),
+                // OWN-2026-024 F-3b (Owner decision): a new project may name its PM only by the exact stored id. On MySQL the
+                // exists rule above is case-insensitive and accepts a case-changed copy, which strict id checks would not
+                // recognise as that user. Updates are judged by ProjectPmAssignment::allows (F-3).
+                function (string $attribute, mixed $value, \Closure $fail) use ($projectId): void {
+                    if ($projectId === null && $value !== null && $value !== ''
+                        && \App\Support\ProjectPmAssignment::tenantUserId($value, $this->user()?->tenant_id) !== (string) $value) {
+                        $fail('Project Manager không tồn tại.');
+                    }
+                },
+            ],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after:start_date'],
             'status' => ['sometimes', Rule::in(\App\Models\Project::VALID_STATUSES)],

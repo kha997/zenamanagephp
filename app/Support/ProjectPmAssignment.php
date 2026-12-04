@@ -87,6 +87,24 @@ final class ProjectPmAssignment
     }
 
     /**
+     * OWN-2026-024 F-3b: the exact stored id of the same-tenant user that $id names, or null when it names none.
+     *
+     * The lookup runs in SQL, where MySQL's case-insensitive collation also matches a case-changed copy of an id. Project
+     * creation compares the input with what this returns and refuses any difference (Owner decision), so pm_id only ever
+     * holds an id the strict PHP comparisons elsewhere recognise.
+     */
+    public static function tenantUserId(mixed $id, mixed $tenantId): ?string
+    {
+        if ($id === null || $id === '' || !is_scalar($id) || $tenantId === null || $tenantId === '') {
+            return null;
+        }
+
+        $user = User::query()->whereKey((string) $id)->where('tenant_id', (string) $tenantId)->first(['id']);
+
+        return $user === null ? null : (string) $user->getKey();
+    }
+
+    /**
      * Writes the before/after audit record. Call INSIDE the same DB transaction as the change so a failed audit aborts it.
      */
     public static function audit(?Authenticatable $actor, Model $project, ?string $oldPm, ?string $newPm, string $source): void

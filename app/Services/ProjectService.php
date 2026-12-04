@@ -197,12 +197,14 @@ class ProjectService
             return null;
         }
 
-        $valid = \App\Models\User::query()->whereKey((string) $pmId)->where('tenant_id', $tenantId)->exists();
-        if (!$valid) {
+        // OWN-2026-024 F-3b (Owner decision): only the exact stored id of a same-tenant user may name the first PM. On MySQL
+        // the lookup is case-insensitive, so a case-changed copy would be found; refuse it rather than store it.
+        $resolved = \App\Support\ProjectPmAssignment::tenantUserId($pmId, $tenantId);
+        if ($resolved === null || $resolved !== (string) $pmId) {
             throw new \InvalidArgumentException('Project manager must belong to the same tenant');
         }
 
-        return (string) $pmId;
+        return $resolved;
     }
 
     private function validateProjectCreation(array $data, string|int $userId, string|int $tenantId): void

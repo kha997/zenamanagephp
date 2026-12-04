@@ -131,6 +131,38 @@ Following the Owner's instruction, re-seeding is now additive: grants an adminis
 - Environments seeded more than once currently hold 31 codes. They keep them until an approved convergence step revokes the 5 withheld codes, with a dry run and audit.
 - Nothing is revoked automatically.
 
+## Decision record — F-2 Option B and PM security integration (2026-12-04)
+**Owner decisions (verbatim identifiers):**
+- O16-1: the design is approved. The tenant Owner may appoint or replace the PM of a project in their own tenant. The self-appointment denial stays, and there is no new grant.
+- F-2 Option B, `F2_F3_F3B_CONDITIONAL_INTEGRATION_APPROVED`, followed by the instruction to integrate B, B-1, L-1, F-2, F-3 and F-3b:
+  1. Cấm người chuyển đổi CRM tự bổ nhiệm mình làm PM thông qua thao tác chuyển đổi.
+  2. Không cấm người đó trở thành PM nếu được người khác có thẩm quyền bổ nhiệm hợp lệ.
+  3. Giữ nguyên quyền chuyển đổi CRM đã được cấp; không tự mở rộng quyền `project.assign_manager`.
+  4. Áp dụng kiểm tra danh tính nhất quán trên MySQL và SQLite, kể cả trường hợp ULID khác chữ hoa/thường.
+  5. Kiểm thử RED/GREEN, tenant isolation, quyền đã thu hồi và audit.
+  6. F-3b: không cho phép tạo mới dự án với `pm_id` sai định dạng chữ hoa/thường so với ID đã lưu.
+- Superseded: the earlier note that F-2 was "pinned as current behaviour", which left the converter able to become PM. Option B replaces it. O-16 is unchanged: `project.assign_manager` stays System Admin only.
+
+**Integration status:** PM security integration on `integration/uat-recovery-s1-s4d` (PR #422, Draft). Each change is applied once, with its original commits and SHAs preserved. Change A (M4-a, O-17j/k) is **not** included.
+
+| Change | Commits | Content | Independent review |
+|---|---|---|---|
+| B: O16-1 | `3b147d681` | Owner authority in `ProjectPmAssignment::canChange` | approved; B-1 had to be filed |
+| B-1 | `a141ecefa` | bulk `manager_id` alias routed through the PM rule | approved |
+| L-1 | `073060969` | test: the per-row savepoint undoes a PM change whose audit fails | covered by the integration review |
+| F-3 | `e1f81487f` | the PM rule compares the resolved stored id, so a case-changed ULID cannot self-appoint | approved |
+| F-3b | `4a2bf848a`, `356141780` | creation refuses a case-changed `pm_id`; edits stay with the PM rule | approved after the R-1 fix |
+| F-2 | `60e6a84e5`, `788ec6ca8` | CRM conversion audits the first PM and never makes the converter the PM (Option B) | approved |
+
+**Still open:**
+- PR #422 stays MERGE_NO_GO, and these changes are not Gate 3 acceptance.
+- The pre-existing review follow-ups:
+  - F-1: an unrouted `ProjectBulkController::bulkAssign`;
+  - F-4: bulk project update requires only `auth.bulk.manage` for the other fields.
+- The open items listed in the 2026-12-03 reconciliation.
+
+The evidence and the integration review are in the OWN-2026-024 handover; CI is recorded against the pushed head.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

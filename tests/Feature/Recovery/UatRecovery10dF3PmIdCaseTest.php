@@ -54,6 +54,11 @@ class UatRecovery10dF3PmIdCaseTest extends TestCase
         $this->pm2 = $this->persona($this->a, ['Project Manager']);
     }
 
+    private function onMysql(): bool
+    {
+        return DB::connection()->getDriverName() === 'mysql';
+    }
+
     /** The same id with its letter case flipped: a different PHP string, the same row under a case-insensitive collation. */
     private static function caseVariant(string $id): string
     {
@@ -93,17 +98,27 @@ class UatRecovery10dF3PmIdCaseTest extends TestCase
                     'name' => (string) $project->name, 'start_date' => '2026-12-01', 'end_date' => '2027-02-01', 'pm_id' => $pmId,
                 ]);
                 $this->assertContains($res->getStatusCode(), [403, 422], "{$path}: refused, " . $res->getContent());
+                if ($this->onMysql()) {
+                    // On MySQL the exists rule accepts the variant, so the refusal must come from allows() (F-3), not from a
+                    // validation rule (F-3b review R-1). SQLite's case-sensitive rule refuses it earlier with 422.
+                    $this->assertSame(403, $res->getStatusCode(), "{$path}: refused by allows(), " . $res->getContent());
+                }
 
                 return (string) $res->getContent();
             case 'web':
                 $this->flushHeaders();
                 $this->app['auth']->forgetGuards();
                 // CSRF is enforced in tests (VerifyCsrfToken::runningUnitTests), so the form carries the session's token.
+                session()->forget(['errors', 'error']); // a stale flash from an earlier path must not satisfy the checks below
                 $res = $this->actingAs($actor)->withSession(['_token' => 'f3-csrf'])->from("/app/projects/{$project->id}/edit")->put("/app/projects/{$project->id}", [
                     '_token' => 'f3-csrf', 'name' => (string) $project->name, 'pm_id' => $pmId, 'status' => 'active',
                     'start_date' => '2026-01-01', 'end_date' => '2026-12-31',
                 ]);
                 $res->assertRedirect("/app/projects/{$project->id}/edit");
+                if ($this->onMysql()) {
+                    $this->assertEmpty(session('errors')?->getBag('default')->get('pm_id'), "{$path}: no pm_id validation error on MySQL");
+                    $this->assertStringContainsString('not allowed to change the project manager', (string) session('error'), "{$path}: refused by allows()");
+                }
 
                 return (string) json_encode(session()->all());
             case 'bulk-pm_id':

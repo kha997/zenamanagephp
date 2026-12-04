@@ -40,9 +40,10 @@ class ProjectFormRequest extends FormRequest
                 \Illuminate\Validation\Rule::exists('users', 'id')->where(fn ($q) => $q->where('tenant_id', $this->user()?->tenant_id)),
                 // OWN-2026-024 F-3b (Owner decision): a new project may name its PM only by the exact stored id. On MySQL the
                 // exists rule above is case-insensitive and accepts a case-changed copy, which strict id checks would not
-                // recognise as that user. Updates are judged by ProjectPmAssignment::allows (F-3).
-                function (string $attribute, mixed $value, \Closure $fail) use ($projectId): void {
-                    if ($projectId === null && $value !== null && $value !== ''
+                // recognise as that user. Creation only: edits are judged by ProjectPmAssignment::allows (F-3) alone, so an
+                // edit that resubmits a stored pm_id unchanged is never blocked here.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($this->isProjectCreation() && $value !== null && $value !== ''
                         && \App\Support\ProjectPmAssignment::tenantUserId($value, $this->user()?->tenant_id) !== (string) $value) {
                         $fail('Project Manager không tồn tại.');
                     }
@@ -59,6 +60,17 @@ class ProjectFormRequest extends FormRequest
             'tags.*' => ['string', 'max:50'],
             'settings' => ['sometimes', 'array'],
         ];
+    }
+
+    /**
+     * OWN-2026-024 F-3b review R-1: is this request creating a project? Every create path is a POST without a project id
+     * (API `POST /api/zena/projects`, and the web create form, which re-validates a route-less copy of its POST). Every edit
+     * path is a PUT (API `PUT /api/zena/projects/{id}`, the web edit form's copy of its PUT). The route parameter alone
+     * cannot tell them apart: the API names it `id`, and the web copies have no route at all.
+     */
+    private function isProjectCreation(): bool
+    {
+        return $this->isMethod('POST') && $this->route('project') === null && $this->route('id') === null;
     }
 
     /**

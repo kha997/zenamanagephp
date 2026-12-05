@@ -17,13 +17,15 @@
                 <tr>
                     <td>
                         <span class="font-medium text-slate-900">{{ $member->name }}</span>
-                        <span class="block text-xs text-slate-500">{{ $member->email }}</span>
+                        @if ($canManageMembers)
+                            <span class="block text-xs text-slate-500">{{ $member->email }}</span>
+                        @endif
                     </td>
                     <td class="text-sm text-slate-600">{{ $member->roles }}</td>
                     @if ($canManageMembers)
                         <td class="text-right">
                             <form method="POST" action="{{ route('app.projects.members.destroy', [$project->id, $member->user_id]) }}"
-                                  onsubmit="return confirm('Gỡ {{ e($member->name) }} khỏi dự án?');">
+                                  data-confirm="Gỡ {{ $member->name }} khỏi dự án?" onsubmit="return confirm(this.dataset.confirm);">
                                 @csrf
                                 <button type="submit" class="operator-button operator-button-secondary">Gỡ</button>
                             </form>

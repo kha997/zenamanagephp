@@ -20,7 +20,12 @@
 |---|---|---|---|
 | **UPL-1** (step 7) | Every real PDF was refused as "executable". `EnhancedMimeValidationService::validateSecurity` looked for `MZ`, `PE`, `ELF` and `#!/bin/` as case-insensitive substrings anywhere in the first 1 KB, and every PDF contains "/Type" and "/Pages". | Executable and interpreter markers are file-format signatures, so they are matched byte for byte at the start of the file only: `MZ`, `\x7fELF`, the Mach-O and universal-binary magic numbers, and `#!`. PHP and JavaScript markers are still refused anywhere in the first 1 KB. | `document.create`, as before |
 | **Project members** (step 3) | No UI. The work could only be done through two API calls. | The project page has a "Thành viên dự án" section: a member list, plus add and remove. It uses `RBACManager::assignProjectRole` and `revokeRole`, the same rule as the API: same tenant, a project-scope role of that tenant, and no privileged or platform role. When the tenant has no project role yet, a `role.create` holder may create the tenant's default "Thành viên dự án" role. **That role carries no permission.** Additions and removals are audited as `project.member.added` and `project.member.removed`. | `role.assign` (route), as the API. In production only the Owner role (`super_admin`) holds it. |
-| **Assignment** (step 5) | No UI. `tasks.assigned_to` stayed empty, so "Việc của tôi" stayed empty, and no audit row was written. | The task page has a "Người phụ trách" section. The project's PM gives the task to the PM or to an active project member: the O-17 eligibility rule, applied to the exact stored id. The task gets one primary assignee at 100 % (M4). Assigning again replaces that assignee. `tasks.assigned_to` follows, so the task appears in the assignee's "Hôm nay" and "Việc của tôi". The change is audited as `task.assignee.changed`, with before and after values. | `task.assign` (route) **and** being the PM of the project, as `api/v1/task-assignments` (O-13) |
+| **Assignment** (step 5) | No UI. `tasks.assigned_to` stayed empty, so "Việc của tôi" stayed empty, and no audit row was written. | The task page has a "Người phụ trách" section. The project's PM gives the task to the PM or to an active project member: the O-17 eligibility rule, applied to the exact stored id. The form keeps every share rule (SPLIT-PERCENT / M4):
+- On an unassigned task, the assignee gets the share still free: 100 % minus any reviewer or watcher shares.
+- On a reassignment, the previous assignee's share is handed over unchanged, and reviewer and watcher rows are kept.
+- These are refused, and nothing changes: tasks with unreconciled legacy (NULL) shares, tasks with several co-assignees, and tasks with no free share.
+
+`tasks.assigned_to` follows the assignee, so the task appears in the assignee's "Hôm nay" and "Việc của tôi". The change is audited as `task.assignee.changed`, with before and after values. The audit also keeps the replaced assignment in full: share, status and recorded hours. | `task.assign` (route) **and** being the PM of the project, as `api/v1/task-assignments` (O-13) |
 
 **F-A is respected.**
 - The person who creates a project cannot make themself its PM.
@@ -38,7 +43,12 @@
 | Test | Cases | What it shows |
 |---|---|---|
 | `UatRecovery11Upl1PdfUploadTest` | 11 | A real PDF generated on macOS is accepted. It is stored as `tests/Fixtures/uploads/pilot-drawing-macos.pdf`, made from two lines of synthetic text, and holds no personal data. A PDF whose text contains MZ, PE or ELF is accepted. These are still refused: Windows, ELF and Mach-O executables; shell scripts; PDFs carrying `<script>`, PHP or `javascript:`. The web document form uploads the real PDF end to end. |
-| `UatRecovery11PilotMembersAndAssignmentTest` | 9 | The Owner adds staff, and the default role has 0 permissions. Adding the same person twice writes one audit row. PM and staff cannot add members, and the PM sees the list without the form. Members never cross tenants. A revoked `role.assign` adds nothing. Removing a member is audited. The PM assigns a task to a member: one assignment at 100 %, `assigned_to` set, the change audited, and the task shown in that member's "Việc của tôi" and nobody else's. Reassigning replaces the assignment, with before and after values audited. These attempts are refused and write nothing: a non-member, a user of another tenant, a case-changed id, the PM of another project, the Owner (who has no `task.assign`), staff, and Owner B. F-A: a creator who is not the PM cannot assign work. |
+| `UatRecovery11PilotMembersAndAssignmentTest` | 15 | The Owner adds staff, and the default role has 0 permissions. Adding the same person twice writes one audit row. PM and staff cannot add members, and the PM sees the list without the form. Members never cross tenants. A revoked `role.assign` adds nothing. Removing a member is audited. The PM assigns a task to a member: one assignment at 100 %, `assigned_to` set, the change audited, and the task shown in that member's "Việc của tôi" and nobody else's. Reassigning replaces the assignment, with before and after values audited. These attempts are refused and write nothing: a non-member, a user of another tenant, a case-changed id, the PM of another project, the Owner (who has no `task.assign`), staff, and Owner B. F-A: a creator who is not the PM cannot assign work. Review fixes:
+- H-1: a reassignment hands over the 70 % share and keeps the 30 % reviewer row, so the total stays 100 %, and the replaced row's hours stay in the audit. A new assignee gets only the free share. NULL shares, co-assignees and a full task are refused with nothing changed.
+- M-1: another tenant's role holding the default name never breaks adding members, and never captures them.
+- L-2: inactive users are never added, and without `role.create` no role is created.
+
+When run against the pre-fix controllers, 6 of these tests fail. |
 
 ## 3. Practical UAT: the eight steps, in the UI
 
@@ -71,7 +81,12 @@
 ## 4. Limits and follow-ups
 
 - **MySQL 8 not verified locally.** Docker Desktop on this machine was hung during this run, so the Recovery suite was run on SQLite only. GitHub CI runs it on MySQL 8.0.46 once the branch is pushed.
-- **Not yet independently reviewed.** The review must be completed before a push is proposed.
+- **Independent review.** The first review, of `1e737d17a`, returned FAIL on one High finding.
+  - **H-1:** reassignment deleted every assignee row and wrote one row at 100 %. That could push the total share to 130 %, replace legacy NULL shares, and delete co-assignees together with their hours.
+  - **Also raised:** M-1, a 500 error when another tenant held the default role name; L-2 to L-4, small gaps.
+  - **Status:** all of these are fixed in a follow-up commit, which goes back to the reviewer.
+  - **Ruled sound:** UPL-1, authority, tenant isolation and the `ProjectStoreRbacTest` change.
+- **Exact-id guards and SQLite.** On SQLite the exact-id (F-3/F-3b) guards are covered only incidentally, because SQLite compares ids case-sensitively. They need the MySQL run.
 - **Small usability points, not fixed here:**
   - The PM drop-down on the create form still lists the creator. Choosing themself is refused (F-A), but the option is offered.
   - The default project role's name carries a 6-character tenant suffix, because role names are unique across tenants.

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\TaskAssignment;
 use App\Models\User;
+use App\Services\TaskAssignmentShareException;
 use App\Services\TaskAssignmentShares;
 use App\Support\TaskCreationAuthority;
 use Illuminate\Http\RedirectResponse;
@@ -21,8 +22,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Same authority as the API assignment (api/v1/task-assignments, O-13): the existing `task.assign` code (route gate) AND
  * being the PM of the task's project. The assignee must be the project's PM or an active project member (the O-17
- * eligibility rule, TaskCreationAuthority::eligibleAssignee); other tenants are "not found". The task gets one primary
- * assignee at 100 % (M4); assigning again replaces the previous primary assignee. tasks.assigned_to follows the assignee.
+ * eligibility rule, TaskCreationAuthority::eligibleAssignee); other tenants are "not found". The task has one assignee
+ * through this form: the share still free on the task, or the replaced assignee's share handed over unchanged; shares are
+ * never pushed above 100 % and co-assignees are never removed (see assignLocked). tasks.assigned_to follows the assignee.
  * Every change is audited as `task.assignee.changed` with before/after. No permission is added or granted.
  */
 class TaskAssigneeController extends Controller
@@ -51,34 +53,94 @@ class TaskAssigneeController extends Controller
             return back()->withErrors(['assignee_id' => 'Chỉ giao được cho PM hoặc thành viên của dự án.']);
         }
 
-        $before = TaskAssignmentShares::withTaskLock((string) $row->id, function () use ($row, $assigneeId, $actor): ?string {
-            $previous = DB::table('tasks')->where('id', $row->id)->value('assigned_to');
-            $previous = $previous === null ? null : (string) $previous;
-            if ($previous === $assigneeId && TaskAssignmentShares::isAssigned((string) $row->id, $assigneeId)) {
-                return $previous; // unchanged
+        try {
+            $outcome = TaskAssignmentShares::withTaskLock((string) $row->id, fn (): array => $this->assignLocked($row, $assigneeId, $actor));
+        } catch (TaskAssignmentShareException $e) {
+            return back()->withErrors(['assignee_id' => match ($e->reason) {
+                TaskAssignmentShareException::REASON_UNRESOLVED_LEGACY_SHARES => 'Công việc còn phân công cũ chưa ghi tỷ lệ; cần đối chiếu trước khi giao lại.',
+                TaskAssignmentShareException::REASON_EXCEEDS_TOTAL => 'Tỷ lệ phân công của công việc đã đủ 100%; không còn phần để giao thêm.',
+                default => 'Không thể giao việc này.',
+            }]);
+        }
+        if ($outcome['refused'] !== null) {
+            return back()->withErrors(['assignee_id' => $outcome['refused']]);
+        }
+
+        $name = (string) User::query()->whereKey($assigneeId)->value('name');
+
+        return back()->with('status', $outcome['unchanged'] ? "{$name} đã là người phụ trách." : "Đã giao việc cho {$name} ({$outcome['share']}%).");
+    }
+
+    /**
+     * Runs under the task-row lock and keeps every SPLIT-PERCENT / M4 invariant (review H-1):
+     *  - a task with assignments whose share was never recorded is refused until reconciled (assertNoUnresolved);
+     *  - with NO assignee row, the new assignee gets the share still free on the task (100 % minus reviewer/watcher/other
+     *    shares), checked by assertFits; nothing free → refused;
+     *  - with exactly ONE assignee row, that row's share is handed over to the new assignee unchanged (total unchanged);
+     *    reviewer and watcher rows are never touched;
+     *  - with SEVERAL assignee rows (co-assignees, e.g. from a template), the simple form refuses: nobody is removed.
+     * The audit records the replaced row in full, so no co-assignee or recorded hours disappear without a trace.
+     *
+     * @return array{refused: ?string, unchanged: bool, share: float}
+     */
+    private function assignLocked(object $row, string $assigneeId, User $actor): array
+    {
+        $taskId = (string) $row->id;
+        TaskAssignmentShares::assertNoUnresolved($taskId);
+
+        $assignees = DB::table('task_assignments')->where('task_id', $taskId)->where('role', TaskAssignment::ROLE_ASSIGNEE)
+            ->lockForUpdate()->get(['id', 'user_id', 'split_percent', 'status', 'actual_hours', 'assigned_at']);
+        if ($assignees->count() > 1) {
+            return ['refused' => 'Công việc đang có nhiều người cùng phụ trách; màn hình này chỉ giao cho một người.', 'unchanged' => false, 'share' => 0.0];
+        }
+        $current = $assignees->first();
+        $previous = DB::table('tasks')->where('id', $taskId)->value('assigned_to');
+        $previous = $previous === null ? null : (string) $previous;
+        if ($current !== null && (string) $current->user_id === $assigneeId) {
+            if ($previous !== $assigneeId) {
+                DB::table('tasks')->where('id', $taskId)->update(['assigned_to' => $assigneeId, 'updated_at' => now()]);
             }
 
-            DB::table('task_assignments')->where('task_id', $row->id)->where('role', TaskAssignment::ROLE_ASSIGNEE)->delete();
-            TaskAssignment::query()->create([
-                'task_id' => (string) $row->id,
-                'tenant_id' => (string) $row->tenant_id,
-                'user_id' => $assigneeId,
-                'role' => TaskAssignment::ROLE_ASSIGNEE,
-                'split_percent' => TaskAssignmentShares::DEFAULT_PERCENT,
-                'assigned_by' => (string) $actor->getKey(),
-                'assigned_at' => now(),
-            ]);
-            DB::table('tasks')->where('id', $row->id)->update(['assigned_to' => $assigneeId, 'updated_at' => now()]);
+            return ['refused' => null, 'unchanged' => true, 'share' => (float) $current->split_percent];
+        }
+        if (TaskAssignmentShares::isAssigned($taskId, $assigneeId)) {
+            return ['refused' => 'Người này đang là người duyệt hoặc theo dõi công việc; hãy chọn người khác.', 'unchanged' => false, 'share' => 0.0];
+        }
 
-            DB::table('audit_logs')->insert([
+        if ($current !== null) {
+            $share = (float) $current->split_percent;            // hand the existing share over: the total does not change
+            DB::table('task_assignments')->where('id', $current->id)->delete();
+        } else {
+            $share = round(TaskAssignmentShares::MAX_TOTAL - TaskAssignmentShares::allocated($taskId), 2);
+            if ($share <= 0.0) {
+                throw TaskAssignmentShareException::exceedsTotal(TaskAssignmentShares::allocated($taskId));
+            }
+            TaskAssignmentShares::assertFits($taskId, $share);
+        }
+
+        TaskAssignment::query()->create([
+            'task_id' => $taskId,
+            'tenant_id' => (string) $row->tenant_id,
+            'user_id' => $assigneeId,
+            'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => $share,
+            'assigned_by' => (string) $actor->getKey(),
+            'assigned_at' => now(),
+        ]);
+        DB::table('tasks')->where('id', $taskId)->update(['assigned_to' => $assigneeId, 'updated_at' => now()]);
+
+        DB::table('audit_logs')->insert([
                 'user_id' => (string) $actor->getKey(),
                 'action' => self::AUDIT_ACTION,
                 'entity_type' => 'task',
-                'entity_id' => (string) $row->id,
+                'entity_id' => $taskId,
                 'project_id' => (string) $row->project_id,
                 'tenant_id' => (string) $row->tenant_id,
-                'old_data' => json_encode(['assigned_to' => $previous]),
-                'new_data' => json_encode(['assigned_to' => $assigneeId, 'split_percent' => TaskAssignmentShares::DEFAULT_PERCENT]),
+                'old_data' => json_encode(['assigned_to' => $previous, 'replaced_assignment' => $current === null ? null : [
+                    'user_id' => (string) $current->user_id, 'split_percent' => $current->split_percent === null ? null : (float) $current->split_percent,
+                    'status' => $current->status, 'actual_hours' => $current->actual_hours, 'assigned_at' => $current->assigned_at,
+                ]]),
+                'new_data' => json_encode(['assigned_to' => $assigneeId, 'split_percent' => $share]),
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),
                 'route' => request()->path(),
@@ -88,11 +150,6 @@ class TaskAssigneeController extends Controller
                 'updated_at' => now(),
             ]);
 
-            return $previous;
-        });
-
-        $name = (string) User::query()->whereKey($assigneeId)->value('name');
-
-        return back()->with('status', $before === $assigneeId ? "{$name} đã là người phụ trách." : "Đã giao việc cho {$name}.");
+        return ['refused' => null, 'unchanged' => false, 'share' => $share];
     }
 }

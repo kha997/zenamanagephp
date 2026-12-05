@@ -54,11 +54,14 @@ class ProjectMemberController extends Controller
                 return back()->withErrors(['role_id' => 'Hãy chọn vai trò dự án.']);
             }
             $roleId = $this->defaultProjectRoleId($tenantId);
+            if ($roleId === null) {
+                return back()->withErrors(['role_id' => 'Không tạo được vai trò dự án mặc định; hãy chọn một vai trò có sẵn.']);
+            }
         }
 
         // The member must be an active user of the project's own tenant: an id from another tenant is "not found".
         $member = User::query()->whereKey($validated['user_id'])->where('tenant_id', $tenantId)->first();
-        if ($member === null || $member->is_active === false || (string) $member->getKey() !== (string) $validated['user_id']) {
+        if ($member === null || !$member->is_active || (string) $member->getKey() !== (string) $validated['user_id']) {
             return back()->withErrors(['user_id' => 'Không tìm thấy nhân viên trong công ty.']);
         }
 
@@ -97,16 +100,21 @@ class ProjectMemberController extends Controller
             return back()->withErrors(['user_id' => 'Nhân viên này không phải thành viên dự án.']);
         }
 
-        DB::transaction(function () use ($roleIds, $user, $model, $tenantId, $actor): void {
+        $removed = DB::transaction(function () use ($roleIds, $user, $model, $tenantId, $actor): bool {
             foreach ($roleIds as $roleId) {
                 $this->rbacManager->revokeRole($user, (string) $roleId, 'project', (string) $model->getKey(), $tenantId);
             }
-            if (!$this->isMember($user, $model)) {
-                $this->audit($actor, $model, self::AUDIT_REMOVED, ['user_id' => $user, 'role_ids' => $roleIds->values()->all()], null);
+            if ($this->isMember($user, $model)) {
+                return false; // a revoke was refused: report it, never claim success (review L-3)
             }
+            $this->audit($actor, $model, self::AUDIT_REMOVED, ['user_id' => $user, 'role_ids' => $roleIds->values()->all()], null);
+
+            return true;
         });
 
-        return back()->with('status', 'Đã gỡ nhân viên khỏi dự án.');
+        return $removed
+            ? back()->with('status', 'Đã gỡ nhân viên khỏi dự án.')
+            : back()->withErrors(['user_id' => 'Không gỡ được nhân viên này khỏi dự án.']);
     }
 
     private function isMember(string $userId, Project $project): bool
@@ -118,8 +126,12 @@ class ProjectMemberController extends Controller
             ->exists();
     }
 
-    /** The tenant's permission-less default project role; created once, on first use. */
-    private function defaultProjectRoleId(string $tenantId): string
+    /**
+     * The tenant's permission-less default project role; created once, on first use. roles.name is unique across tenants, so
+     * the name carries the tenant id; if another tenant already took a candidate name (review M-1), the next, longer one is
+     * used. Returns null when no free name exists — never a 500, and never another tenant's role.
+     */
+    private function defaultProjectRoleId(string $tenantId): ?string
     {
         $existing = Role::query()
             ->where('tenant_id', $tenantId)
@@ -130,10 +142,19 @@ class ProjectMemberController extends Controller
             return (string) $existing;
         }
 
-        // roles.name is unique across tenants, so the tenant id keeps the default role's name distinct.
-        $name = self::DEFAULT_ROLE_LABEL . ' · ' . substr($tenantId, -6);
-        if (RbacProtection::isReservedRoleName($name)) {
-            throw new \LogicException('reserved default role name');
+        $candidates = [
+            self::DEFAULT_ROLE_LABEL . ' · ' . substr($tenantId, -6),
+            self::DEFAULT_ROLE_LABEL . ' · ' . $tenantId,
+        ];
+        $name = null;
+        foreach ($candidates as $candidate) {
+            if (!RbacProtection::isReservedRoleName($candidate) && !Role::query()->where('name', $candidate)->exists()) {
+                $name = $candidate;
+                break;
+            }
+        }
+        if ($name === null) {
+            return null;
         }
 
         return (string) Role::query()->create([

@@ -210,7 +210,7 @@ class UatRecovery11PilotMembersAndAssignmentTest extends TestCase
         $this->assertSame((string) $this->pm->id, (string) $row->assigned_by);
         $audit = DB::table('audit_logs')->where('action', TaskAssigneeController::AUDIT_ACTION)->sole();
         $this->assertSame((string) $this->pm->id, (string) $audit->user_id);
-        $this->assertSame(['assigned_to' => null], json_decode((string) $audit->old_data, true));
+        $this->assertSame(['assigned_to' => null, 'replaced_assignment' => null], json_decode((string) $audit->old_data, true));
 
         $this->web($this->staff, 'GET', '/app/my-work')->assertOk()->assertSee('Vẽ mặt bằng tầng 1');
         $this->web($this->outsider, 'GET', '/app/my-work')->assertOk()->assertDontSee('Vẽ mặt bằng tầng 1');
@@ -229,7 +229,8 @@ class UatRecovery11PilotMembersAndAssignmentTest extends TestCase
         $this->assertCount(1, $rows);
         $this->assertSame((string) $this->outsider->id, (string) $rows[0]->user_id);
         $last = DB::table('audit_logs')->where('action', TaskAssigneeController::AUDIT_ACTION)->orderByDesc('id')->first();
-        $this->assertSame(['assigned_to' => (string) $this->staff->id], json_decode((string) $last->old_data, true));
+        $this->assertSame((string) $this->staff->id, json_decode((string) $last->old_data, true)['assigned_to']);
+        $this->assertSame((string) $this->staff->id, json_decode((string) $last->old_data, true)['replaced_assignment']['user_id']);
         $this->assertSame(2, $this->audits(TaskAssigneeController::AUDIT_ACTION));
     }
 
@@ -269,5 +270,118 @@ class UatRecovery11PilotMembersAndAssignmentTest extends TestCase
         $this->web($creator, 'POST', "/app/tasks/{$task}/assignee", ['assignee_id' => (string) $this->staff->id]);
         $this->assertNull(DB::table('tasks')->where('id', $task)->value('assigned_to'));
         $this->assertStringContainsString('Chỉ PM của dự án', $this->errors());
+    }
+
+    // ---------------------------------------------------------------- review fixes (H-1, M-1, L-2)
+
+    private function insertAssignment(string $task, User $user, string $role, ?float $share): void
+    {
+        DB::table('task_assignments')->insert([
+            'id' => (string) Str::ulid(), 'task_id' => $task, 'tenant_id' => (string) $this->a->id, 'user_id' => (string) $user->id,
+            'assignment_type' => 'user', 'role' => $role, 'split_percent' => $share, 'status' => 'assigned',
+            'assigned_hours' => 0, 'actual_hours' => 3.5, 'assigned_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function total(string $task): float
+    {
+        return round((float) DB::table('task_assignments')->where('task_id', $task)->sum('split_percent'), 2);
+    }
+
+    public function test_H1_reassigning_hands_over_the_share_and_keeps_reviewer_rows_so_the_total_stays_100(): void
+    {
+        $this->addStaff($this->staff);
+        $this->addStaff($this->outsider);
+        $task = $this->makeTask('Thuyết minh');
+        $this->insertAssignment($task, $this->staff, 'assignee', 70.0);
+        $this->insertAssignment($task, $this->pm, 'reviewer', 30.0);
+        DB::table('tasks')->where('id', $task)->update(['assigned_to' => (string) $this->staff->id]);
+
+        $this->web($this->pm, 'POST', "/app/tasks/{$task}/assignee", ['assignee_id' => (string) $this->outsider->id]);
+
+        $this->assertSame((string) $this->outsider->id, (string) DB::table('tasks')->where('id', $task)->value('assigned_to'), $this->errors());
+        $this->assertEqualsWithDelta(100.0, $this->total($task), 0.001, 'the total stays 100 %');
+        $this->assertEqualsWithDelta(70.0, (float) DB::table('task_assignments')->where('task_id', $task)->where('user_id', (string) $this->outsider->id)->value('split_percent'), 0.001);
+        $this->assertTrue(DB::table('task_assignments')->where('task_id', $task)->where('role', 'reviewer')->exists(), 'the reviewer row is kept');
+        $old = json_decode((string) DB::table('audit_logs')->where('action', TaskAssigneeController::AUDIT_ACTION)->value('old_data'), true);
+        $this->assertSame((string) $this->staff->id, $old['replaced_assignment']['user_id']);
+        $this->assertEquals(3.5, $old['replaced_assignment']['actual_hours'], 'the replaced row\'s recorded hours are kept in the audit');
+    }
+
+    public function test_H1_a_new_assignee_gets_only_the_share_still_free_on_the_task(): void
+    {
+        $this->addStaff($this->staff);
+        $task = $this->makeTask('Phối cảnh');
+        $this->insertAssignment($task, $this->pm, 'reviewer', 30.0);
+
+        $this->web($this->pm, 'POST', "/app/tasks/{$task}/assignee", ['assignee_id' => (string) $this->staff->id]);
+
+        $this->assertEqualsWithDelta(70.0, (float) DB::table('task_assignments')->where('task_id', $task)->where('user_id', (string) $this->staff->id)->value('split_percent'), 0.001, $this->errors());
+        $this->assertEqualsWithDelta(100.0, $this->total($task), 0.001);
+    }
+
+    public function test_H1_legacy_unrecorded_shares_co_assignees_and_a_full_task_are_refused_and_nothing_changes(): void
+    {
+        $this->addStaff($this->staff);
+        $this->addStaff($this->outsider);
+        $cases = [
+            'legacy NULL share' => fn (string $t) => $this->insertAssignment($t, $this->staff, 'assignee', null),
+            'two co-assignees' => function (string $t): void {
+                $this->insertAssignment($t, $this->staff, 'assignee', 50.0);
+                $this->insertAssignment($t, $this->pm, 'assignee', 50.0);
+            },
+            'no share left' => fn (string $t) => $this->insertAssignment($t, $this->pm, 'reviewer', 100.0),
+        ];
+        foreach ($cases as $label => $setup) {
+            $task = $this->makeTask("H1 {$label}");
+            $setup($task);
+            $before = (string) json_encode(DB::table('task_assignments')->where('task_id', $task)->orderBy('id')->get());
+
+            $this->web($this->pm, 'POST', "/app/tasks/{$task}/assignee", ['assignee_id' => (string) $this->outsider->id]);
+
+            $this->assertSame($before, (string) json_encode(DB::table('task_assignments')->where('task_id', $task)->orderBy('id')->get()), "{$label}: assignments unchanged");
+            $this->assertNull(DB::table('tasks')->where('id', $task)->value('assigned_to'), "{$label}: assigned_to unchanged");
+            $this->assertNotSame('[]', $this->errors(), "{$label}: the PM is told why");
+        }
+        $this->assertSame(0, $this->audits(TaskAssigneeController::AUDIT_ACTION));
+    }
+
+    public function test_M1_a_role_of_another_tenant_holding_the_default_name_never_breaks_adding_members(): void
+    {
+        Role::query()->create(['name' => ProjectMemberController::DEFAULT_ROLE_LABEL . ' · ' . substr((string) $this->a->id, -6),
+            'scope' => Role::SCOPE_PROJECT, 'allow_override' => false, 'tenant_id' => (string) $this->b->id, 'is_active' => true]);
+
+        $res = $this->web($this->owner, 'POST', "/app/projects/{$this->project->id}/members", ['user_id' => (string) $this->staff->id]);
+
+        $this->assertNotSame(500, $res->getStatusCode());
+        $this->assertTrue($this->isMember($this->staff), $this->errors());
+        $roleId = (string) DB::table('project_user_roles')->where('user_id', (string) $this->staff->id)->value('role_id');
+        $this->assertSame((string) $this->a->id, (string) Role::query()->whereKey($roleId)->value('tenant_id'), 'never the other tenant\'s role');
+    }
+
+    public function test_L2_an_inactive_user_is_never_added(): void
+    {
+        $inactive = $this->persona($this->a, ['Project Member'], null, ['is_active' => false]);
+        $this->web($this->owner, 'POST', "/app/projects/{$this->project->id}/members", ['user_id' => (string) $inactive->id]);
+        $this->assertFalse($this->isMember($inactive));
+    }
+
+    public function test_L2_without_role_create_the_default_role_is_not_created(): void
+    {
+        DB::table('role_permission_revocations')->insert([
+            'id' => (string) Str::ulid(),
+            'role_id' => (string) Role::query()->where('name', 'super_admin')->value('id'),
+            'permission_id' => (string) DB::table('permissions')->where('code', 'role.create')->value('id'),
+            'permission_code' => 'role.create', 'tenant_id' => null, 'revoked_by_actor' => 'test',
+            'reason' => 'UAT 11 revoked role.create', 'revoked_at' => now(),
+        ]);
+        Cache::flush();
+        $rolesBefore = Role::query()->count();
+
+        $this->web($this->owner->fresh(), 'POST', "/app/projects/{$this->project->id}/members", ['user_id' => (string) $this->staff->id]);
+
+        $this->assertFalse($this->isMember($this->staff));
+        $this->assertSame($rolesBefore, Role::query()->count(), 'no role is created without role.create');
+        $this->assertStringContainsString('role_id', $this->errors());
     }
 }

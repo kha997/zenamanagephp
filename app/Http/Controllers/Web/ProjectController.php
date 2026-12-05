@@ -220,9 +220,9 @@ class ProjectController extends Controller // Thêm extends Controller
                 ->where('users.tenant_id', (string) $project->tenant_id)
                 ->whereNull('users.deleted_at')
                 ->orderBy('users.name')
-                ->get(['users.id as user_id', 'users.name', 'users.email', 'roles.name as role_name'])
+                ->get(['users.id as user_id', 'users.name', 'users.email', 'roles.name as role_name', 'roles.description as role_description'])
                 ->groupBy('user_id')
-                ->map(fn ($rows) => (object) ['user_id' => $rows->first()->user_id, 'name' => $rows->first()->name, 'email' => $rows->first()->email, 'roles' => $rows->pluck('role_name')->unique()->implode(', ')])
+                ->map(fn ($rows) => (object) ['user_id' => $rows->first()->user_id, 'name' => $rows->first()->name, 'email' => $rows->first()->email, 'roles' => $rows->map(fn ($r) => $r->role_description === 'pilot-default-project-member' ? \App\Http\Controllers\Web\ProjectMemberController::DEFAULT_ROLE_LABEL : $r->role_name)->unique()->implode(', ')])
                 ->values();
             $canManageMembers = $user instanceof \App\Models\User && $user->hasPermission('role.assign');
             $memberCandidates = $canManageMembers
@@ -231,7 +231,15 @@ class ProjectController extends Controller // Thêm extends Controller
                 : collect();
             $projectRoles = $canManageMembers
                 ? \Src\RBAC\Models\Role::query()->where('tenant_id', (string) $project->tenant_id)->where('scope', \Src\RBAC\Models\Role::SCOPE_PROJECT)
-                    ->where('is_active', true)->orderBy('name')->get(['id', 'name'])
+                    ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'description'])
+                    ->map(function ($role) {
+                        // The tenant's default project role is shown by its label, without the tenant suffix its unique name needs.
+                        if ($role->description === 'pilot-default-project-member') {
+                            $role->name = \App\Http\Controllers\Web\ProjectMemberController::DEFAULT_ROLE_LABEL;
+                        }
+
+                        return $role;
+                    })
                 : collect();
 
             return view('projects.show', [

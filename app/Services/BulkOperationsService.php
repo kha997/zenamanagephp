@@ -399,6 +399,11 @@ class BulkOperationsService
                         // OWN-2026-024 B-1: `manager_id` is a model alias that writes pm_id (Project::setManagerIdAttribute), so it is
                         // the same PM change and goes through the same rule; it is normalised to pm_id before the write.
                         $actor = Auth::user() ?? Auth::guard('api')->user();
+                        // OWN-2026-024 F-4: a bulk edit is a project edit, so it needs the same canonical, revocable project.update
+                        // as the single project update endpoint (auth.bulk.manage alone only opens the bulk route).
+                        if (!$actor instanceof \App\Models\User || !$actor->hasPermission('project.update')) {
+                            throw new \RuntimeException('Forbidden: project.update required');
+                        }
                         $data = $this->normalisedProjectPm($update['data'] ?? []);
                         if (array_key_exists('pm_id', $data) && !\App\Support\ProjectPmAssignment::allows($actor, $project, $data['pm_id'])) {
                             throw new \RuntimeException('Forbidden: pm_id change not permitted');

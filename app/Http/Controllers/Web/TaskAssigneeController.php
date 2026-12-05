@@ -98,7 +98,9 @@ class TaskAssigneeController extends Controller
         $previous = $previous === null ? null : (string) $previous;
         if ($current !== null && (string) $current->user_id === $assigneeId) {
             if ($previous !== $assigneeId) {
+                // Review R-L1: assigned_to was out of step with the assignment row; re-aligning it is a change and is audited.
                 DB::table('tasks')->where('id', $taskId)->update(['assigned_to' => $assigneeId, 'updated_at' => now()]);
+                $this->writeAudit($row, $actor, ['assigned_to' => $previous, 'replaced_assignment' => null], ['assigned_to' => $assigneeId, 'split_percent' => (float) $current->split_percent], 'web.task.assignee.resync');
             }
 
             return ['refused' => null, 'unchanged' => true, 'share' => (float) $current->split_percent];
@@ -111,11 +113,12 @@ class TaskAssigneeController extends Controller
             $share = (float) $current->split_percent;            // hand the existing share over: the total does not change
             DB::table('task_assignments')->where('id', $current->id)->delete();
         } else {
+            // Exactly the free share (shares are all recorded: assertNoUnresolved ran above), so it fits by construction; a task
+            // with no free share is refused. (Review R-L2: the former extra assertFits call could never fail here.)
             $share = round(TaskAssignmentShares::MAX_TOTAL - TaskAssignmentShares::allocated($taskId), 2);
             if ($share <= 0.0) {
                 throw TaskAssignmentShareException::exceedsTotal(TaskAssignmentShares::allocated($taskId));
             }
-            TaskAssignmentShares::assertFits($taskId, $share);
         }
 
         TaskAssignment::query()->create([
@@ -151,5 +154,30 @@ class TaskAssigneeController extends Controller
             ]);
 
         return ['refused' => null, 'unchanged' => false, 'share' => $share];
+    }
+
+    /**
+     * @param array<string, mixed> $old
+     * @param array<string, mixed> $new
+     */
+    private function writeAudit(object $row, User $actor, array $old, array $new, string $source): void
+    {
+        DB::table('audit_logs')->insert([
+            'user_id' => (string) $actor->getKey(),
+            'action' => self::AUDIT_ACTION,
+            'entity_type' => 'task',
+            'entity_id' => (string) $row->id,
+            'project_id' => (string) $row->project_id,
+            'tenant_id' => (string) $row->tenant_id,
+            'old_data' => json_encode($old),
+            'new_data' => json_encode($new),
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'route' => request()->path(),
+            'method' => request()->method(),
+            'meta' => json_encode(['source' => $source, 'actor_id' => (string) $actor->getKey()]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }

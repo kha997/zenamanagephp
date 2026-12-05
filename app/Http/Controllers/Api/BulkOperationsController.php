@@ -287,15 +287,21 @@ class BulkOperationsController extends Controller
                 'assignments.*.user_id' => 'required|string',
                 'assignments.*.project_id' => 'required|string',
                 'assignments.*.role' => 'nullable|string',
+                'assignments.*.role_id' => 'nullable|string',
             ]);
 
             $results = $this->bulkOperationsService->bulkAssignUsersToProjects($request->assignments);
 
+            // OWN-2026-024 OBS-1: report what was really stored — never "success" for rows that were not written.
+            $added = (int) ($results['success'] ?? 0);
+            $refused = (int) ($results['failed'] ?? 0);
+            $status = $refused === 0 ? 'success' : ($added === 0 ? 'error' : 'partial');
+
             return response()->json([
-                'status' => 'success',
-                'message' => 'Bulk user-project assignment completed',
+                'status' => $status,
+                'message' => "Bulk user-project assignment: {$added} added, {$refused} refused",
                 'data' => $results,
-            ]);
+            ], $added === 0 && $refused > 0 ? 422 : 200);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',

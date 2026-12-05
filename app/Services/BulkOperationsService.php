@@ -328,6 +328,11 @@ class BulkOperationsService
             foreach (array_chunk($projectData, $this->batchSize) as $batch) {
                 foreach ($batch as $index => $data) {
                     try {
+                        // OWN-2026-024 L-1 (mirrors F-4): a bulk create is a project creation, so it needs the same canonical,
+                        // revocable project.create as the single create endpoint; auth.bulk.manage alone only opens the route.
+                        if (!$actor->hasPermission('project.create')) {
+                            throw new \RuntimeException('Forbidden: project.create required');
+                        }
                         $this->assertRowTenant($data, $tenantId);
                         $project = $this->createProject($data, $tenantId, $actor);
                         $results['created_projects'][] = $project->id;
@@ -628,6 +633,11 @@ class BulkOperationsService
     public function bulkAssignUsersToProjects(array $assignments): array
     {
         $this->validateBulkOperation(count($assignments), 'assign_users_to_projects');
+        // OWN-2026-024 OBS-1: this used to store nothing while reporting success and writing an audit row. Each row now really
+        // adds the user to the project through ProjectMembership::add — the exact rule of the project members page (role.assign,
+        // same tenant, exact stored ids, project-scope role of the tenant, audited). A row counts as a success only when the
+        // membership is stored; every refusal is reported per row and writes nothing.
+        [$actor, $tenantId] = $this->actingCompany();
 
         $results = [
             'success' => 0,
@@ -641,27 +651,18 @@ class BulkOperationsService
 
             foreach ($assignments as $index => $assignment) {
                 try {
-                    $user = User::findOrFail($assignment['user_id']);
-                    $project = Project::findOrFail($assignment['project_id']);
+                    $project = Project::query()->where('tenant_id', $tenantId)->whereKey((string) ($assignment['project_id'] ?? ''))->first();
+                    if ($project === null || (string) $project->getKey() !== (string) ($assignment['project_id'] ?? '')) {
+                        throw new \InvalidArgumentException('Project not found.');
+                    }
+                    $userId = (string) ($assignment['user_id'] ?? '');
+                    $refusal = \App\Support\ProjectMembership::add($actor, $project, $userId, $assignment['role_id'] ?? null, 'bulk.project.members');
+                    if ($refusal !== null) {
+                        throw new \InvalidArgumentException($refusal[1]);
+                    }
 
-                    // Add user to project (implement based on your relationship)
-                    $results['assignments'][] = [
-                        'user_id' => $user->id,
-                        'project_id' => $project->id,
-                        'role' => $assignment['role'] ?? 'member',
-                    ];
-
+                    $results['assignments'][] = ['user_id' => $userId, 'project_id' => (string) $project->getKey()];
                     $results['success']++;
-
-                    // Log assignment
-                    $this->auditService->logAction(
-                        userId: Auth::guard('api')->id() ?? 'system',
-                        action: 'bulk_user_project_assignment',
-                        entityType: 'UserProject',
-                        entityId: $user->id,
-                        projectId: $project->id,
-                        newData: $assignment
-                    );
                 } catch (\Exception $e) {
                     $results['failed']++;
                     $results['errors'][] = [

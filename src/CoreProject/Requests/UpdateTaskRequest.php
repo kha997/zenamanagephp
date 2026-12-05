@@ -28,15 +28,9 @@ class UpdateTaskRequest extends BaseApiRequest
             'component_id' => [
                 'nullable',
                 'integer',
-                'exists:components,id',
-                function ($attribute, $value, $fail) use ($task) {
-                    if ($value && $task) {
-                        $component = \Src\CoreProject\Models\Component::find($value);
-                        if ($component && $component->project_id !== $task->project_id) {
-                            $fail('Component phải thuộc cùng dự án với task.');
-                        }
-                    }
-                }
+                // OWN-2026-024 CMP-1: only components of the task's own project inside the actor's tenant; a foreign id reads
+                // exactly like a missing one (the former global exists + closure revealed that it existed).
+                \App\Support\ComponentTenantBoundary::existsRule((string) $this->user()?->tenant_id, (string) ($task?->project_id ?? ''))
             ],
             'phase_id' => [
                 'nullable',

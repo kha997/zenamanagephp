@@ -1,0 +1,201 @@
+# UAT-RECOVERY-01 — Owner Decision Register (canonical)
+
+Single index of Owner decision IDs for the UAT-RECOVERY-01 program (S1–S4d). Entries cite the report that holds the evidence. Reports and evidence files are **never renumbered or overwritten**; corrections are made here as errata. Decisions are recorded as given by the Owner in chat; nothing here is agent-approved.
+
+| ID | Subject | Status | Evidence |
+|---|---|---|---|
+| O-1 | Canonical role pivot (`user_roles`; ledger projection) | Applied; deviation acknowledged ("Xác nhận") | 10-recovery-02 report |
+| O-2 | Legacy `users.role` / `admin`⇄System Admin aliasing | Open (parameterless-gate work deferred) | 00 §11, 20 report |
+| O-3 | Project data visibility (tenant-visible reads kept) | Applied as proposed (no change) | 00 §11 |
+| O-4 | Task update/complete authority | Applied via S4 (refined by O-10) | 30 report |
+| O-5 | Permission grants for the 34 + related | Largely overtaken by merged upstream GAP-098 (see O-19); remaining alias drift + Member grants stay OWNER_DECISION_REQUIRED | 10 report |
+| O-6 | Design-discipline roles | Deferred | 00 §11 |
+| O-7 | System Admin exception (no bypass; only `role.assign`) | Applied | 10 report |
+| O-8 | Parameterless `rbac` gate meaning | Unchanged; per-route-group mapping only (O-8′) | 20 report |
+| O-9 | Amend pinned route assertions for S3b | Approved + applied | 20 report §N |
+| O-10 | "Full task authority" derivation (no inference from `task.delete`) | Approved + applied | 40 report |
+| O-11 | `pm_id` persistence (bounded) | Approved + applied | 40 report |
+| O-12 | Task lifecycle / completion rules | Deferred (design only) | 40, 50 reports |
+| O-13 | Same boundary on every task mutation | Approved + applied | 40 report |
+| O-14 | Administrative "manage any task" capability; fixture option A (S4) | Fixture option A approved; admin capability still open | 30, 40 reports |
+| O-15 | PM appointment: independent authority (A-minimal) | Approved ("Duyệt A-minimal") + applied (S4d) | 50 §G, 60 report |
+| **O-16** | **Recipients of `project.assign_manager`: System Admin only (Option 1)** | **Approved + applied** | 60 report (O-16 section) |
+| **O-16a** | **Self-appointment: System Admin (and any actor) may NOT appoint itself as PM; may appoint another eligible same-tenant user** | **Approved (Owner final decision) — enforced in `ProjectPmAssignment::allows()`; tests unchanged** | 60 report, `UatRecovery04dPmAssignmentTest` |
+| **O-17** | **Task creation authority (was: any `task.create`/`template.apply` holder in any tenant project)** | **DECIDED 2026-11-24 — Option B ("APPROVED_FOR_BOUNDED_LOCAL_IMPLEMENTATION"); local patch O17_LOCAL_PATCH_VERIFIED; commit and push authorized under the pre-push gate (O-17i decided there); open: O-17h, O-17j, O-17k** | 50 report §E; `98-o17-task-creation-decision-package.md`; `99-o17-implementation-report.md` |
+| **CB-3** | **Bulk task creation trusted request `tenant_id` and an unvalidated `project_id` (cross-tenant write, no audit)** | **Fix approved with O-17 (O-17e); fixed in the local patch, uncommitted** | 98 §2; 99 §4 |
+| **CB-4** | **Role named `super_admin` passed every `rbac:` gate with zero permissions; creation routes without in-controller checks created tasks** | **Fixed for every task-creation entry point (local patch, uncommitted); middleware itself unchanged (O-17h open)** | 98 §2; 99 §4 |
+| **O-17h** | **Role named `super_admin` passes every `rbac:<arg>` route gate regardless of grants (middleware short-circuit); `rbac:admin` on 80 host-wide routes is not a permission (only `super_admin` passes); role-name fallbacks in reachable policies** | **Work ID OWN-2026-024; Option B APPROVED 2026-11-24 ("O17H_OPTION_B_APPROVED", authority H0 preparation + H1 tests only). Gate 1 approved (verbatim); Gate 2 CONDITIONALLY APPROVED 2026-11-24 (D1–D7, verbatim). H0 procedure prepared, NOT executed (D7 conditions). H2a ACCEPTED by the Owner; H2b implemented LOCALLY (Owner: H2B_LOCAL_IMPLEMENTATION_APPROVED): additive migration (revocations, operator ledger, grant_source), durable revocation enforced at seed and authorization time, canonical Owner-authority rules on every role-grant surface, server-only Platform Operators, kill-switch/confirmation/audit on 8 destructive routes — O17H_H2B_LOCAL_VERIFIED (SQLite full suites + isolated MariaDB 10.4; MySQL 8 NOT verified), uncommitted. H2b ACCEPTED; H3 implemented LOCALLY 2026-11-25 (Owner: H3_LOCAL_IMPLEMENTATION_APPROVED): middleware `isSuperAdmin()` short-circuit REMOVED, 120 bypass-dependent tests migrated to explicit minimal grants (1 bypass-asserting assertion superseded, Owner review), fail-closed pre-migration guards, rollback refused while revocations/operators are active — O17H_H3_LOCAL_VERIFIED (SQLite full suites + isolated MariaDB 10.4; MySQL 8 NOT verified; Dusk not run), uncommitted; 2 RED (H4 policy shortcuts) quarantined. H3 ACCEPTED; production ROLL-FORWARD-ONLY (Owner, 2026-11-25). H4 implemented LOCALLY 2026-11-25 (Owner: H4_LOCAL_IMPLEMENTATION_APPROVED): DocumentPolicy + SidebarConfigPolicy role-name/users.role shortcuts removed (canonical grants, tenant-bound, Owner authority for deletion/approver assignment), unguarded api/documents-simple destroy/index/store now authorized, navigation visibility revocation/ledger-aware; quarantine EMPTY — O17H_H4_LOCAL_VERIFIED (SQLite full suites + isolated MariaDB 10.4; MySQL 8 NOT verified; Dusk not run), uncommitted. Gate 9 local checkpoint commits NOT created: slices not cleanly separable (105 §9). Open for the Owner: G1 unreachable role-name policies, G2 global sidebar configs, G3 H0 users.role amendment, G4 commit plan, superseded assertions (105 §4); H0 before deploy. Separate blockers: BLK-1, AUD-1, O8-1, O16-1, CMP-1 (new), RBAC-ESC-1 (new) — not fixed** | `100-o17h-super-admin-bypass-assessment.md`; `101-o17h-h0-h1-design.md`; `102-o17h-h2a-review.md`; `103-o17h-h2b-review.md`; `104-o17h-h3-review.md`; `105-o17h-h4-review.md`; `docs/owner-decisions/OWN-2026-024/`; `evidence/o17h-*` |
+| **DBG-1** | **`routes/debug_api.php` (loaded after `routes/api.php` in local/testing when `app.debug` is on, as in CI) replaces 4 API routes: `GET api/documents` (real: `rbac:document.view`), `POST api/documents` (real: `rbac:document.create`), `GET api/documents-simple` (real: policy `viewAny`), `GET api/test`. The stubs keep login and the parameterless `rbac` gate but drop the document permission gate and policy; CI tests of these routes exercise the stub. Never loaded in production.** | **UNRESOLVED.** Guarded only (2026-11-26): `tests/Feature/Architecture/DebugRoutesDoNotShadowApiRoutesTest` pins exactly these 4 collisions and fails on any new or removed one. The guard does not fix the shadowing; removing or renaming the debug stubs needs a separate Owner decision. | 105 §8/§11; PR #422 description |
+| **O-18** | **Seeder-order non-determinism: `DatabaseSeeder` grants Project Member 11 `*.view` codes only from the 2nd run on (15 → 26); first-seed (fresh install) state differs from twice-seeded environments** | **DECIDED 2026-11-24 — Option D (26-code deterministic Member set) + Project Manager included; IMPLEMENTED in commit `103bc5c19` (PR #422, Draft), CI 35/35 green** (`97-o18-implementation-report.md`); still open: existing environments not converged | 70 integration-precheck report §A; `80-o18-permission-impact-matrix.md`; `95-o18-decision-package.md` (corrected seed counts on this base: 20 → 31) |
+| **O-19** | **S1 catalog superseded by upstream GAP-098/GAP-079/GAP-030 during integration:** S1's catalog-only set and `role.assign` grant were NOT carried into the PR (zero permission delta vs `main`); 5 falsified S1/CHAR assertions retired | **Technical reconciliation recorded for Owner review** (no grant/revoke) | `85-retired-assertions.md`, PR description |
+| **SPLIT-PERCENT** | **`task_assignments.split_percent` never created by a migration (MySQL 42S22 on every assignment write; SQLite silently summed 0, so the 100 % rule never held)** | **Repair approved ("SECURITY_AND_ASSIGNMENT_REPAIR_LOCAL_APPROVED") and pushed ("Approve push") as `69bd6799b`; CI at `38f51e3df` 37/37, Recovery on MySQL 8.0.46 233/233, 0 skipped** | `106-own2026024-split-percent-and-dependency-report.md` §2, §4 |
+| **M4** | **Meaning of a NULL (unrecorded) assignment share** | **DECIDED 2026-11-27 ("M4_APPROVED"): NULL = unrecorded, never zero; no automatic backfill; no new unrecorded shares; allocation fails closed (409) while any remain; audited reconciliation `task-assignments:shares`; rollback refuses with recorded shares. Implemented LOCALLY (uncommitted)** | 106 §5; `107-own2026024-gate3-preparation.md` §2 |
+| **M4-a** | **Template applies with several primary assignees: equal split (remainder on one), reviewer/watcher rows 0 %** | **Implemented as the only NULL-free, ≤100 % reading; OWNER CONFIRMATION REQUESTED** | 107 §2.2 |
+| **G1** (O17H-H4-G1) | **Canonical rules for the 81 unreachable role-name policy abilities incl. `TaskPolicy::view`** | **CONDITIONALLY APPROVED 2026-11-27: inventory + tripwires (07e, new 07f) + mapping proposal (48 mapped to existing codes, 33 without a code); no policy wired, no new grant** | 107 §3; `evidence/g1-*.tsv` |
+| **G2** (O17H-H4-G2) | **Who manages global sidebar configs** | **DESIGN APPROVED 2026-11-27: separately authorised Platform Operators only; tenant Owners never; feature stays disabled (no schema/grant/provisioning in this phase)** | 107 §4 |
+| **G3** (O17H-H4-G3) | **H0 amendment: `users.role` distribution of users without canonical roles** | **PREPARATION APPROVED 2026-11-27: one aggregate SELECT (Q11) prepared, whitelisted buckets, NOT executed; independent SQL review in 107** | `evidence/o17h-h0-g3-amendment.sql`; 107 §5 |
+| **RB-1** | **Code rollback could restore the role-name bypass and re-add revoked grants** | **APPROVED 2026-11-27 (roll-forward-only): runtime guarantees verified; production workflow now refuses automatic rollback to a pre-revocation-aware release (local, uncommitted)** | 107 §6 |
+| **CMP-1** | **Cross-tenant read/write/delete of project components** | **Repair approved 2026-11-27 ("CMP1_LOCAL_REPAIR_APPROVED"); implemented and verified LOCALLY (uncommitted)** | `108-own2026024-cmp1-prj1-tenant-isolation.md`; `evidence/o17h-cmp1-red-run.txt` |
+| **PRJ-1** | **v1 project API listed every company's projects/components; cross-tenant update and delete** | **Found by independent review 2026-11-30; repair approved in chat the same day; verified LOCALLY (uncommitted)** | 108 §2, §4; `evidence/o17h-prj1-red-run.txt` |
+| **CMP-Q1** | **Component writes are tenant-wide for `component.create`/`update` holders (no project-relationship rule); legacy `api/components` read/write answers 501** | **OPEN — Owner decision** | 108 §6 |
+| **BSL-1** | **Baseline APIs were cross-tenant: read, change and delete; legacy routes needed no baseline permission** | **Repair chosen in chat 2026-12-01; implemented and verified LOCALLY (uncommitted)** | `109-own2026024-bsl1-baseline-tenant-isolation.md`; `evidence/o17h-bsl1-red-run.txt` |
+| **BSL-Q1** | **Web "commit baseline" needs only `project.update`, not `baseline.create`; several baseline API actions never worked (repair or retire)** | **OPEN — Owner decision** | 109 §6, §7 |
+| **ILOG-1, WTPT-1, CWT-1, CR-1** | **Further cross-tenant defects (probed: ILOG-1 and WTPT-1 Critical)** | **Repair chosen in chat 2026-12-01 ("Sửa nhóm lỗi High"); implemented and verified LOCALLY (uncommitted)** | `110-own2026024-high-tenant-isolation.md`; `evidence/o17h-high-probe.txt`; `evidence/o17h-high-red-run.txt` |
+| **BLK-1** | **Bulk user create, update, delete and bulk project create/update crossed companies (Critical); bulk rows mass-assigned identity fields** | **Whole group approved in chat 2026-12-01; implemented and verified LOCALLY (uncommitted)** | 110 |
+| **DASH-1** | **Legacy `users.role` opened project dashboards** | **Repair chosen in chat 2026-12-01; implemented and verified LOCALLY (uncommitted)** | 110 §2, §3 |
+| **BLK-2** | **Cross-company download of bulk exports (High, confirmed)** | **Repair approved in chat 2026-12-02 ("Sửa luôn BLK-2"); closure approved 2026-12-02 (`BLK2_SECURITY_REVIEW_AND_COMPLETION_APPROVED — LOCAL_ONLY`); implemented, independently reviewed and verified LOCALLY (uncommitted)** | 110 §2, §5; 111 |
+| **TNT-HDR-1** | **A user without a company was placed in the company named by `X-Tenant-ID` (read other companies' projects and exports)** | **Found and fixed LOCALLY under the BLK-2 closure (uncommitted); production check proposed** | 111 §1, §7 |
+| **CST-Q1, OPT-1, SEC-Q1** | **Cloud-storage API repair or retire; how task/project exports are delivered; security report across companies** | **OPEN — Owner decision** | 111 §7 |
+| **ILOG-Q1, ILOG-Q2, CWT-Q1** | **Interaction-log grants; approval after edit; repair or retire core work templates** | **OPEN — Owner decision** | 110 §7 |
+| **SEC-DEP** | **5 Composer advisories in `symfony/http-kernel`, `symfony/mailer`, `symfony/routing`** | **Resolved by patch upgrade to v7.4.24 (+ `http-foundation` v7.4.24) in `38f51e3df`, `composer.lock` only; `composer audit` clean; Security CI unchanged** | 106 §3 |
+| **TPL-1** | **Work-template catalogue `templates` had no company: any user of any company read, changed and deleted every company's templates; `api/templates/{id}` needed no template grant** | **Repair approved 2026-12-03 (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY on top of `f4863b4e7` (uncommitted); additive migration `templates.tenant_id`** | `112-own2026024-tpl1-secq1-tenant-isolation.md`; `evidence/own024-tpl1-secq1-red-run.txt` |
+| **SEC-Q1** | **Security dashboard and report (`api/auth/security/*`) counted users and events of all companies** | **Decided 2026-12-03 as per company (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY (uncommitted). A platform-wide report is not opened (separate Platform Operator design)** | 112 |
+| **TPL-Q1, TPL-Q2, SEC-Q2, SEC-Q3** | **Global project-template catalogue; dead v1 template routes; unimplemented security endpoints / platform report; company-less security events** | **OPEN — Owner decision** | 112 §7 |
+
+## Status reconciliation — 2026-12-03 (PR #422 head `f4863b4e7`)
+
+The Status column above records each decision **as it stood when it was written** and is kept as history. Rows that say "LOCALLY (uncommitted)" were later committed and pushed. This table gives the **current** state; it does not change any decision.
+
+| Item(s) | Current state | Commit on `integration/uat-recovery-s1-s4d` |
+|---|---|---|
+| M4 (unrecorded-share safety) | committed, pushed | `03c1724d7` (+ `3485a9416` layering refactor) |
+| RB-1 | committed, pushed | `7af4047dd` |
+| G1 tripwire | committed, pushed | `7fc9bf19b` |
+| CMP-1 | committed, pushed | `92fef323b` |
+| PRJ-1 | committed, pushed | `8889023cb` |
+| BSL-1 | committed, pushed | `122ecf0d6` |
+| ILOG-1, WTPT-1, CWT-1, CR-1, BLK-1, DASH-1 | committed, pushed | `d0deacbf7` |
+| BLK-2, TNT-HDR-1 | committed, pushed | `bb0d51500` (+ test contract `58c70a2de`) |
+| Gate 3 preparation and evidence documents (107–111) | committed, pushed | `6e074979c` |
+| Laravel CVE-2026-142612 | committed, pushed | `f25d10f8d` (`composer.lock` only) |
+| npm `ws` GHSA-37g9-w4hg-h9qr | committed, pushed; `overrides` entry to be removed once `engine.io-client` allows `ws` >= 8.23.1 (watched, not removed) | `f4863b4e7` |
+| TPL-1, SEC-Q1 | committed, pushed 2026-12-03 (Owner: "Yes, push"); GitHub CI on the new head recorded separately | `b3273a47c`, `36940f769` (documents `9943a9298` and this update) |
+
+At `f4863b4e7` GitHub CI was 8/8 workflows and 37/37 checks green, including the Recovery suite on MySQL 8.0.46 (349/349). The PR is Draft; nothing is merged or deployed; Gate 3, H0 and `production:rbac` on production remain Owner/release matters. Still open: O-8/O-2, M4-a, O-17j/k, CST-Q1, OPT-1, CWT-Q1, ILOG-Q1/Q2, CMP-Q1, BSL-Q1, TPL-Q1/Q2, SEC-Q2/Q3, the 33 abilities without a code (G1), and the production inventories (TNT-HDR-1, M4 NULL shares, H0 + Q11, RB-1, TPL-INV).
+
+## Erratum — O-16 identifier collision
+- The 50-recovery-04c report (§D, §M) used **O-16** for the task-creation authorization question (created by any `task.create`/`template.apply` holder in any project of the tenant). Later, the Owner issued decision **"O-16" = grant `project.assign_manager` to System Admin only**, implemented in S4d (code comments, tests, 60 report).
+- Resolution (no renumbering of established evidence): the **grant decision keeps O-16** (it is the identifier the Owner issued and that code/tests/report already cite). The **task-creation issue is re-identified as O-17**. Wherever the 50 report says "O-16" about task creation, read **O-17**. The 50 report is intentionally left byte-identical.
+- O-17 remains open; no runtime change exists for it. `task.create` enforcement and tenant-scoped project binding (S4c CB-1/CB-2) are unaffected.
+- *(Superseded 2026-11-24: O-17 decided — see "Decision record — O-17" below.)*
+
+## Decision record — O-16a (2026-11-21)
+Owner: "KEEP SYSTEM ADMIN SELF-APPOINTMENT PROHIBITED." (1) System Admin may appoint another eligible user as PM within the authorised tenant; (2) System Admin must not appoint itself; (3) existing O-15/O-16 security tests are preserved unmodified; (4) no escalation through `users.role`, `project.update` or an administrator bypass.
+Implementation status: already in the working tree (self-appointment guard in `app/Support/ProjectPmAssignment.php::allows()`); verified by `UatRecovery04dPmAssignmentTest::test_O16_a_holder_cannot_self_appoint_as_pm_but_can_appoint_someone_else` plus the unchanged 04b/04c tests (`test_pm_authority_cannot_be_taken_by_editing_pm_id`, `test_O15_system_admin_cannot_reacquire_task_authority_by_claiming_unmanaged_projects`, `test_a_system_admin_cannot_self_claim_an_unassigned_project`).
+## Decision record — O-17 (2026-11-24)
+Owner, in chat: "DECISION: APPROVED_FOR_BOUNDED_LOCAL_IMPLEMENTATION" for O-17 Option B together with CB-3/CB-4. Contract: task creation requires (1) the same tenant as the project, (2) canonical `task.create` (template application: also canonical `template.apply`) through real RBAC grants, and (3) the project's current PM (`pm_id`) or an active `project_user_roles` participant. "No implicit System Admin or super_admin bypass." "No authority derived only from users.role." O-17g: keep the System Admin membership API; PM-managed participation deferred to S5. Limits: no commit/push/merge/deploy, no grants/revocations, no migration, no middleware rewrite, no O-18 or split_percent change.
+
+Implementation status: local patch, uncommitted, verified on SQLite and isolated MariaDB 10.4 (`99-o17-implementation-report.md`); MySQL 8 not verified. Sub-decisions still requiring the Owner: O-17h (middleware `super_admin` short-circuit for non-creation routes), O-17i (relationship rule for change-request apply), O-17j (`task.assign` for an assignee named at creation), O-17k (project creators must name themselves PM or be added as participants), and the O-17d template-assignee deviation (99 §9).
+
+**Pre-push gate (2026-11-24).** Owner, in chat: "O17_APPROVED_FOR_CONDITIONAL_COMMIT_AND_PUSH".
+- **O-17i decided.** Change-request apply creates a task, so the actor must hold `change-request.apply` and `task.create`, belong to the project's tenant, and be the project's PM or an active participant.
+- **RED.** The gate's case (a non-participant holding `change-request.apply`, on another project in the same tenant) was allowed by the pre-gate patch.
+- **Fix.** The full contract is now enforced through `TaskCreationAuthority`, with no new exception.
+- **Template-assignee 422 confirmed.** The Owner listed "Template assignee outside project: 422" as approved behaviour.
+- **Still not approved for this commit:** O-17h, O-17j and O-17k.
+- See 99 §11.
+
+## Decision record — O-18 (2026-11-24)
+Owner, in chat: "Option D (26 codes)". The decision is the one proposed in `95-o18-decision-package.md` §5.
+
+**The approved Project Member set** has 26 codes and must be the same on every seed run:
+- The 20 codes a first seed grants today.
+- Plus `task.view`, `site_diary.view`, `design-item.view`, `material.read`, `material-receipt.view` and `material.view`.
+
+**Withheld from Project Member:**
+- `crm.view`, `contract.view`, `boq.view` and `vendor.view`, which are commercially sensitive.
+- `event-record.view`, until the activity feed is filtered by module permission.
+
+**Status (as first recorded, superseded below):**
+- Decision recorded only. No seeder, permission, grant/revoke, seed-order or test change had been made.
+- Implementation was to meet implementation criteria I-1..I-5 and regression criteria R-1..R-8 in `95-o18-decision-package.md` §8, under its own Owner authorization.
+
+**Status update (2026-11-24):**
+- The Owner authorized local implementation ("Implement O-18 Option D locally") and then "Commit and push".
+- Implemented in commit `103bc5c19` on `integration/uat-recovery-s1-s4d` (PR #422, still Draft). Seed order is unchanged; the six codes are granted by `ZenaProjectManagerRolePermissionSeeder`.
+- CI on `103bc5c19`: 35 of 35 checks pass.
+- Not merged, not deployed. No staging or production permissions were read or changed.
+- PR #422 stays MERGE_NO_GO for the open items below and the other PR merge blockers.
+
+**P-1 decided (2026-11-24).** Owner: "YES — INCLUDE PROJECT MANAGER". Project Manager gets the same six codes and keeps its other grants. The patch implementing this was verified locally the same day and committed as `103bc5c19`; see `97-o18-implementation-report.md`.
+
+Following the Owner's instruction, re-seeding is now additive: grants an administrator added by hand are never deleted.
+
+**Still open within O-18:**
+- The convergence approach for existing environments (§7). Re-running the seeder or `production:rbac` does **not** remove the five withheld codes from an environment that already holds them.
+  - Production is likely in that state, because `production:rbac` granted them to Members on its first run before this patch.
+- Read-only access to the production grant inventory.
+- Whether S-1 and S-2 get their own Work IDs.
+
+**Effect on existing environments:**
+- Environments seeded more than once currently hold 31 codes. They keep them until an approved convergence step revokes the 5 withheld codes, with a dry run and audit.
+- Nothing is revoked automatically.
+
+## Decision record — F-2 Option B and PM security integration (2026-12-04)
+**Owner decisions (verbatim identifiers):**
+- O16-1: the design is approved. The tenant Owner may appoint or replace the PM of a project in their own tenant. The self-appointment denial stays, and there is no new grant.
+- F-2 Option B, `F2_F3_F3B_CONDITIONAL_INTEGRATION_APPROVED`, followed by the instruction to integrate B, B-1, L-1, F-2, F-3 and F-3b:
+  1. Cấm người chuyển đổi CRM tự bổ nhiệm mình làm PM thông qua thao tác chuyển đổi.
+  2. Không cấm người đó trở thành PM nếu được người khác có thẩm quyền bổ nhiệm hợp lệ.
+  3. Giữ nguyên quyền chuyển đổi CRM đã được cấp; không tự mở rộng quyền `project.assign_manager`.
+  4. Áp dụng kiểm tra danh tính nhất quán trên MySQL và SQLite, kể cả trường hợp ULID khác chữ hoa/thường.
+  5. Kiểm thử RED/GREEN, tenant isolation, quyền đã thu hồi và audit.
+  6. F-3b: không cho phép tạo mới dự án với `pm_id` sai định dạng chữ hoa/thường so với ID đã lưu.
+- Superseded: the earlier note that F-2 was "pinned as current behaviour", which left the converter able to become PM. Option B replaces it. O-16 is unchanged: `project.assign_manager` stays System Admin only.
+
+**Integration status:** PM security integration on `integration/uat-recovery-s1-s4d` (PR #422, Draft). Each change is applied once, with its original commits and SHAs preserved. Change A (M4-a, O-17j/k) is **not** included.
+
+| Change | Commits | Content | Independent review |
+|---|---|---|---|
+| B: O16-1 | `3b147d681` | Owner authority in `ProjectPmAssignment::canChange` | approved; B-1 had to be filed |
+| B-1 | `a141ecefa` | bulk `manager_id` alias routed through the PM rule | approved |
+| L-1 | `073060969` | test: the per-row savepoint undoes a PM change whose audit fails | covered by the integration review |
+| F-3 | `e1f81487f` | the PM rule compares the resolved stored id, so a case-changed ULID cannot self-appoint | approved |
+| F-3b | `4a2bf848a`, `356141780` | creation refuses a case-changed `pm_id`; edits stay with the PM rule | approved after the R-1 fix |
+| F-2 | `60e6a84e5`, `788ec6ca8` | CRM conversion audits the first PM and never makes the converter the PM (Option B) | approved |
+
+**Still open:**
+- PR #422 stays MERGE_NO_GO, and these changes are not Gate 3 acceptance.
+- The pre-existing review follow-ups:
+  - F-1: an unrouted `ProjectBulkController::bulkAssign`;
+  - F-4: bulk project update requires only `auth.bulk.manage` for the other fields.
+- The open items listed in the 2026-12-03 reconciliation.
+
+The evidence and the integration review are in the OWN-2026-024 handover; CI is recorded against the pushed head.
+
+## Decision record — F-A: no self-appointment at manual project creation (2026-12-04)
+**Background.** The integration review of `423541466` found F-A (Medium, pre-existing): a person creating a project by hand could name themself as its PM. This worked on the API (`/api/zena/projects`, `/api/projects`) and on the web create form (`/app/projects`).
+
+**Owner decision (verbatim), to be fixed before Gate 3:**
+1. Sửa riêng đường tạo dự án thủ công để không ai tự bổ nhiệm mình làm PM.
+2. Dùng cùng cơ chế xác minh danh tính đã áp dụng tại F-3/F-3b.
+3. Giữ khả năng người có thẩm quyền bổ nhiệm một PM khác trong cùng tenant.
+4. Test RED/GREEN: tự bổ nhiệm, ID khác chữ hoa/thường, khác tenant, quyền bị thu hồi và kiểm toán.
+5. Chứng minh không tạo dự án hoặc ghi audit bổ nhiệm sai khi request bị từ chối.
+6. Chạy Recovery MySQL 8, SQLite và kiểm toán độc lập bản vá.
+7. Đề xuất commit riêng sau khi xác minh.
+
+**Fix.**
+- `ProjectFormRequest` refuses a creation `pm_id` whose resolved stored id is the caller's own id (422).
+- `ProjectService::resolvePmId` refuses the same for any caller that bypasses the form request.
+- Both compare on the resolved stored id, as in F-3/F-3b.
+- Naming another same-tenant user is unchanged.
+
+**Superseded assertion.** `UatRecovery04bTaskSurfaceTest` asserted that the creator could name themself as PM through the web form. That assertion was changed because of this decision, not to make a test pass. The web path now names another PM, and the self case is shown to create nothing. The task-management flow test now has another authorised user appoint the PM. Its purpose is unchanged.
+
+**Consequence for the Owner (relates to O-17k, still open).** Under O-17, a user may create tasks in a project only as its PM or as an active participant. Creating a project does not make the creator either of these. So a creator can no longer create tasks in a project they just made until another authorised user either appoints them as PM (the appointment is audited) or adds them as a participant. Whether adding a participant is audited has not been verified here.
+
+**Owner re-confirmation:** `FA_PROJECT_CREATION_SELF_APPOINTMENT_REPAIR_APPROVED`. The creator may not name themself as PM, and that includes the Owner and System Admin. The rule applies to the API and the web form, including ULIDs that differ only in letter case. The creator may still become PM when someone else with authority appoints them, and that appointment is audited.
+
+**Status:** local commits on their own branch. Not pushed. Not Gate 3 acceptance.
+- `ff3268b07`: the fix.
+- A follow-up commit for review findings L-1, L-2 and L-3:
+  - L-1: a test that an edit leaves the current PM unchanged;
+  - L-2: the service compares the creator as a resolved stored id;
+  - L-3: a corrected code comment, and this consequence note.
+
+## Integration note (PR)
+Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
+
+## Location note
+This register and the reports live under `docs/audits/UAT-RECOVERY-01/` on purpose: files under `docs/owner-decisions/**` are governed Gate packets (YAML frontmatter + a canonical `GAP-nnn`/`OWN-yyyy-nnn` Work ID, enforced by `owner-governance-lint`). Allocating a Work ID and converting these into governed packets is an Owner governance act and is **not** done in this Draft PR (see PR merge blockers).

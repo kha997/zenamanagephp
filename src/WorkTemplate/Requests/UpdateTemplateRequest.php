@@ -34,7 +34,11 @@ class UpdateTemplateRequest extends FormRequest
                 'sometimes',
                 'string',
                 'max:255',
-                Rule::unique('templates', 'name')->ignore($templateId)
+                // OWN-2026-024 TPL-1: unique inside the editor's company only (see CreateTemplateRequest).
+                Rule::unique('templates', 'template_name')
+                    ->where('tenant_id', (string) ($this->user()->tenant_id ?? ''))
+                    ->whereNull('deleted_at')
+                    ->ignore((string) ($templateId ?? $this->route('template') ?? ''))
             ],
             'description' => [
                 'sometimes',

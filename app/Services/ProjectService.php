@@ -43,9 +43,17 @@ class ProjectService
             'budget_total' => $data['budget_total'] ?? ($data['budget_planned'] ?? 0),
             'start_date' => $data['start_date'] ?? null,
             'end_date' => $data['end_date'] ?? null,
+            // UAT-RECOVERY-04b (O-11): persist the project manager chosen at creation (same-tenant user only).
+            // client_id / priority intentionally remain unmapped (separate gap).
+            'pm_id' => $this->resolvePmId($data['pm_id'] ?? null, $tenantId, $userId),
             'user_id' => $userId,
             'tenant_id' => $tenantId,
         ]);
+
+        // UAT-RECOVERY-04d: naming the first PM at creation is an auditable appointment.
+        if ($project->pm_id !== null) {
+            \App\Support\ProjectPmAssignment::audit(\Illuminate\Support\Facades\Auth::user(), $project, null, (string) $project->pm_id, 'project.create');
+        }
 
         // Fire events for side effects
         Event::dispatch('project.created', $project);
@@ -183,6 +191,30 @@ class ProjectService
     /**
      * Validate project creation.
      */
+    private function resolvePmId(mixed $pmId, string|int $tenantId, string|int $creatorId): ?string
+    {
+        if ($pmId === null || $pmId === '') {
+            return null;
+        }
+
+        // OWN-2026-024 F-3b (Owner decision): only the exact stored id of a same-tenant user may name the first PM. On MySQL
+        // the lookup is case-insensitive, so a case-changed copy would be found; refuse it rather than store it.
+        $resolved = \App\Support\ProjectPmAssignment::tenantUserId($pmId, $tenantId);
+        if ($resolved === null || $resolved !== (string) $pmId) {
+            throw new \InvalidArgumentException('Project manager must belong to the same tenant');
+        }
+
+        // OWN-2026-024 F-A (Owner decision 2026-12-04): the creator never appoints themself as the first PM (O-16a), for any
+        // caller, including those that bypass the form request. Both sides are compared as resolved stored ids (F-3/F-3b), so
+        // a caller passing a case-changed copy of the creator's id cannot slip past this check on MySQL (review F-A L-2).
+        $creator = \App\Support\ProjectPmAssignment::tenantUserId($creatorId, $tenantId) ?? (string) $creatorId;
+        if ($resolved === $creator) {
+            throw new \InvalidArgumentException('The creator cannot appoint themself as project manager');
+        }
+
+        return $resolved;
+    }
+
     private function validateProjectCreation(array $data, string|int $userId, string|int $tenantId): void
     {
         if (empty($data['name'])) {

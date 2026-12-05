@@ -58,12 +58,17 @@
 
                 <div class="operator-field">
                     <label for="pm_id">Quản lý dự án</label>
-                    <select id="pm_id" name="pm_id" class="operator-select">
-                        <option value="">Không chọn</option>
-                        @foreach ($users as $member)
-                            <option value="{{ $member->id }}" @selected(old('pm_id', (string) $projectData->pm_id) === (string) $member->id)>{{ $member->name }}</option>
-                        @endforeach
-                    </select>
+                    @if ($canAssignManager ?? false)
+                        <select id="pm_id" name="pm_id" class="operator-select">
+                            <option value="">Không chọn</option>
+                            @foreach ($users as $member)
+                                <option value="{{ $member->id }}" @selected(old('pm_id', (string) $projectData->pm_id) === (string) $member->id)>{{ $member->name }}</option>
+                            @endforeach
+                        </select>
+                    @else
+                        {{-- O-15 / O16-1: changing the PM needs the current PM, project.assign_manager or the tenant Owner's authority; the field is omitted so the PM stays unchanged. --}}
+                        <p class="operator-muted">{{ optional($users->firstWhere('id', $projectData->pm_id))->name ?? 'Chưa có quản lý dự án' }}</p>
+                    @endif
                 </div>
 
                 <div class="operator-field">

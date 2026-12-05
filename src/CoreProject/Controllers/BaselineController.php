@@ -2,8 +2,10 @@
 
 namespace Src\CoreProject\Controllers;
 
+use App\Support\BaselineTenantBoundary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Src\CoreProject\Models\Baseline;
 use Src\CoreProject\Resources\BaselineResource;
 use Src\CoreProject\Services\BaselineService;
@@ -11,9 +13,14 @@ use Src\Foundation\Utils\JSendResponse;
 use Src\RBAC\Middleware\RBACMiddleware;
 use Src\RBAC\Traits\HasRBACContext;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Controller xử lý các hoạt động CRUD cho Baseline
+ *
+ * OWN-2026-024 BSL-1: every action first requires the canonical baseline.* permission and resolves its project or baseline
+ * inside the actor's tenant ({@see BaselineTenantBoundary}), before validation and outside the try blocks, so a foreign id
+ * is a 404 identical to a missing one.
  * 
  * @package Src\CoreProject\Controllers
  */
@@ -41,12 +48,10 @@ class BaselineController
      */
     public function index(Request $request, string $projectId): JsonResponse
     {
-        try {
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.view', $projectId)) {
-                return JSendResponse::error('Không có quyền xem baselines', 403);
-            }
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
 
+        try {
             $query = Baseline::where('project_id', $projectId)
                            ->with(['creator']);
 
@@ -81,12 +86,10 @@ class BaselineController
      */
     public function store(Request $request, string $projectId): JsonResponse
     {
-        try {
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.create', $projectId)) {
-                return JSendResponse::error('Không có quyền tạo baseline', 403);
-            }
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.create');
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
 
+        try {
             $validator = Validator::make($request->all(), [
                 'type' => 'required|in:contract,execution',
                 'start_date' => 'required|date',
@@ -135,14 +138,10 @@ class BaselineController
      */
     public function show(Request $request, string $id): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
+        $baseline = BaselineTenantBoundary::find($id, $tenantId)->load(['creator', 'project']);
+
         try {
-            $baseline = Baseline::with(['creator', 'project'])->findOrFail($id);
-
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.view', $baseline->project_id)) {
-                return JSendResponse::error('Không có quyền xem baseline này', 403);
-            }
-
             return JSendResponse::success([
                 'baseline' => new BaselineResource($baseline)
             ]);
@@ -162,14 +161,10 @@ class BaselineController
      */
     public function update(Request $request, string $id): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.edit');
+        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+
         try {
-            $baseline = Baseline::findOrFail($id);
-
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.update', $baseline->project_id)) {
-                return JSendResponse::error('Không có quyền cập nhật baseline', 403);
-            }
-
             $validator = Validator::make($request->all(), [
                 'start_date' => 'sometimes|required|date',
                 'end_date' => 'sometimes|required|date|after:start_date',
@@ -204,14 +199,10 @@ class BaselineController
      */
     public function destroy(Request $request, string $id): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.delete');
+        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+
         try {
-            $baseline = Baseline::findOrFail($id);
-
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.delete', $baseline->project_id)) {
-                return JSendResponse::error('Không có quyền xóa baseline', 403);
-            }
-
             $baseline->delete();
 
             return JSendResponse::success([
@@ -229,16 +220,11 @@ class BaselineController
      */
     public function compare(Request $request, string $id1, string $id2): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
+        $baseline1 = BaselineTenantBoundary::find($id1, $tenantId);
+        $baseline2 = BaselineTenantBoundary::find($id2, $tenantId);
+
         try {
-            $baseline1 = Baseline::findOrFail($id1);
-            $baseline2 = Baseline::findOrFail($id2);
-            
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.view', $baseline1->project_id) ||
-                !$this->hasPermission($request, 'baseline.view', $baseline2->project_id)) {
-                return JSendResponse::error('Không có quyền so sánh baselines', 403);
-            }
-            
             $comparison = $this->baselineService->compareBaselines($baseline1, $baseline2);
             
             return JSendResponse::success([
@@ -256,12 +242,10 @@ class BaselineController
      */
     public function createFromCurrent(Request $request, string $projectId): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.create');
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
+
         try {
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.create', $projectId)) {
-                return JSendResponse::error('Không có quyền tạo baseline', 403);
-            }
-            
             $validator = Validator::make($request->all(), [
                 'type' => 'required|in:contract,execution',
                 'note' => 'nullable|string|max:1000'
@@ -273,6 +257,7 @@ class BaselineController
             
             $baseline = $this->baselineService->createBaselineFromProject(
                 $projectId,
+                $tenantId,
                 $request->input('type'),
                 $this->getCurrentUserId($request),
                 $request->input('note')
@@ -294,13 +279,11 @@ class BaselineController
      */
     public function report(Request $request, string $projectId): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
+
         try {
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.view', $projectId)) {
-                return JSendResponse::error('Không có quyền xem báo cáo baseline', 403);
-            }
-            
-            $report = $this->baselineService->getProjectBaselineReport($projectId);
+            $report = $this->baselineService->getProjectBaselineReport($projectId, $tenantId);
             
             return JSendResponse::success([
                 'report' => $report
@@ -321,17 +304,20 @@ class BaselineController
      */
     public function rebaseline(Request $request, string $id): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.edit');
+        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+
         try {
-            $baseline = Baseline::findOrFail($id);
-
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.create', $baseline->project_id)) {
-                return JSendResponse::error('Không có quyền tạo re-baseline', 403);
-            }
-
             $validator = Validator::make($request->all(), [
                 'note' => 'nullable|string|max:1000',
-                'linked_contract_id' => 'nullable|string'
+                // Only a change request of this company AND of the baseline's own project can be linked.
+                'linked_contract_id' => [
+                    'nullable',
+                    'string',
+                    Rule::exists('change_requests', 'id')
+                        ->where('tenant_id', $tenantId)
+                        ->where('project_id', (string) $baseline->project_id),
+                ],
             ]);
 
             if ($validator->fails()) {
@@ -365,14 +351,12 @@ class BaselineController
      */
     public function getVariance(Request $request, string $projectId): JsonResponse
     {
-        try {
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.view', $projectId)) {
-                return JSendResponse::error('Không có quyền xem variance analysis', 403);
-            }
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
 
+        try {
             $baselineType = $request->get('baseline_type', 'execution');
-            $variance = $this->baselineService->calculateProjectVariance($projectId, $baselineType);
+            $variance = $this->baselineService->calculateProjectVariance($projectId, $tenantId, $baselineType);
 
             return JSendResponse::success([
                 'variance' => $variance
@@ -393,14 +377,10 @@ class BaselineController
      */
     public function getHistory(Request $request, string $id): JsonResponse
     {
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
+        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+
         try {
-            $baseline = Baseline::findOrFail($id);
-
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.view', $baseline->project_id)) {
-                return JSendResponse::error('Không có quyền xem lịch sử baseline', 403);
-            }
-
             $history = $baseline->history()->with('creator')->orderBy('created_at', 'desc')->get();
 
             return JSendResponse::success([
@@ -422,12 +402,10 @@ class BaselineController
      */
     public function getCurrent(Request $request, string $projectId): JsonResponse
     {
-        try {
-            // Kiểm tra quyền
-            if (!$this->hasPermission($request, 'baseline.view', $projectId)) {
-                return JSendResponse::error('Không có quyền xem baseline hiện tại', 403);
-            }
+        $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
 
+        try {
             $type = $request->get('type', 'execution');
             $currentBaseline = Baseline::getCurrentBaseline($projectId, $type);
 

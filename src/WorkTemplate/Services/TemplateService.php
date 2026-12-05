@@ -17,15 +17,21 @@ use Src\WorkTemplate\Models\Template;
  */
 class TemplateService
 {
-    public function createTemplate(array $data, string $userId): Template
+    public function createTemplate(array $data, string $userId, string $tenantId): Template
     {
+        // OWN-2026-024 TPL-1: a template always belongs to the creating user's company (never a request value).
+        if (trim($tenantId) === '') {
+            throw new \InvalidArgumentException('OWN-2026-024 TPL-1: a template cannot be created without an owning company.');
+        }
         $templateName = $data['name'];
         $jsonBody = [
             'template_name' => $templateName,
             'phases' => $data['phases'] ?? [],
         ];
 
-        $template = Template::create([
+        $template = new Template();
+        $template->forceFill(['tenant_id' => $tenantId]);
+        $template->fill([
             'template_name' => $templateName,
             'category' => $this->normalizeCategory($data['category']),
             'json_body' => $jsonBody,
@@ -34,6 +40,7 @@ class TemplateService
             'created_by' => $userId,
             'updated_by' => $userId,
         ]);
+        $template->save();
 
         $template->versions()->create([
             'version' => 1,
@@ -114,6 +121,11 @@ class TemplateService
     {
         $template = Template::findOrFail($templateId);
         $project = Project::findOrFail($projectId);
+        // OWN-2026-024 TPL-1: a template is applied only inside its own company.
+        $templateCompany = (string) ($template->getAttribute('tenant_id') ?? '');
+        if ($templateCompany === '' || $templateCompany !== (string) ($project->getAttribute('tenant_id') ?? '')) {
+            throw new \Illuminate\Database\Eloquent\ModelNotFoundException('OWN-2026-024 TPL-1: template not found in the project company.');
+        }
         
         $conditionalTags = $options['conditional_tags'] ?? [];
         $partialSync = $options['partial_sync'] ?? false;

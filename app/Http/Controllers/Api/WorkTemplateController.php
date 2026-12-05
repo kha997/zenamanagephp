@@ -18,9 +18,11 @@ use App\Models\WorkTemplateStep;
 use App\Models\WorkTemplateTaskAssignment;
 use App\Models\WorkTemplateTrigger;
 use App\Models\WorkTemplateVersion;
+use App\Services\TaskAssignmentShares;
 use App\Services\WorkTemplateCrudService;
 use App\Services\WorkTemplatePackageService;
 use App\Services\ZenaAuditLogger;
+use App\Support\TaskCreationAuthority;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -454,6 +456,15 @@ class WorkTemplateController extends BaseApiController
         string $scopeId,
         ?Component $component
     ): JsonResponse {
+        // O-17 Option B: applying a template creates tasks, so it needs template.apply AND the task-creation authority
+        // (task.create + PM / active participant of this project). Checked before preview or apply, independent of middleware.
+        $denial = TaskCreationAuthority::denialReason(Auth::user(), $project, true);
+        if ($denial !== null) {
+            TaskCreationAuthority::logDenial(Auth::user(), $project, $denial, 'work-template.apply');
+
+            return $this->errorResponse('Bạn không có quyền thực hiện thao tác này.', 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'work_template_id' => 'nullable|string|required_without:work_template_version_id',
             'work_template_version_id' => 'nullable|string|required_without:work_template_id',
@@ -590,6 +601,18 @@ class WorkTemplateController extends BaseApiController
 
                     if ($taskRows !== []) {
                         DB::table('tasks')->insert($taskRows);
+                    }
+
+                    // O-17 Gate 6: one strict audit row per created task, inside this transaction.
+                    foreach ($taskRows as $taskRow) {
+                        TaskCreationAuthority::auditIds(
+                            Auth::user(),
+                            (string) $taskRow['id'],
+                            (string) $project->id,
+                            $tenantId,
+                            'work-template.apply',
+                            $userId
+                        );
                     }
 
                     if ($plan['persist']['assignments'] !== []) {
@@ -1575,12 +1598,10 @@ class WorkTemplateController extends BaseApiController
         }
 
         if (is_string($selector['user_id'] ?? null)) {
-            $exists = User::query()
-                ->where('tenant_id', $tenantId)
-                ->whereKey($selector['user_id'])
-                ->exists();
-
-            return $exists ? [(string) $selector['user_id']] : [];
+            // O-17d: a named template assignee must be the project's PM or an active participant (was: any tenant user).
+            return TaskCreationAuthority::eligibleAssignee($project, $selector['user_id']) && (string) $project->tenant_id === $tenantId
+                ? [(string) $selector['user_id']]
+                : [];
         }
 
         return [];
@@ -1600,8 +1621,13 @@ class WorkTemplateController extends BaseApiController
         \Illuminate\Support\Carbon $now
     ): array {
         $rows = [];
+        $userIds = array_values(array_unique($userIds));
+        // OWN-2026-024 M4: every new row records its share (NULL = unrecorded is no longer written). These rows belong to a task
+        // created by this same apply, so the shares are the task's whole allocation: primary assignees split 100 % equally
+        // (one assignee = the approved 100 % default); reviewer/watcher rows carry no workload and record an explicit 0 %.
+        $shares = $role === 'assignee' ? TaskAssignmentShares::evenSplit(count($userIds)) : array_fill(0, count($userIds), 0.0);
 
-        foreach (array_values(array_unique($userIds)) as $assigneeId) {
+        foreach ($userIds as $index => $assigneeId) {
             $rows[] = [
                 'id' => (string) Str::ulid(),
                 'tenant_id' => $tenantId,
@@ -1609,6 +1635,7 @@ class WorkTemplateController extends BaseApiController
                 'user_id' => $assigneeId,
                 'assignment_type' => 'user',
                 'role' => $role,
+                'split_percent' => $shares[$index],
                 'status' => 'assigned',
                 'assigned_at' => $now,
                 'assigned_by' => $userId,

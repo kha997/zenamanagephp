@@ -144,7 +144,26 @@ class TaskController extends Controller
                 ->where('tenant_id', (string) Auth::user()?->tenant_id)
                 ->findOrFail($taskId);
 
-            return view('tasks.show', compact('task'));
+            // OWN-2026-024 Design Pilot v0.1 (UAT step 5): the current assignee and, for the project's PM holding task.assign,
+            // the people the task may be given to (the project's PM and active members — the O-17 eligibility rule).
+            $actor = Auth::user();
+            $assignedTo = $task->getAttribute('assigned_to');
+            $taskProject = $task->getRelation('project');
+            $assignee = $assignedTo ? \App\Models\User::query()->whereKey((string) $assignedTo)->first(['id', 'name', 'email']) : null;
+            $canAssign = $taskProject instanceof \Illuminate\Database\Eloquent\Model
+                && $actor instanceof \App\Models\User && $actor->hasPermission('task.assign')
+                && \App\Support\TaskCreationAuthority::isProjectPm((string) $actor->getKey(), $taskProject);
+            $assigneeCandidates = collect();
+            if ($canAssign) {
+                $memberIds = \Illuminate\Support\Facades\DB::table('project_user_roles')
+                    ->where('project_id', (string) $task->getAttribute('project_id'))->whereNull('deleted_at')->pluck('user_id');
+                $assigneeCandidates = \App\Models\User::query()
+                    ->where('tenant_id', (string) $task->getAttribute('tenant_id'))
+                    ->where(fn ($q) => $q->whereIn('id', $memberIds->all())->orWhere('id', (string) $taskProject->getAttribute('pm_id')))
+                    ->orderBy('name')->get(['id', 'name', 'email']);
+            }
+
+            return view('tasks.show', compact('task', 'assignee', 'canAssign', 'assigneeCandidates'));
         } catch (\Exception $e) {
             \Log::error('Task show error', [
                 'task_id' => $taskId,
@@ -283,6 +302,8 @@ class TaskController extends Controller
             ->where('tenant_id', (string) Auth::user()?->tenant_id)
             ->findOrFail($taskId);
 
+        $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
+
         $task->forceFill([
             'blocked_at' => now(),
             'blocker_note' => (string) $request->string('blocker_note'),
@@ -297,6 +318,8 @@ class TaskController extends Controller
         $task = \App\Models\Task::query()
             ->where('tenant_id', (string) Auth::user()?->tenant_id)
             ->findOrFail($taskId);
+
+        $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
 
         $task->forceFill(['blocked_at' => null, 'blocker_note' => null, 'blocked_by' => null])->save();
 

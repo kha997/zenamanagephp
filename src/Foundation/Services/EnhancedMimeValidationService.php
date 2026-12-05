@@ -63,8 +63,24 @@ class EnhancedMimeValidationService
     private array $dangerousPatterns = [
         'php' => ['<?php', '<?=', '<? '],
         'javascript' => ['<script', 'javascript:', 'eval(', 'function('],
-        'executable' => ['MZ', 'PE', 'ELF'],
-        'shell' => ['#!/bin/', '#!/usr/bin/', '#!/bin/bash'],
+    ];
+
+    /**
+     * OWN-2026-024 Design Pilot UPL-1: executable and interpreter markers are file-format signatures, so they are matched only
+     * at the very start of the file, byte for byte. Matching 'MZ'/'PE'/'ELF' as case-insensitive substrings anywhere refused
+     * every real PDF (its structure contains "/Type", "/Pages", ...).
+     */
+    private array $dangerousHeaders = [
+        'executable' => [
+            "MZ",                   // Windows PE/DOS executable
+            "\x7fELF",              // ELF (Linux/Unix)
+            "\xfe\xed\xfa\xce",     // Mach-O 32-bit
+            "\xfe\xed\xfa\xcf",     // Mach-O 64-bit
+            "\xce\xfa\xed\xfe",     // Mach-O 32-bit (reversed)
+            "\xcf\xfa\xed\xfe",     // Mach-O 64-bit (reversed)
+            "\xca\xfe\xba\xbe",     // Mach-O universal binary / Java class
+        ],
+        'shell' => ['#!'],          // any interpreter script (#!/bin/sh, #!/usr/bin/env ...)
     ];
 
     /**
@@ -273,6 +289,17 @@ class EnhancedMimeValidationService
 
         if ($content === false) {
             return ['valid' => true]; // Skip security check if can't read
+        }
+
+        foreach ($this->dangerousHeaders as $type => $headers) {
+            foreach ($headers as $header) {
+                if (str_starts_with($content, $header)) {
+                    return [
+                        'valid' => false,
+                        'error' => "File contains potentially malicious {$type} content"
+                    ];
+                }
+            }
         }
 
         $contentLower = strtolower($content);

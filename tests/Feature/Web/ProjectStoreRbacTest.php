@@ -101,6 +101,13 @@ class ProjectStoreRbacTest extends TestCase
         // fail-closed đó cho các route admin/performance hiện có.
         $intentionallySuperAdminOnly = ['admin'];
 
+        // OWN-2026-024 Design Pilot v0.1: the web pages for project members and task assignment reuse the codes their API
+        // routes already use (role.assign, task.assign). Those codes are real in production: `production:rbac` defines them
+        // through PermissionSeeder / V1PermissionGapSeeder, which run after ZenaPermissionsSeeder (see ProductionRbacCommand).
+        // The catalogue checked here is therefore the full production catalogue, seeded in the same order; nothing is granted
+        // to any role by this test that production would not already have.
+        $this->seed([\Database\Seeders\PermissionSeeder::class, ZenaPermissionsSeeder::class, \Database\Seeders\V1PermissionGapSeeder::class]);
+
         $permissionCodes = Permission::pluck('code')->all();
 
         $violations = [];

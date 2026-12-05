@@ -33,7 +33,32 @@ class ProjectFormRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'client_id' => ['nullable', 'string', 'exists:users,id'],
-            'pm_id' => ['nullable', 'string', 'exists:users,id'],
+            // UAT-RECOVERY-04b (O-11): the project manager must be a user of the caller's own tenant.
+            'pm_id' => [
+                'nullable',
+                'string',
+                \Illuminate\Validation\Rule::exists('users', 'id')->where(fn ($q) => $q->where('tenant_id', $this->user()?->tenant_id)),
+                // OWN-2026-024 F-3b (Owner decision): a new project may name its PM only by the exact stored id. On MySQL the
+                // exists rule above is case-insensitive and accepts a case-changed copy, which strict id checks would not
+                // recognise as that user. Creation only: edits are judged by ProjectPmAssignment::allows (F-3) alone, so an
+                // edit that resubmits a stored pm_id unchanged is never blocked here.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (!$this->isProjectCreation() || $value === null || $value === '') {
+                        return;
+                    }
+                    $resolved = \App\Support\ProjectPmAssignment::tenantUserId($value, $this->user()?->tenant_id);
+                    if ($resolved !== (string) $value) {
+                        $fail('Project Manager không tồn tại.');
+
+                        return;
+                    }
+                    // OWN-2026-024 F-A (Owner decision 2026-12-04): nobody appoints themself as PM through manual creation
+                    // (O-16a, consistent with F-2 Option B). Judged on the resolved stored id, as in F-3/F-3b.
+                    if ($resolved === (string) $this->user()?->getAuthIdentifier()) {
+                        $fail('Không thể tự bổ nhiệm mình làm Project Manager.');
+                    }
+                },
+            ],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after:start_date'],
             'status' => ['sometimes', Rule::in(\App\Models\Project::VALID_STATUSES)],
@@ -45,6 +70,17 @@ class ProjectFormRequest extends FormRequest
             'tags.*' => ['string', 'max:50'],
             'settings' => ['sometimes', 'array'],
         ];
+    }
+
+    /**
+     * OWN-2026-024 F-3b review R-1: is this request creating a project? Every create path is a POST without a project id
+     * (API `POST /api/zena/projects`, and the web create form, which re-validates a route-less copy of its POST). Every edit
+     * path is a PUT (API `PUT /api/zena/projects/{id}`, the web edit form's copy of its PUT). The route parameter alone
+     * cannot tell them apart: the API names it `id`, and the web copies have no route at all.
+     */
+    private function isProjectCreation(): bool
+    {
+        return $this->isMethod('POST') && $this->route('project') === null && $this->route('id') === null;
     }
 
     /**

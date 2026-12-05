@@ -210,7 +210,36 @@ class ProjectController extends Controller // Thêm extends Controller
             // GAP-103 (C-1): the "Tiến độ" field reads the shared project health model.
             $health = ['progress' => app(\App\Services\ProjectHealth\ProjectHealthReadService::class)->progress($project)];
 
+            // OWN-2026-024 Design Pilot v0.1 (UAT step 3): active project members (O-17 participants), and — for holders of
+            // the existing role.assign code — the same-tenant staff and the tenant's project roles to add them with.
+            $members = \Illuminate\Support\Facades\DB::table('project_user_roles')
+                ->join('users', 'users.id', '=', 'project_user_roles.user_id')
+                ->join('roles', 'roles.id', '=', 'project_user_roles.role_id')
+                ->where('project_user_roles.project_id', (string) $project->id)
+                ->whereNull('project_user_roles.deleted_at')
+                ->where('users.tenant_id', (string) $project->tenant_id)
+                ->whereNull('users.deleted_at')
+                ->orderBy('users.name')
+                ->get(['users.id as user_id', 'users.name', 'users.email', 'roles.name as role_name'])
+                ->groupBy('user_id')
+                ->map(fn ($rows) => (object) ['user_id' => $rows->first()->user_id, 'name' => $rows->first()->name, 'email' => $rows->first()->email, 'roles' => $rows->pluck('role_name')->unique()->implode(', ')])
+                ->values();
+            $canManageMembers = $user instanceof \App\Models\User && $user->hasPermission('role.assign');
+            $memberCandidates = $canManageMembers
+                ? \App\Models\User::query()->where('tenant_id', (string) $project->tenant_id)->where('is_active', true)
+                    ->whereNotIn('id', $members->pluck('user_id')->all())->orderBy('name')->get(['id', 'name', 'email'])
+                : collect();
+            $projectRoles = $canManageMembers
+                ? \Src\RBAC\Models\Role::query()->where('tenant_id', (string) $project->tenant_id)->where('scope', \Src\RBAC\Models\Role::SCOPE_PROJECT)
+                    ->where('is_active', true)->orderBy('name')->get(['id', 'name'])
+                : collect();
+
             return view('projects.show', [
+                'members' => $members,
+                'canManageMembers' => $canManageMembers,
+                'canCreateDefaultRole' => $user instanceof \App\Models\User && $user->hasPermission('role.create'),
+                'memberCandidates' => $memberCandidates,
+                'projectRoles' => $projectRoles,
                 'project' => $project,
                 'documentChecklist' => $documentChecklist,
                 'designItems' => $designItems,

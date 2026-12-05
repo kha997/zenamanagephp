@@ -364,6 +364,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->gr
     Route::get('/projects/{project}/edit', [App\Http\Controllers\Web\ProjectController::class, 'edit'])->name('projects.edit');
     Route::put('/projects/{project}', [App\Http\Controllers\Web\ProjectController::class, 'update'])->middleware('rbac:project.update')->name('projects.update');
     Route::post('/projects/{project}/baseline', [App\Http\Controllers\Web\ProjectController::class, 'storeBaseline'])->middleware('rbac:project.update')->name('projects.baseline.store');
+    // OWN-2026-024 Design Pilot v0.1: project members (UAT step 3). Same code as the API's project role assignment.
+    Route::post('/projects/{project}/members', [App\Http\Controllers\Web\ProjectMemberController::class, 'store'])->middleware('rbac:role.assign')->name('projects.members.store');
+    Route::post('/projects/{project}/members/{user}/remove', [App\Http\Controllers\Web\ProjectMemberController::class, 'destroy'])->middleware('rbac:role.assign')->name('projects.members.destroy');
     // GAP-104: read-only one-page OPPM (Gate 2 V-1, R-1).
     Route::get('/projects/{project}/oppm', [App\Http\Controllers\Web\ProjectOppmController::class, 'show'])->middleware('rbac:project.view')->name('projects.oppm');
     // GAP-110: OPPM overlay, decisions and period snapshots (read: project.view; writes also need the project PM or project.update).
@@ -443,6 +446,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->gr
     // Web store/update delegate sang Api\TaskController (business logic ở API)
     Route::post('/tasks', [App\Http\Controllers\Web\TaskController::class, 'store'])->middleware('rbac:task.create')->name('tasks.store');
     Route::get('/tasks/{task}', [App\Http\Controllers\Web\TaskController::class, 'show'])->name('tasks.show');
+    // OWN-2026-024 Design Pilot v0.1: assign the task from its page (UAT step 5). Same code as the API assignment.
+    Route::post('/tasks/{task}/assignee', [App\Http\Controllers\Web\TaskAssigneeController::class, 'update'])->middleware('rbac:task.assign')->name('tasks.assignee.update');
     Route::get('/tasks/{task}/edit', [App\Http\Controllers\Web\TaskController::class, 'edit'])->name('tasks.edit');
     Route::put('/tasks/{task}', [App\Http\Controllers\Web\TaskController::class, 'update'])->middleware('rbac:task.update')->name('tasks.update');
     Route::post('/tasks/{task}/block', [App\Http\Controllers\Web\TaskController::class, 'block'])->middleware('rbac:task.update')->name('tasks.block');

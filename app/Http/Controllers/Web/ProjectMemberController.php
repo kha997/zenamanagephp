@@ -43,9 +43,9 @@ class ProjectMemberController extends Controller
         $actor = Auth::user();
         $model = Project::query()->where('tenant_id', (string) $actor->tenant_id)->whereKey($project)->firstOrFail();
 
-        $refusal = ProjectMembership::add($actor, $model, (string) $validated['user_id'], $validated['role_id'] ?? null, 'web.project.members');
-        if ($refusal !== null) {
-            return back()->withErrors([$refusal[0] => $refusal[1]]);
+        $result = ProjectMembership::add($actor, $model, (string) $validated['user_id'], $validated['role_id'] ?? null, 'web.project.members');
+        if ($result['outcome'] === 'refused') {
+            return back()->withErrors([(string) $result['field'] => (string) $result['message']]);
         }
 
         $name = (string) User::query()->whereKey((string) $validated['user_id'])->value('name');

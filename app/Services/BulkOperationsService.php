@@ -641,6 +641,7 @@ class BulkOperationsService
 
         $results = [
             'success' => 0,
+            'already_member' => 0,
             'failed' => 0,
             'errors' => [],
             'assignments' => [],
@@ -656,13 +657,22 @@ class BulkOperationsService
                         throw new \InvalidArgumentException('Project not found.');
                     }
                     $userId = (string) ($assignment['user_id'] ?? '');
-                    $refusal = \App\Support\ProjectMembership::add($actor, $project, $userId, $assignment['role_id'] ?? null, 'bulk.project.members');
-                    if ($refusal !== null) {
-                        throw new \InvalidArgumentException($refusal[1]);
+                    // Review F-3: the old free-text `role` is not a role; a row naming one without a role_id is refused rather
+                    // than silently given another role.
+                    if (($assignment['role'] ?? null) !== null && ($assignment['role_id'] ?? null) === null) {
+                        throw new \InvalidArgumentException('Use role_id (a project role of the company); the free-text role field is not supported.');
+                    }
+                    $result = \App\Support\ProjectMembership::add($actor, $project, $userId, $assignment['role_id'] ?? null, 'bulk.project.members');
+                    if ($result['outcome'] === 'refused') {
+                        throw new \InvalidArgumentException((string) $result['message']);
                     }
 
-                    $results['assignments'][] = ['user_id' => $userId, 'project_id' => (string) $project->getKey()];
-                    $results['success']++;
+                    $results['assignments'][] = ['user_id' => $userId, 'project_id' => (string) $project->getKey(), 'role_id' => (string) $result['role_id'], 'outcome' => $result['outcome']];
+                    if ($result['outcome'] === 'already') {
+                        $results['already_member']++; // review F-7: nothing written, so not counted as added
+                    } else {
+                        $results['success']++;
+                    }
                 } catch (\Exception $e) {
                     $results['failed']++;
                     $results['errors'][] = [

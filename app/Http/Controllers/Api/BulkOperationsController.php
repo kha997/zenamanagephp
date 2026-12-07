@@ -149,11 +149,7 @@ class BulkOperationsController extends Controller
                 $request->tenant_id
             );
 
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Bulk project creation completed',
-                'data' => $results,
-            ]);
+            return $this->rowOutcome($results, 'Bulk project creation', 'created');
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -176,11 +172,7 @@ class BulkOperationsController extends Controller
 
             $results = $this->bulkOperationsService->bulkUpdateProjects($request->updates);
 
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Bulk project update completed',
-                'data' => $results,
-            ]);
+            return $this->rowOutcome($results, 'Bulk project update', 'updated');
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -292,16 +284,7 @@ class BulkOperationsController extends Controller
 
             $results = $this->bulkOperationsService->bulkAssignUsersToProjects($request->assignments);
 
-            // OWN-2026-024 OBS-1: report what was really stored — never "success" for rows that were not written.
-            $added = (int) ($results['success'] ?? 0);
-            $refused = (int) ($results['failed'] ?? 0);
-            $status = $refused === 0 ? 'success' : ($added === 0 ? 'error' : 'partial');
-
-            return response()->json([
-                'status' => $status,
-                'message' => "Bulk user-project assignment: {$added} added, {$refused} refused",
-                'data' => $results,
-            ], $added === 0 && $refused > 0 ? 422 : 200);
+            return $this->rowOutcome($results, 'Bulk user-project assignment', 'added');
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -683,5 +666,27 @@ class BulkOperationsController extends Controller
     private function taskCreationValidationError(array $errors): JsonResponse
     {
         return response()->json(['status' => 'error', 'message' => 'Validation failed', 'errors' => $errors], 422);
+    }
+
+    /**
+     * OWN-2026-024 OBS-1 / L-1 / F-4 (review F-2): a per-row bulk result is reported as what really happened — "success" only
+     * when every row was written, "partial" when some were refused, "error" (422) when nothing was written. Never "success"
+     * for rows that were not stored.
+     *
+     * @param array<string, mixed> $results
+     */
+    private function rowOutcome(array $results, string $label, string $verb): JsonResponse
+    {
+        $done = (int) ($results['success'] ?? 0);
+        $refused = (int) ($results['failed'] ?? 0);
+        $unchanged = (int) ($results['already_member'] ?? 0);
+        $status = $refused === 0 ? 'success' : ($done === 0 ? 'error' : 'partial');
+        $message = "{$label}: {$done} {$verb}" . ($unchanged > 0 ? " ({$unchanged} already a member)" : '') . ", {$refused} refused";
+
+        return response()->json([
+            'status' => $status,
+            'message' => $message,
+            'data' => $results,
+        ], $done === 0 && $refused > 0 ? 422 : 200);
     }
 }

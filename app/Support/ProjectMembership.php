@@ -19,65 +19,94 @@ use Src\RBAC\Services\RBACManager;
  *  - the project and the user belong to the actor's tenant; the user is active and named by its exact stored id (F-3/F-3b);
  *  - the role is a project-scope role of the tenant, never privileged or platform (RBACManager::assignProjectRole);
  *  - with no role named, a `role.create` holder gets the tenant's permission-less default "Thành viên dự án" role;
- *  - a new membership is audited (`project.member.added`); a refusal writes nothing and is reported, never counted as done.
+ *  - every new (user, role, project) row is audited (`project.member.added`, or `project.member.role_added` for a further
+ *    role); a refusal writes nothing and is reported, never counted as done.
  * No permission is added or granted.
  */
 final class ProjectMembership
 {
     public const AUDIT_ADDED = 'project.member.added';
     public const AUDIT_REMOVED = 'project.member.removed';
+    public const AUDIT_ROLE_ADDED = 'project.member.role_added';
     public const DEFAULT_ROLE_LABEL = 'Thành viên dự án';
     public const DEFAULT_ROLE_MARKER = 'pilot-default-project-member';
 
     /**
-     * Adds $userId to $project. Returns null on success (added or already a member), otherwise a refusal [field, message].
+     * Adds $userId to $project with a project role.
      *
-     * @return array{0: string, 1: string}|null
+     * Returns ['outcome' => 'added'|'role_added'|'already', 'role_id' => string] on success, or
+     * ['outcome' => 'refused', 'field' => string, 'message' => string] — a refusal writes nothing (review F-5: the user is
+     * validated before the tenant's default role is created).
+     *
+     * @return array{outcome: string, role_id?: string, field?: string, message?: string}
      */
-    public static function add(User $actor, Project $project, string $userId, ?string $roleId, string $source): ?array
+    public static function add(User $actor, Project $project, string $userId, ?string $roleId, string $source): array
     {
+        $refuse = static fn (string $field, string $message): array => ['outcome' => 'refused', 'field' => $field, 'message' => $message];
         $tenantId = (string) $actor->tenant_id;
         if (!$actor->hasPermission('role.assign')) {
-            return ['user_id', 'Bạn không có quyền thêm thành viên dự án.'];
+            return $refuse('user_id', 'Bạn không có quyền thêm thành viên dự án.');
         }
         if ((string) $project->tenant_id !== $tenantId) {
-            return ['project_id', 'Không tìm thấy dự án.'];
-        }
-
-        $roleId = (string) ($roleId ?? '');
-        if ($roleId === '') {
-            if (!$actor->hasPermission('role.create')) {
-                return ['role_id', 'Hãy chọn vai trò dự án.'];
-            }
-            $roleId = self::defaultProjectRoleId($tenantId);
-            if ($roleId === null) {
-                return ['role_id', 'Không tạo được vai trò dự án mặc định; hãy chọn một vai trò có sẵn.'];
-            }
+            return $refuse('project_id', 'Không tìm thấy dự án.');
         }
 
         // The member must be an active user of the actor's own tenant, named by its exact stored id: another tenant's id or a
         // case-changed copy (MySQL collation) is "not found".
         $member = User::query()->whereKey($userId)->where('tenant_id', $tenantId)->first();
         if ($member === null || !$member->is_active || (string) $member->getKey() !== $userId) {
-            return ['user_id', 'Không tìm thấy nhân viên trong công ty.'];
+            return $refuse('user_id', 'Không tìm thấy nhân viên trong công ty.');
         }
 
-        $added = DB::transaction(static function () use ($member, $roleId, $project, $tenantId, $actor, $source): bool {
-            $wasMember = self::isMember((string) $member->getKey(), $project);
-            if (!app(RBACManager::class)->assignProjectRole((string) $member->getKey(), $roleId, (string) $project->getKey(), $tenantId)) {
-                return false;
+        $roleId = (string) ($roleId ?? '');
+        if ($roleId !== '') {
+            // Review F-6: the role too is named by its exact stored id, a project-scope role of the actor's tenant.
+            $stored = Role::query()->whereKey($roleId)->where('tenant_id', $tenantId)->where('scope', Role::SCOPE_PROJECT)->value('id');
+            if ($stored === null || (string) $stored !== $roleId) {
+                return $refuse('role_id', 'Không tìm thấy vai trò dự án.');
             }
-            if (!self::isMember((string) $member->getKey(), $project)) {
-                return false; // never report success without a stored membership (OBS-1)
+        } else {
+            if (!$actor->hasPermission('role.create')) {
+                return $refuse('role_id', 'Hãy chọn vai trò dự án.');
             }
-            if (!$wasMember) {
-                self::audit($actor, $project, self::AUDIT_ADDED, null, ['user_id' => (string) $member->getKey(), 'role_id' => $roleId], $source);
+            $roleId = self::defaultProjectRoleId($tenantId);
+            if ($roleId === null) {
+                return $refuse('role_id', 'Không tạo được vai trò dự án mặc định; hãy chọn một vai trò có sẵn.');
             }
+        }
 
-            return true;
+        $outcome = DB::transaction(static function () use ($member, $roleId, $project, $tenantId, $actor, $source): string {
+            $memberId = (string) $member->getKey();
+            $wasMember = self::isMember($memberId, $project);
+            $hadRole = self::hasRole($memberId, $roleId, $project);
+            if (!app(RBACManager::class)->assignProjectRole($memberId, $roleId, (string) $project->getKey(), $tenantId)) {
+                return 'refused';
+            }
+            if (!self::hasRole($memberId, $roleId, $project)) {
+                return 'refused'; // never report success without a stored membership (OBS-1)
+            }
+            if ($hadRole) {
+                return 'already';
+            }
+            // Review F-4: every new (user, role, project) row is audited — the first one as a new member, later ones as a role.
+            self::audit($actor, $project, $wasMember ? self::AUDIT_ROLE_ADDED : self::AUDIT_ADDED, null, ['user_id' => $memberId, 'role_id' => $roleId], $source);
+
+            return $wasMember ? 'role_added' : 'added';
         });
 
-        return $added ? null : ['user_id', 'Không thể thêm nhân viên này vào dự án.'];
+        return $outcome === 'refused'
+            ? $refuse('user_id', 'Không thể thêm nhân viên này vào dự án.')
+            : ['outcome' => $outcome, 'role_id' => $roleId];
+    }
+
+    private static function hasRole(string $userId, string $roleId, Project $project): bool
+    {
+        return DB::table('project_user_roles')
+            ->where('project_id', (string) $project->getKey())
+            ->where('user_id', $userId)
+            ->where('role_id', $roleId)
+            ->whereNull('deleted_at')
+            ->exists();
     }
 
     public static function isMember(string $userId, Project $project): bool

@@ -231,6 +231,16 @@ class BulkOperationsTest extends TestCase
             ],
         ];
 
+        // OWN-2026-024 L-1 (owner: "sửa OBS-1 và L-1 ngay"): a bulk create now needs the canonical, revocable project.create, as
+        // the single create endpoint does. This factory user holds no permission, so first pin that it is refused and nothing is
+        // written; then give it exactly project.create and check the original behaviour unchanged.
+        $refused = $this->bulkService->bulkCreateProjects($projectData, $this->tenant->id);
+        $this->assertSame(0, $refused['success']);
+        $this->assertSame(3, $refused['failed']);
+        $this->assertFalse(Project::query()->where('code', 'PROJ001')->exists());
+
+        $this->grantProjectCreate($this->user);
+
         $results = $this->bulkService->bulkCreateProjects($projectData, $this->tenant->id);
 
         $this->assertEquals(3, $results['success']);
@@ -591,5 +601,21 @@ class BulkOperationsTest extends TestCase
         \Illuminate\Support\Facades\DB::table('user_roles')->insert(['user_id' => $this->user->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
         $this->project->forceFill(['pm_id' => $this->user->id])->save();
         $this->actingAs($this->user);
+    }
+
+    /** OWN-2026-024 L-1: an explicit, test-only grant of exactly project.create to the acting user. */
+    private function grantProjectCreate(User $user): void
+    {
+        $permission = \App\Models\Permission::firstOrCreate(
+            ['code' => 'project.create'],
+            ['name' => 'project.create', 'module' => 'project', 'action' => 'create', 'description' => 'Bulk test grant project.create'],
+        );
+        $role = \Src\RBAC\Models\Role::firstOrCreate(
+            ['name' => 'bulk-test-project-create'],
+            ['scope' => \Src\RBAC\Models\Role::SCOPE_SYSTEM, 'is_active' => true],
+        );
+        $role->permissions()->syncWithoutDetaching($permission->id);
+        $user->roles()->syncWithoutDetaching($role->id);
+        Cache::flush();
     }
 }

@@ -229,4 +229,85 @@ class UatRecovery13Obs1L1BulkMembersAndCreateTest extends TestCase
             $this->assertSame([], array_values(array_diff($bulk, $holders($code))), "every bulk holder already holds {$code}");
         }
     }
+
+    // ------------------------------------------------------------------ review fixes (F-2 .. F-8)
+
+    /** The per-row result: under `data` on 200, under `error.details.data` when the API envelope wraps a 422. */
+    private function rows(TestResponse $res): array
+    {
+        return (array) ($res->json('data') ?? $res->json('error.details.data'));
+    }
+
+    private function caseVariant(string $id): string
+    {
+        return strtolower($id) !== $id ? strtolower($id) : strtoupper($id);
+    }
+
+    public function test_F2_a_bulk_create_or_update_that_writes_nothing_is_never_reported_as_success(): void
+    {
+        $this->revoke('project.create');
+        $create = $this->bulkCreate($this->owner->fresh(), 'Không được tạo');
+        $this->assertSame(422, $create->getStatusCode(), (string) $create->getContent());
+        $this->assertSame('error', $create->json('status'));
+
+        DB::table('role_permission_revocations')->delete();
+        $this->revoke('project.update');
+        $update = $this->callAs($this->owner->fresh(), 'POST', '/api/auth/bulk/projects/update', ['updates' => [['id' => (string) $this->project->id, 'data' => ['name' => 'X']]]]);
+        $this->assertSame(422, $update->getStatusCode(), (string) $update->getContent());
+        $this->assertSame('error', $update->json('status'));
+    }
+
+    public function test_F3_a_free_text_role_without_role_id_is_refused_and_the_applied_role_is_echoed(): void
+    {
+        $res = $this->assign($this->owner, [['user_id' => (string) $this->staff->id, 'project_id' => (string) $this->project->id, 'role' => 'project_manager']]);
+        $this->assertSame('error', $res->json('status'));
+        $this->assertFalse($this->isMember($this->staff), 'not silently given another role');
+
+        $ok = $this->assign($this->owner, [['user_id' => (string) $this->staff->id, 'project_id' => (string) $this->project->id]]);
+        $roleId = (string) DB::table('project_user_roles')->where('user_id', (string) $this->staff->id)->value('role_id');
+        $this->assertSame($roleId, $ok->json('data.assignments.0.role_id'), 'the response says which role was applied');
+    }
+
+    public function test_F4_a_further_role_for_an_existing_member_is_audited(): void
+    {
+        $r2 = Role::query()->create(['name' => 'A reviewer role ' . Str::random(5), 'scope' => Role::SCOPE_PROJECT,
+            'allow_override' => false, 'tenant_id' => (string) $this->a->id, 'is_active' => true]);
+        $this->assign($this->owner, [['user_id' => (string) $this->staff->id, 'project_id' => (string) $this->project->id]]);
+        $this->assign($this->owner, [['user_id' => (string) $this->staff->id, 'project_id' => (string) $this->project->id, 'role_id' => (string) $r2->id]]);
+
+        $this->assertSame(2, DB::table('project_user_roles')->where('user_id', (string) $this->staff->id)->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('action', ProjectMembership::AUDIT_ADDED)->count());
+        $roleAudit = DB::table('audit_logs')->where('action', ProjectMembership::AUDIT_ROLE_ADDED)->sole();
+        $this->assertSame((string) $r2->id, json_decode((string) $roleAudit->new_data, true)['role_id']);
+    }
+
+    public function test_F5_a_refused_row_creates_no_default_role(): void
+    {
+        $roles = Role::query()->count();
+        $this->assign($this->owner, [['user_id' => (string) Str::ulid(), 'project_id' => (string) $this->project->id]]);
+        $this->assertSame($roles, Role::query()->count(), 'the unknown user is refused before any role is created');
+    }
+
+    public function test_F6_F8_case_changed_role_or_project_ids_are_refused(): void
+    {
+        $r2 = Role::query()->create(['name' => 'A drafting role ' . Str::random(5), 'scope' => Role::SCOPE_PROJECT,
+            'allow_override' => false, 'tenant_id' => (string) $this->a->id, 'is_active' => true]);
+        $this->assign($this->owner, [['user_id' => (string) $this->staff->id, 'project_id' => (string) $this->project->id, 'role_id' => $this->caseVariant((string) $r2->id)]]);
+        $this->assign($this->owner, [['user_id' => (string) $this->staff->id, 'project_id' => $this->caseVariant((string) $this->project->id)]]);
+
+        $this->assertFalse($this->isMember($this->staff), 'a role or project named by a case-changed id is never used');
+        $this->assertSame(0, $this->audits());
+    }
+
+    public function test_F7_an_existing_membership_is_reported_as_already_a_member_not_added(): void
+    {
+        $row = ['user_id' => (string) $this->staff->id, 'project_id' => (string) $this->project->id];
+        $res = $this->assign($this->owner, [$row, $row]);
+
+        $this->assertSame(1, $res->json('data.success'));
+        $this->assertSame(1, $res->json('data.already_member'));
+        $this->assertSame(0, $res->json('data.failed'));
+        $this->assertSame(1, DB::table('project_user_roles')->where('user_id', (string) $this->staff->id)->count());
+        $this->assertSame(1, $this->audits());
+    }
 }

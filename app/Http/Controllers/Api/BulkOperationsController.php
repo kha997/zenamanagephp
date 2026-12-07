@@ -149,7 +149,7 @@ class BulkOperationsController extends Controller
                 $request->tenant_id
             );
 
-            return $this->rowOutcome($results, 'Bulk project creation', 'created');
+            return $this->rowOutcome($results, 'Bulk project creation', 'created', false);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -172,7 +172,7 @@ class BulkOperationsController extends Controller
 
             $results = $this->bulkOperationsService->bulkUpdateProjects($request->updates);
 
-            return $this->rowOutcome($results, 'Bulk project update', 'updated');
+            return $this->rowOutcome($results, 'Bulk project update', 'updated', false);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -284,7 +284,7 @@ class BulkOperationsController extends Controller
 
             $results = $this->bulkOperationsService->bulkAssignUsersToProjects($request->assignments);
 
-            return $this->rowOutcome($results, 'Bulk user-project assignment', 'added');
+            return $this->rowOutcome($results, 'Bulk user-project assignment', 'added', true);
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -670,12 +670,14 @@ class BulkOperationsController extends Controller
 
     /**
      * OWN-2026-024 OBS-1 / L-1 / F-4 (review F-2): a per-row bulk result is reported as what really happened — "success" only
-     * when every row was written, "partial" when some were refused, "error" (422) when nothing was written. Never "success"
-     * for rows that were not stored.
+     * when every row was written, "partial" when some were refused, "error" when nothing was written. Never "success" for rows
+     * that were not stored. Bulk project create/update keep their established HTTP 200 per-row contract (callers read the
+     * per-row errors); assign-users-to-projects, which used to claim success for rows it never stored, answers 422 when
+     * nothing was written.
      *
      * @param array<string, mixed> $results
      */
-    private function rowOutcome(array $results, string $label, string $verb): JsonResponse
+    private function rowOutcome(array $results, string $label, string $verb, bool $unprocessableWhenNothingWritten): JsonResponse
     {
         $done = (int) ($results['success'] ?? 0);
         $refused = (int) ($results['failed'] ?? 0);
@@ -687,6 +689,6 @@ class BulkOperationsController extends Controller
             'status' => $status,
             'message' => $message,
             'data' => $results,
-        ], $done === 0 && $refused > 0 ? 422 : 200);
+        ], $unprocessableWhenNothingWritten && $done === 0 && $refused > 0 ? 422 : 200);
     }
 }

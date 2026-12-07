@@ -247,14 +247,16 @@ class UatRecovery13Obs1L1BulkMembersAndCreateTest extends TestCase
     {
         $this->revoke('project.create');
         $create = $this->bulkCreate($this->owner->fresh(), 'Không được tạo');
-        $this->assertSame(422, $create->getStatusCode(), (string) $create->getContent());
-        $this->assertSame('error', $create->json('status'));
+        $this->assertSame(200, $create->getStatusCode(), 'the established per-row contract is kept: ' . $create->getContent());
+        $this->assertSame('error', $create->json('status'), 'but the status no longer claims success');
+        $this->assertSame(0, $create->json('data.success'));
 
         DB::table('role_permission_revocations')->delete();
         $this->revoke('project.update');
         $update = $this->callAs($this->owner->fresh(), 'POST', '/api/auth/bulk/projects/update', ['updates' => [['id' => (string) $this->project->id, 'data' => ['name' => 'X']]]]);
-        $this->assertSame(422, $update->getStatusCode(), (string) $update->getContent());
+        $this->assertSame(200, $update->getStatusCode(), (string) $update->getContent());
         $this->assertSame('error', $update->json('status'));
+        $this->assertSame(0, $update->json('data.success'));
     }
 
     public function test_F3_a_free_text_role_without_role_id_is_refused_and_the_applied_role_is_echoed(): void

@@ -78,11 +78,11 @@ final class ProjectMembership
         $outcome = DB::transaction(static function () use ($member, $roleId, $project, $tenantId, $actor, $source): string {
             $memberId = (string) $member->getKey();
             $wasMember = self::isMember($memberId, $project);
-            $hadRole = self::hasRole($memberId, $roleId, $project);
+            $hadRole = self::hasProjectRoleRow($memberId, $roleId, $project);
             if (!app(RBACManager::class)->assignProjectRole($memberId, $roleId, (string) $project->getKey(), $tenantId)) {
                 return 'refused';
             }
-            if (!self::hasRole($memberId, $roleId, $project)) {
+            if (!self::hasProjectRoleRow($memberId, $roleId, $project)) {
                 return 'refused'; // never report success without a stored membership (OBS-1)
             }
             if ($hadRole) {
@@ -99,7 +99,7 @@ final class ProjectMembership
             : ['outcome' => $outcome, 'role_id' => $roleId];
     }
 
-    private static function hasRole(string $userId, string $roleId, Project $project): bool
+    private static function hasProjectRoleRow(string $userId, string $roleId, Project $project): bool
     {
         return DB::table('project_user_roles')
             ->where('project_id', (string) $project->getKey())

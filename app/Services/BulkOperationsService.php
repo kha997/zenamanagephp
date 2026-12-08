@@ -9,6 +9,9 @@ use App\Support\Rbac\RbacProtection;
 use App\Support\TaskCreationAuthority;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Database\DetectsLostConnections;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
@@ -24,6 +27,9 @@ use Illuminate\Support\Facades\Validator;
  */
 class BulkOperationsService
 {
+    use DetectsConcurrencyErrors;
+    use DetectsLostConnections;
+
     private SecureAuditService $auditService;
 
     private int $batchSize;
@@ -110,6 +116,7 @@ class BulkOperationsService
                             newData: Arr::except(Arr::only($data, self::USER_CREATE_FIELDS), ['password'])
                         );
                     } catch (\Exception $e) {
+                        $this->failWholeRequestIfTransactionLost($e);
                         $results['failed']++;
                         $results['errors'][] = [
                             'index' => $index,
@@ -149,7 +156,7 @@ class BulkOperationsService
             $results['failed'] = max($results['failed'], count($results['errors']));
             $results['results'] = $results['created_users'];
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk user creation failed: ' . $e->getMessage());
         }
@@ -206,6 +213,7 @@ class BulkOperationsService
                             newData: $update['data']
                         );
                     } catch (\Exception $e) {
+                        $this->failWholeRequestIfTransactionLost($e);
                         $results['failed']++;
                         $results['errors'][] = [
                             'index' => $index,
@@ -224,7 +232,7 @@ class BulkOperationsService
                 'failed' => $results['failed'],
             ]);
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk user update failed: ' . $e->getMessage());
         }
@@ -275,6 +283,7 @@ class BulkOperationsService
                             oldData: $oldData
                         );
                     } catch (\Exception $e) {
+                        $this->failWholeRequestIfTransactionLost($e);
                         $results['failed']++;
                         $results['errors'][] = [
                             'user_id' => $user->id,
@@ -292,7 +301,7 @@ class BulkOperationsService
                 'failed' => $results['failed'],
             ]);
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk user deletion failed: ' . $e->getMessage());
         }
@@ -347,6 +356,7 @@ class BulkOperationsService
                             newData: $data
                         );
                     } catch (\Exception $e) {
+                        $this->failWholeRequestIfTransactionLost($e);
                         $results['failed']++;
                         $results['errors'][] = [
                             'index' => $index,
@@ -362,7 +372,7 @@ class BulkOperationsService
             $results['created'] = count($results['created_projects']);
             $results['failed'] = max($results['failed'], count($results['errors']));
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk project creation failed: ' . $e->getMessage());
         }
@@ -433,6 +443,7 @@ class BulkOperationsService
                             newData: $update['data']
                         );
                     } catch (\Exception $e) {
+                        $this->failWholeRequestIfTransactionLost($e);
                         $results['failed']++;
                         $results['errors'][] = [
                             'index' => $index,
@@ -445,7 +456,7 @@ class BulkOperationsService
 
             DB::commit();
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk project update failed: ' . $e->getMessage());
         }
@@ -529,6 +540,7 @@ class BulkOperationsService
                         $results['created_tasks'][] = $task->id;
                         $results['success']++;
                     } catch (\Exception $e) {
+                        $this->failWholeRequestIfTransactionLost($e);
                         $results['failed']++;
                         $results['errors'][] = [
                             'index' => $index,
@@ -543,7 +555,7 @@ class BulkOperationsService
             $results['created'] = count($results['created_tasks']);
             $results['failed'] = max($results['failed'], count($results['errors']));
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk task creation failed: ' . $e->getMessage());
         }
@@ -602,6 +614,7 @@ class BulkOperationsService
                             newData: ['status' => $status]
                         );
                     } catch (\Exception $e) {
+                        $this->failWholeRequestIfTransactionLost($e);
                         $results['failed']++;
                         $results['errors'][] = [
                             'task_id' => $task->id,
@@ -613,7 +626,7 @@ class BulkOperationsService
 
             DB::commit();
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk task status update failed: ' . $e->getMessage());
         }
@@ -674,6 +687,7 @@ class BulkOperationsService
                         $results['success']++;
                     }
                 } catch (\Exception $e) {
+                    $this->failWholeRequestIfTransactionLost($e);
                     $results['failed']++;
                     $results['errors'][] = [
                         'index' => $index,
@@ -685,7 +699,7 @@ class BulkOperationsService
 
             DB::commit();
         } catch (\Exception $e) {
-            DB::rollBack();
+            $this->rollBackQuietlyIfConnectionLost();
 
             throw new \Exception('Bulk user-project assignment failed: ' . $e->getMessage());
         }
@@ -698,6 +712,31 @@ class BulkOperationsService
     | Helper Methods
     |--------------------------------------------------------------------------
     */
+
+    /**
+     * OWN-2026-024 F-9. A deadlock (1213), a serialization failure (40001) or a lost connection means the database has already
+     * discarded the whole transaction: every row written so far is gone, and later rows would run outside any transaction.
+     * Such an error is therefore never a per-row failure — it fails the whole request, which the caller's outer catch rolls
+     * back and reports. Ordinary row errors (validation, refusal, not found) stay per-row.
+     */
+    private function failWholeRequestIfTransactionLost(\Throwable $e): void
+    {
+        if ($e instanceof DeadlockException || $this->causedByConcurrencyError($e) || $this->causedByLostConnection($e)) {
+            throw new \RuntimeException('the database aborted the request (deadlock or lost connection); nothing was saved, please retry', 0, $e);
+        }
+    }
+
+    /** Roll back the request's transaction; when the connection is already gone the server discarded it, so that is not an error. */
+    private function rollBackQuietlyIfConnectionLost(): void
+    {
+        try {
+            DB::rollBack();
+        } catch (\Throwable $rollBack) {
+            if (!$this->causedByLostConnection($rollBack)) {
+                throw $rollBack;
+            }
+        }
+    }
 
     /**
      * Validate bulk operation limits.

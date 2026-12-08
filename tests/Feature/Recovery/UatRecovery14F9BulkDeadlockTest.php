@@ -61,7 +61,7 @@ class UatRecovery14F9BulkDeadlockTest extends TestCase
     /** @return array<string, array{string}> */
     public static function aborts(): array
     {
-        return ['deadlock in a savepoint' => ['deadlock'], 'serialization failure 40001' => ['40001'], 'lost connection' => ['lost']];
+        return ['DeadlockException' => ['deadlock'], 'serialization failure 40001' => ['40001'], 'lost connection' => ['lost']];
     }
 
     private static function abortException(string $kind, string $sql): \Throwable
@@ -231,6 +231,116 @@ class UatRecovery14F9BulkDeadlockTest extends TestCase
         $this->assertWholeRequestFailed($res, 'Bulk user-project assignment');
         $this->assertSame(0, DB::table('project_user_roles')->whereIn('user_id', [(string) $s1->id, (string) $s2->id])->count(), 'no membership is kept');
         $this->assertSame(0, $this->bulkAudits(\App\Support\ProjectMembership::AUDIT_ADDED));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function auditedMethodsAndAborts(): array
+    {
+        $out = [];
+        foreach (['user_create', 'user_update', 'user_delete', 'project_create', 'project_update', 'task_status'] as $method) {
+            foreach (array_keys(self::aborts()) as $label) {
+                $out[$method . ' / ' . $label] = [$method, self::aborts()[$label][0]];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Review F-1: these six methods write their audit row through SecureAuditService::logAction, which swallowed every
+     * exception. A deadlock on that audit insert must fail the whole request too, and keep nothing.
+     */
+    #[DataProvider('auditedMethodsAndAborts')]
+    public function test_F9_an_abort_on_the_bulk_audit_write_fails_the_whole_request(string $method, string $kind): void
+    {
+        $u1 = $this->persona($this->a, ['Project Member'], null, ['name' => 'Cũ một']);
+        $u2 = $this->persona($this->a, ['Project Member'], null, ['name' => 'Cũ hai']);
+        $p2 = $this->makeProject($this->a, 'Kho Đồng Nai', ['pm_id' => (string) $this->owner->id]);
+        $this->project->forceFill(['pm_id' => (string) $this->owner->id])->save();
+        $t1 = Task::factory()->create(['tenant_id' => $this->a->id, 'project_id' => $this->project->id, 'status' => 'pending', 'created_by' => $this->pm->id]);
+        $t2 = Task::factory()->create(['tenant_id' => $this->a->id, 'project_id' => $this->project->id, 'status' => 'pending', 'created_by' => $this->pm->id]);
+        $users = User::query()->count();
+        $projects = Project::query()->count();
+
+        [$url, $body, $label] = match ($method) {
+            'user_create' => ['/api/auth/bulk/users/create', ['users' => [
+                ['name' => 'F9 một', 'email' => 'f9-1@example.test', 'password' => 'password-1'],
+                ['name' => 'F9 hai', 'email' => 'f9-2@example.test', 'password' => 'password-2'],
+            ]], 'Bulk user creation'],
+            'user_update' => ['/api/auth/bulk/users/update', ['updates' => [
+                ['id' => (string) $u1->id, 'data' => ['name' => 'Mới một']],
+                ['id' => (string) $u2->id, 'data' => ['name' => 'Mới hai']],
+            ]], 'Bulk user update'],
+            'user_delete' => ['/api/auth/bulk/users/delete', ['user_ids' => [(string) $u1->id, (string) $u2->id]], 'Bulk user deletion'],
+            'project_create' => ['/api/auth/bulk/projects/create', ['projects' => [
+                ['name' => 'F9 dự án một', 'description' => 'x'],
+                ['name' => 'F9 dự án hai', 'description' => 'x'],
+            ]], 'Bulk project creation'],
+            'project_update' => ['/api/auth/bulk/projects/update', ['updates' => [
+                ['id' => (string) $this->project->id, 'data' => ['name' => 'Đổi một']],
+                ['id' => (string) $p2->id, 'data' => ['name' => 'Đổi hai']],
+            ]], 'Bulk project update'],
+            'task_status' => ['/api/auth/bulk/tasks/update-status', ['task_ids' => [(string) $t1->id, (string) $t2->id], 'status' => 'completed'], 'Bulk task status update'],
+        };
+        $audits = DB::table('audit_logs')->count();
+        $this->armAbort(self::table('insert', 'audit_logs'), 2, $kind);
+
+        $res = $this->callAs($this->owner, 'POST', $url, $body);
+
+        $this->assertWholeRequestFailed($res, $label);
+        $this->assertSame($audits, DB::table('audit_logs')->count(), 'no audit row is kept');
+        $this->assertSame($users, User::query()->count(), 'no user is created or deleted');
+        $this->assertSame(['Cũ một', 'Cũ hai'], [User::query()->whereKey($u1->id)->value('name'), User::query()->whereKey($u2->id)->value('name')]);
+        $this->assertSame($projects, Project::query()->count(), 'no project is created');
+        $this->assertSame(['Kho Long An', 'Kho Đồng Nai'], [Project::query()->whereKey($this->project->id)->value('name'), Project::query()->whereKey($p2->id)->value('name')]);
+        $this->assertSame(0, Task::query()->whereKey([$t1->id, $t2->id])->where('status', 'completed')->count());
+    }
+
+    /** Review F-2: only a database error is a database abort — text the client sent (here a field name) never is. */
+    public function test_F9_a_row_error_echoing_client_text_about_lost_connections_stays_per_row(): void
+    {
+        $u1 = $this->persona($this->a, ['Project Member'], null, ['name' => 'Cũ một']);
+
+        $res = $this->callAs($this->owner, 'POST', '/api/auth/bulk/users/update', ['updates' => [
+            ['id' => (string) $u1->id, 'data' => ['name' => 'Mới một']],
+            ['id' => (string) $u1->id, 'data' => ['Lost connection' => 'x', 'Deadlock found when trying to get lock' => 'y', 'server has gone away' => 'z']],
+        ]]);
+
+        $this->assertSame(200, $res->getStatusCode(), $res->getContent());
+        $this->assertSame(1, $res->json('data.success'));
+        $this->assertSame(1, $res->json('data.failed'));
+        $this->assertSame('Mới một', User::query()->whereKey($u1->id)->value('name'));
+    }
+
+    /** Review F-3: a rollback on a dead connection is not an error (the server discarded the transaction); any other is. */
+    public function test_F9_the_final_rollback_tolerates_only_a_lost_connection(): void
+    {
+        $service = app(\App\Services\BulkOperationsService::class);
+        $rollBack = new \ReflectionMethod($service, 'rollBackQuietlyIfConnectionLost');
+
+        DB::shouldReceive('rollBack')->once()->andThrow(new QueryException('mysql', 'ROLLBACK', [], new \PDOException('SQLSTATE[HY000]: General error: 2006 MySQL server has gone away')));
+        $rollBack->invoke($service); // no exception
+
+        DB::shouldReceive('rollBack')->once()->andThrow(new QueryException('mysql', 'ROLLBACK', [], new \PDOException('SQLSTATE[HY000]: General error: 1105 something else')));
+
+        try {
+            $rollBack->invoke($service);
+            $this->fail('a rollback error other than a lost connection must propagate');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('1105', $e->getMessage());
+        }
+    }
+
+    /** Review F-1, outside the bulk service: an audit write that fails for an ordinary reason is still only logged. */
+    public function test_F9_an_ordinary_audit_write_failure_is_still_swallowed(): void
+    {
+        DB::listen(function (QueryExecuted $q): void {
+            if (preg_match(self::table('insert', 'audit_logs'), $q->sql) === 1) {
+                throw new QueryException('mysql', $q->sql, [], new \PDOException('SQLSTATE[22001]: String data, right truncated'));
+            }
+        });
+
+        $this->assertFalse(app(\App\Services\SecureAuditService::class)->logAction('system', 'f9.probe', 'Probe'));
     }
 
     /** An ordinary per-row refusal is still per-row: the abort rule must not turn every error into a whole-request failure. */

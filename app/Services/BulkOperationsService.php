@@ -716,11 +716,17 @@ class BulkOperationsService
     /**
      * OWN-2026-024 F-9. A deadlock (1213), a serialization failure (40001) or a lost connection means the database has already
      * discarded the whole transaction: every row written so far is gone, and later rows would run outside any transaction.
+     * (Laravel's detector also counts a lock-wait timeout, 1205, as a concurrency error; failing the whole request for it is safe.)
+     * The bulk audit write (SecureAuditService::logAction) rethrows these errors inside a transaction, so they reach this check.
      * Such an error is therefore never a per-row failure — it fails the whole request, which the caller's outer catch rolls
      * back and reports. Ordinary row errors (validation, refusal, not found) stay per-row.
      */
     private function failWholeRequestIfTransactionLost(\Throwable $e): void
     {
+        // Only a database error is classified: the detectors match message text, and a row error may echo client input (F-2).
+        if (!$e instanceof \PDOException) { // QueryException and DeadlockException are PDOExceptions
+            return;
+        }
         if ($e instanceof DeadlockException || $this->causedByConcurrencyError($e) || $this->causedByLostConnection($e)) {
             throw new \RuntimeException('the database aborted the request (deadlock or lost connection); nothing was saved, please retry', 0, $e);
         }

@@ -41,8 +41,8 @@ class UatRecovery11Upl1PdfUploadTest extends TestCase
     /** @return array<string, array{class-string}> */
     public static function validators(): array
     {
-        // Only the Src\Foundation copy is used by uploads (both FileStorageService classes construct it). The App\Services copy
-        // is not referenced by application code and cannot run (it type-hints an unimported UploadedFile); it is left untouched.
+        // Only the Src\Foundation copy is used by uploads (both FileStorageService classes construct it). The stale App\Services
+        // copy was removed (UatRecovery14c).
         return [
             'Src\Foundation\Services' => [\Src\Foundation\Services\EnhancedMimeValidationService::class],
         ];

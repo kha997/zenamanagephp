@@ -51,6 +51,7 @@ Single index of Owner decision IDs for the UAT-RECOVERY-01 program (S1–S4d). E
 | **TPL-1** | **Work-template catalogue `templates` had no company: any user of any company read, changed and deleted every company's templates; `api/templates/{id}` needed no template grant** | **Repair approved 2026-12-03 (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY on top of `f4863b4e7` (uncommitted); additive migration `templates.tenant_id`** | `112-own2026024-tpl1-secq1-tenant-isolation.md`; `evidence/own024-tpl1-secq1-red-run.txt` |
 | **SEC-Q1** | **Security dashboard and report (`api/auth/security/*`) counted users and events of all companies** | **Decided 2026-12-03 as per company (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY (uncommitted). A platform-wide report is not opened (separate Platform Operator design)** | 112 |
 | **TPL-Q1, TPL-Q2, SEC-Q2, SEC-Q3** | **Global project-template catalogue; dead v1 template routes; unimplemented security endpoints / platform report; company-less security events** | **OPEN — Owner decision** | 112 §7 |
+| **DOC-TASK-1** | **Link a document to a task from the web screens; the task page shows its documents** | **DECIDED 2026-12-08 ("Đồng ý đề xuất"): a separate work item after Design Pilot v0.1; default rule — whoever can see a task can see its documents; no new permission. Backlog story S2.5 (accepted); not started in this record** | Decision record below; `116-own2026024-pilot-followups.md`; `docs/roadmap/backlog.yaml` S2.5 |
 
 ## Status reconciliation — 2026-12-03 (PR #422 head `f4863b4e7`)
 
@@ -193,6 +194,22 @@ The evidence and the integration review are in the OWN-2026-024 handover; CI is 
   - L-1: a test that an edit leaves the current PM unchanged;
   - L-2: the service compares the creator as a resolved stored id;
   - L-3: a corrected code comment, and this consequence note.
+
+## Decision record — DOC-TASK-1: documents linked to tasks (2026-12-08)
+**Background.** The Design Pilot v0.1 UAT (report 115, step 7) and the pilot follow-ups (report 116) found that the web document form links a document to a project, never to a task. The API link contract already exists (backlog S2.2: `documents.linked_entity_type` / `linked_entity_id`, `POST|DELETE /api/zena/documents/{id}/link`), but no web screen uses it.
+
+**Proposal put to the Owner (2026-12-08, business language).** Make it a separate work item after Design Pilot v0.1. Default rule: whoever can see a task can see its documents. Benefit: site teams find the right drawing per task. Cost: about one medium work item. Risk: low when done separately. No production effect; reversible.
+
+**Owner decision (verbatim, relayed by the coordinating session):** "Đồng ý đề xuất".
+
+**Recorded consequences.**
+- Backlog story `S2.5` (EPIC-2 Document Center) is opened with status `accepted`; it is built on its own local branch, apart from the open-items work and from PR #422 until the Owner approves a push.
+- No new permission or grant: linking uses the existing document rules; the only visibility added is the Owner's default rule above.
+
+**Start gate — Design Pilot v0.1 complete: PASSED (assessed 2026-12-08).**
+- All eight UAT steps pass in the UI (report 115 §3); independent review PASS at `937a53bda`; CI 37/37 with UAT Recovery on MySQL 8.0.46 (handover, 2026-12-05).
+- Every limit listed in report 115 §4 is closed: MySQL verified in CI; review findings H-1, M-1, L-2–L-4 fixed; creator hidden from the PM select and default role shown by label (report 116); dead `App\Services\EnhancedMimeValidationService` removed (`5fcef2ef3`, pushed with PR head `975152276`, CI 37/37). The remaining limit — documents linked to tasks — is this item.
+- No separate Owner acceptance step was defined for the pilot; none is claimed here.
 
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.

@@ -231,6 +231,21 @@ epics:
         notes:
           - "Search supports q plus filters for document_type, discipline, package, status, revision, and project_id."
           - "Cross-tenant leakage is blocked by tenant-scoped document queries and route middleware."
+      - id: S2.5
+        title: "Web: attach a document to a task; the task page lists its documents (OWN-2026-024 DOC-TASK-1)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-08
+        owner_decision: "DOC-TASK-1 — owner 2026-12-08, verbatim: \"Đồng ý đề xuất\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md)"
+        start_gate: "After ZENA Design Pilot v0.1 is complete (owner proposal). Gate status is recorded in the DOC-TASK-1 decision record."
+        acceptance_criteria:
+          - "The web document form can link a new document to one task of the chosen project (optional), reusing the S2.2 link contract (documents.linked_entity_type = task, linked_entity_id = the task's exact stored id)."
+          - "The task must belong to the same company and the same project; a foreign, other-project or case-changed task id is refused and nothing is stored."
+          - "The task page lists the documents linked to that task. Default rule (owner): whoever can see the task can see its documents; nobody else gains access."
+          - "No new permission and no new grant; linking needs the existing document.create; the link is audited."
+          - "RED/GREEN tests incl. tenant isolation and revoked permissions; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Separate from the open-items work and from PR #422 content until the owner approves a push."
 
   - id: EPIC-3
     name: Change Order (ChangeRequest v2)

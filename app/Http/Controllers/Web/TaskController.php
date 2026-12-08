@@ -163,7 +163,16 @@ class TaskController extends Controller
                     ->orderBy('name')->get(['id', 'name', 'email']);
             }
 
-            return view('tasks.show', compact('task', 'assignee', 'canAssign', 'assigneeCandidates'));
+            // OWN-2026-024 DOC-TASK-1 (owner default rule): whoever can see this task sees the documents linked to it.
+            $taskDocuments = \App\Models\Document::query()
+                ->where('tenant_id', (string) $task->getAttribute('tenant_id'))
+                ->where('project_id', (string) $task->getAttribute('project_id'))
+                ->where('linked_entity_type', \App\Models\Document::ENTITY_TYPE_TASK)
+                ->where('linked_entity_id', (string) $task->getKey())
+                ->orderByDesc('created_at')
+                ->get(['id', 'title', 'document_type', 'original_name', 'created_at']);
+
+            return view('tasks.show', compact('task', 'assignee', 'canAssign', 'assigneeCandidates', 'taskDocuments'));
         } catch (\Exception $e) {
             \Log::error('Task show error', [
                 'task_id' => $taskId,

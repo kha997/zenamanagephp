@@ -72,6 +72,27 @@
         @error('assignee_id')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
     </x-ui.card>
 
+    {{-- OWN-2026-024 DOC-TASK-1 — tài liệu của công việc --}}
+    <x-ui.card title="Tài liệu">
+        <div data-task-documents>
+            @if ($taskDocuments->isEmpty())
+                <p class="text-sm text-slate-500">Chưa có tài liệu nào cho việc này.</p>
+            @else
+                <ul class="divide-y divide-slate-100 text-sm">
+                    @foreach ($taskDocuments as $taskDocument)
+                        <li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                            <span class="font-medium text-slate-900">{{ $taskDocument->title }}</span>
+                            <span class="text-xs text-slate-500">{{ $taskDocument->original_name }} · {{ optional($taskDocument->created_at)->format('d/m/Y H:i') }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+            @if (auth()->user()?->hasPermission('document.create'))
+                <a href="{{ '/app/documents/create?' . http_build_query(['project_id' => (string) $task->project_id, 'task_id' => (string) $task->id]) }}" class="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">Tải tài liệu cho việc này</a>
+            @endif
+        </div>
+    </x-ui.card>
+
     {{-- Khối vướng mắc --}}
     @if (auth()->user()?->hasPermission('task.update'))
         @if ($task->blocked_at)

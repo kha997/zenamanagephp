@@ -30,7 +30,7 @@ Single index of Owner decision IDs for the UAT-RECOVERY-01 program (S1–S4d). E
 | **O-19** | **S1 catalog superseded by upstream GAP-098/GAP-079/GAP-030 during integration:** S1's catalog-only set and `role.assign` grant were NOT carried into the PR (zero permission delta vs `main`); 5 falsified S1/CHAR assertions retired | **Technical reconciliation recorded for Owner review** (no grant/revoke) | `85-retired-assertions.md`, PR description |
 | **SPLIT-PERCENT** | **`task_assignments.split_percent` never created by a migration (MySQL 42S22 on every assignment write; SQLite silently summed 0, so the 100 % rule never held)** | **Repair approved ("SECURITY_AND_ASSIGNMENT_REPAIR_LOCAL_APPROVED") and pushed ("Approve push") as `69bd6799b`; CI at `38f51e3df` 37/37, Recovery on MySQL 8.0.46 233/233, 0 skipped** | `106-own2026024-split-percent-and-dependency-report.md` §2, §4 |
 | **M4** | **Meaning of a NULL (unrecorded) assignment share** | **DECIDED 2026-11-27 ("M4_APPROVED"): NULL = unrecorded, never zero; no automatic backfill; no new unrecorded shares; allocation fails closed (409) while any remain; audited reconciliation `task-assignments:shares`; rollback refuses with recorded shares. Implemented LOCALLY (uncommitted)** | 106 §5; `107-own2026024-gate3-preparation.md` §2 |
-| **M4-a** | **Template applies with several primary assignees: equal split (remainder on one), reviewer/watcher rows 0 %** | **Implemented as the only NULL-free, ≤100 % reading; OWNER CONFIRMATION REQUESTED** | 107 §2.2 |
+| **M4-a** | **Template applies with several primary assignees: equal split (remainder on one), reviewer/watcher rows 0 %** | **Implemented as the only NULL-free, ≤100 % reading; OWNER CONFIRMATION REQUESTED. DECIDED 2026-12-04 (deterministic equal split) and implemented in PR #422 by `075a1f306` — see the 2026-12-09 reconciliation** | 107 §2.2 |
 | **G1** (O17H-H4-G1) | **Canonical rules for the 81 unreachable role-name policy abilities incl. `TaskPolicy::view`** | **CONDITIONALLY APPROVED 2026-11-27: inventory + tripwires (07e, new 07f) + mapping proposal (48 mapped to existing codes, 33 without a code); no policy wired, no new grant** | 107 §3; `evidence/g1-*.tsv` |
 | **G2** (O17H-H4-G2) | **Who manages global sidebar configs** | **DESIGN APPROVED 2026-11-27: separately authorised Platform Operators only; tenant Owners never; feature stays disabled (no schema/grant/provisioning in this phase)** | 107 §4 |
 | **G3** (O17H-H4-G3) | **H0 amendment: `users.role` distribution of users without canonical roles** | **PREPARATION APPROVED 2026-11-27: one aggregate SELECT (Q11) prepared, whitelisted buckets, NOT executed; independent SQL review in 107** | `evidence/o17h-h0-g3-amendment.sql`; 107 §5 |
@@ -93,6 +93,20 @@ Adds to the 2026-12-03 reconciliation above, which is kept unchanged as history.
 - **Owner decisions:** O-8/O-2, M4-a, O-17j/k, CST-Q1, OPT-1, CWT-Q1, ILOG-Q1/Q2, CMP-Q1, BSL-Q1, TPL-Q1/Q2, SEC-Q2/Q3, G1 (33 abilities without a code), O-14 (admin capability), O-18 convergence, and governance packets.
 - **Production prerequisites:** H0 + Q11, TNT-HDR-1, M4 NULL shares, RB-1, TPL-INV and O16-1.
 - **Decision pack:** `113-own2026024-gate3-owner-decision-pack.md`.
+
+## Status reconciliation — 2026-12-09 (QĐ-1: branch A integrated)
+
+Owner 2026-12-09, verbatim: "Đồng ý QĐ-1" (report 117 §4.1). Branch A (`local/own024-gate3-essential-auth`), which had been kept out of PR #422 since 2026-12-04, is now applied to the PR line by cherry-pick (`-x`, original SHAs recorded in each commit message). The rows and records above stay as history; this table gives the current state.
+
+| Item | Owner decision | Current state | Commit on the PR line (original) |
+|---|---|---|---|
+| **M4-a** | DECIDED 2026-12-04: deterministic equal division of 100 % among primary assignees; reviewer/watcher explicit 0 %; NULL never treated as zero | Implemented: primary assignees ordered by user id before the split | `075a1f306` (`171c7718c`) |
+| **O-17j** | DECIDED 2026-12-04: naming assignees, or writing assignment rows, at task creation needs `task.assign` as well as `task.create`; no role-name or Owner bypass | Implemented on every creation path that names an assignee or writes assignment rows: `api/zena/tasks`, `api/tasks` (and through them the web create form), v1 assignments, bulk create and import, work-template apply, core-template default assignee. A refusal writes nothing. Paths added after 2026-12-04 were checked: the web create form passes no assignee; the task "Người phụ trách" page is a reassignment behind `task.assign` | `075a1f306` (`171c7718c`) |
+| **O-17k** | DECIDED 2026-12-04: the project creator gets no implicit task-creation authority (PM or active participant required) | Behaviour unchanged, now pinned by a test. With F-A, a creator adds tasks only after another authorised user appoints them PM or adds them as a participant | `075a1f306` (`171c7718c`) |
+| Gate 3 essential-authorization decision record, reports 113 and 114, RED/mutation evidence | — | Now part of the PR line | `979f384f8` (`3c331df31`) |
+| **O-8 / O-2** | DECIDED 2026-12-04 (direction): phased move to canonical permission codes; no `users.role` authority | **Not implemented.** Phase 1 is not started; the Owner approved only QĐ-1 | — |
+
+No permission or grant was added. PR #422 stays Draft and MERGE_NO_GO; Gate 3 is not approved.
 
 ## Erratum — O-16 identifier collision
 - The 50-recovery-04c report (§D, §M) used **O-16** for the task-creation authorization question (created by any `task.create`/`template.apply` holder in any project of the tenant). Later, the Owner issued decision **"O-16" = grant `project.assign_manager` to System Admin only**, implemented in S4d (code comments, tests, 60 report).

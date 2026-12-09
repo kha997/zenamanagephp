@@ -2,6 +2,8 @@
 
 **Câu hỏi của Chủ sở hữu (nguyên văn):** "Sau đợt sửa chữa vừa rồi, app đã quản lý được các tình huống thiết kế thực sự chưa? Tôi muốn deploy bản mới lên để bắt đầu sử dụng thật. Trước hết cho zena"
 
+**Cập nhật 2026-12-09:** Chủ sở hữu đã đồng ý QĐ-1 ("Đồng ý QĐ-1"). Nhánh A (M4-a, O-17j, O-17k) đã được đưa vào nhánh của PR #422 (`075a1f306`, `979f384f8`); xem mục "Status reconciliation — 2026-12-09" trong sổ quyết định. Phần còn lại của báo cáo giữ nguyên như lúc viết.
+
 **Tài liệu này là gì:** một bản đánh giá và gói quyết định.
 - Nó **không** phê duyệt phát hành, gộp mã (merge) hay Gate 3.
 - Nó không thay đổi mã chạy.

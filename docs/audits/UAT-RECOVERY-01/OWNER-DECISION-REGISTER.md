@@ -52,6 +52,7 @@ Single index of Owner decision IDs for the UAT-RECOVERY-01 program (S1–S4d). E
 | **SEC-Q1** | **Security dashboard and report (`api/auth/security/*`) counted users and events of all companies** | **Decided 2026-12-03 as per company (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY (uncommitted). A platform-wide report is not opened (separate Platform Operator design)** | 112 |
 | **TPL-Q1, TPL-Q2, SEC-Q2, SEC-Q3** | **Global project-template catalogue; dead v1 template routes; unimplemented security endpoints / platform report; company-less security events** | **OPEN — Owner decision** | 112 §7 |
 | **DOC-TASK-1** | **Link a document to a task from the web screens; the task page shows its documents** | **DECIDED 2026-12-08 ("Đồng ý đề xuất"): a separate work item after Design Pilot v0.1; default rule — whoever can see a task can see its documents; no new permission. Backlog story S2.5 (accepted); not started in this record** | Decision record below; `116-own2026024-pilot-followups.md`; `docs/roadmap/backlog.yaml` S2.5 |
+| **LEG-RT-1** | **Legacy routes crossed companies: `GET /app/tasks/{task}/documents` and `/history` resolved another company's task (existence oracle; fields hidden only by a crash); `GET`/`PUT`/`DELETE /projects/{project}` let a user of company B read, rename and (with `project.delete`) delete company A's project** | **Fixed and pushed to PR #422 (`edbdc43ed`, `355978916`; independent review approved; CI 37/37). 2026-12-09 ("Thực tế mặc dù đã deploy nhưng chưa ai dùng."): no production log check for past exploitation. OPEN RISK until a release ships the fix: the deployed version still has these leaks; a separately approved release task must ship the fix before any real user or company is onboarded** | Decision record below; commits `edbdc43ed`, `355978916` |
 
 ## Status reconciliation — 2026-12-03 (PR #422 head `f4863b4e7`)
 
@@ -210,6 +211,31 @@ The evidence and the integration review are in the OWN-2026-024 handover; CI is 
 - All eight UAT steps pass in the UI (report 115 §3); independent review PASS at `937a53bda`; CI 37/37 with UAT Recovery on MySQL 8.0.46 (handover, 2026-12-05).
 - Every limit listed in report 115 §4 is closed: MySQL verified in CI; review findings H-1, M-1, L-2–L-4 fixed; creator hidden from the PM select and default role shown by label (report 116); dead `App\Services\EnhancedMimeValidationService` removed (`5fcef2ef3`, pushed with PR head `975152276`, CI 37/37). The remaining limit — documents linked to tasks — is this item.
 - No separate Owner acceptance step was defined for the pilot; none is claimed here.
+
+## Decision record — LEG-RT-1: legacy-route company leaks; past exploitation and open release risk (2026-12-09)
+**Finding.** At the Owner's request ("Kiểm tra ngay", 2026-12-09) the legacy route `/app/tasks/{task}/documents` was checked:
+- **Task sub-routes:** it and `/app/tasks/{task}/history` looked the task up with no company filter. A signed-in user of company B resolved company A's task. The response was a 500 that hid the fields, but its error text told a foreign task id apart from an unknown one.
+- **Project routes:** the independent review then found that `GET`/`PUT`/`DELETE /projects/{project}` (legacy JSON closures in `routes/web.php`) loaded the project through implicit route-model binding, which runs before `tenant.isolation` sets the company. Reproduced: company B read and renamed company A's project, and deleted it when holding `project.delete`.
+
+**Fix.** Both now resolve the record in the signed-in user's company by its exact stored id, else 404:
+- `edbdc43ed`: the task sub-routes, plus the API document link, which now stores the target's own id;
+- `355978916`: the project closures.
+
+Tests: `UatRecovery16LegacyTaskSubroutesTenantTest`, `UatRecovery16bLegacyProjectRoutesTenantTest`.
+
+Results:
+- MySQL 8.0.46 Recovery 551/551, 0 skipped;
+- independent review approved at `355978916f4e520cbd93a76c671846a27efb49b3`;
+- pushed to PR #422 on the Owner's "Đồng ý đẩy lên"; CI 37/37.
+
+The sweep found no other registered route of this class: the 15 other implicitly-bound routes check the company, the owner or a policy.
+
+**Owner statement on past exploitation (verbatim, relayed by the coordinating session, 2026-12-09):** "Thực tế mặc dù đã deploy nhưng chưa ai dùng." (The system is deployed, but nobody has used it yet.)
+
+**Recorded consequences.**
+- No production log check for past exploitation of LEG-RT-1 is needed, on the Owner's statement that the deployed system has no real users. No production system was accessed for this record.
+- **Open risk:** the currently deployed version still contains the LEG-RT-1 leaks, both the `/projects/{project}` closures and the task sub-routes. It stays exposed until a release ships the fix. PR #422 is Draft, and Gate 3 remains `MERGE_NO_GO`.
+- **Condition:** before any real user or company is onboarded, a separately accepted release task, with Reserved-Matter approval, must ship these fixes to production. This record does not authorise a release, a deploy or any production action.
 
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.

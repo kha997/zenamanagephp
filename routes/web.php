@@ -586,7 +586,24 @@ Route::get('/projects/create', function () {
     return redirect('/app/projects/create', 301);
 })->middleware(['auth', 'tenant.isolation'])->name('projects.create.form');
 
-Route::get('/projects/{project}', function (Project $project) {
+// OWN-2026-024 (owner 2026-12-09 "Kiểm tra ngay"; review F1): implicit route-model binding ran before tenant.isolation, so
+// these legacy closures reached other companies' projects. Resolve in the signed-in user's company by exact stored id, else 404.
+$legacyCompanyProject = static function (string $projectId): Project {
+    $user = Auth::user();
+    $project = Project::query()
+        ->where('tenant_id', $user instanceof \App\Models\User ? (string) $user->tenant_id : '')
+        ->whereKey($projectId)
+        ->first();
+    if ($project === null || (string) $project->getKey() !== $projectId) {
+        abort(404);
+    }
+
+    return $project;
+};
+
+Route::get('/projects/{project}', function (string $project) use ($legacyCompanyProject) {
+    $project = $legacyCompanyProject($project);
+
     return response()->json([
         'id' => $project->id,
         'name' => $project->name,
@@ -595,7 +612,8 @@ Route::get('/projects/{project}', function (Project $project) {
     ]);
 })->middleware(['auth', 'tenant.isolation', 'rbac:project.view'])->name('web.projects.show');
 
-Route::put('/projects/{project}', function (Request $request, Project $project) {
+Route::put('/projects/{project}', function (Request $request, string $project) use ($legacyCompanyProject) {
+    $project = $legacyCompanyProject($project);
     $data = $request->only(['name', 'description', 'code', 'status', 'budget_total']);
     $project->update(array_filter($data, fn ($value) => $value !== null));
 
@@ -605,7 +623,8 @@ Route::put('/projects/{project}', function (Request $request, Project $project) 
     ], 200);
 })->middleware(['auth', 'tenant.isolation', 'rbac:project.update'])->name('web.projects.update');
 
-Route::delete('/projects/{project}', function (Project $project) {
+Route::delete('/projects/{project}', function (string $project) use ($legacyCompanyProject) {
+    $project = $legacyCompanyProject($project);
     $project->delete();
 
     return response()->json([

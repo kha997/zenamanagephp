@@ -768,19 +768,23 @@ Route::group([], function () {
                 | Task Assignment Routes
                 |--------------------------------------------------------------------------
                 */
-                Route::prefix('tasks')->group(function () {
-                    Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments']);
-                    Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store']);
-                });
+                // OWN-2026-024 O-8 phase 1 (Owner direction B, 2026-12-04): canonical, revocable codes instead of the parameterless
+                // role-name gate. Reads need task.view; writes need task.assign (the controller also requires the project PM).
+                Route::withoutMiddleware(['rbac'])->group(function () {
+                    Route::prefix('tasks')->group(function () {
+                        Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments'])->middleware('rbac:task.view');
+                        Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store'])->middleware('rbac:task.assign');
+                    });
 
-                Route::prefix('assignments')->group(function () {
-                    Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update']);
-                    Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy']);
-                });
+                    Route::prefix('assignments')->group(function () {
+                        Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update'])->middleware('rbac:task.assign');
+                        Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy'])->middleware('rbac:task.assign');
+                    });
 
-                Route::prefix('users')->group(function () {
-                    Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments']);
-                    Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats']);
+                    Route::prefix('users')->group(function () {
+                        Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments'])->middleware('rbac:task.view');
+                        Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats'])->middleware('rbac:task.view');
+                    });
                 });
             });
 
@@ -940,19 +944,22 @@ Route::group([], function () {
                     | Task Assignment Routes
                     |--------------------------------------------------------------------------
                     */
-                    Route::prefix('tasks')->as('tasks.assignments.')->group(function () {
-                        Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments'])->name('index');
-                        Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store'])->name('store');
-                    });
+                    // OWN-2026-024 O-8 phase 1: same codes as the api/dashboard group above.
+                    Route::withoutMiddleware(['rbac'])->group(function () {
+                        Route::prefix('tasks')->as('tasks.assignments.')->group(function () {
+                            Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments'])->middleware('rbac:task.view')->name('index');
+                            Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store'])->middleware('rbac:task.assign')->name('store');
+                        });
 
-                    Route::prefix('assignments')->as('assignments.')->group(function () {
-                        Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update'])->name('update');
-                        Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy'])->name('destroy');
-                    });
+                        Route::prefix('assignments')->as('assignments.')->group(function () {
+                            Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update'])->middleware('rbac:task.assign')->name('update');
+                            Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy'])->middleware('rbac:task.assign')->name('destroy');
+                        });
 
-                    Route::prefix('users')->as('users.assignments.')->group(function () {
-                        Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments'])->name('index');
-                        Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats'])->name('stats');
+                        Route::prefix('users')->as('users.assignments.')->group(function () {
+                            Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments'])->middleware('rbac:task.view')->name('index');
+                            Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats'])->middleware('rbac:task.view')->name('stats');
+                        });
                     });
                 });
             });

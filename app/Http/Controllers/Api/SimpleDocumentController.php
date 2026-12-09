@@ -300,9 +300,10 @@ class SimpleDocumentController extends Controller
             return ErrorEnvelopeService::notFoundError('Linked entity');
         }
 
+        // Store the target's own id: MySQL matches a case-changed ULID, and the link must equal the stored id to be found.
         $document->forceFill([
             'linked_entity_type' => $linkedEntityType,
-            'linked_entity_id' => $linkedEntityId,
+            'linked_entity_id' => (string) $linkedEntity->getKey(),
             'updated_by' => Auth::id(),
         ])->save();
 
@@ -859,7 +860,7 @@ class SimpleDocumentController extends Controller
             ->find($id);
     }
 
-    private function findLinkableEntity(Document $document, string $linkedEntityType, string $linkedEntityId): ?object
+    private function findLinkableEntity(Document $document, string $linkedEntityType, string $linkedEntityId): ?\Illuminate\Database\Eloquent\Model
     {
         $modelClass = self::LINKABLE_MODELS[$linkedEntityType] ?? null;
 

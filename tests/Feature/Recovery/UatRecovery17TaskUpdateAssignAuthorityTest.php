@@ -137,7 +137,7 @@ class UatRecovery17TaskUpdateAssignAuthorityTest extends TestCase
         $other = (string) $this->other->id;
         $attempts = [
             ['sanctum', 'POST', '/api/task-assignments', ['task_id' => (string) $this->task->id, 'user_id' => $other, 'role' => 'assignee']],
-            ['sanctum', 'POST', '/api/dashboard/tasks/' . $this->task->id . '/assignments', ['user_id' => $other]],
+            ['sanctum', 'POST', "/api/dashboard/tasks/{$this->task->id}/assignments", ['user_id' => $other]],
             ['sanctum', 'PUT', '/api/task-assignments/' . $assignmentId, ['user_id' => $other]],
             ['sanctum', 'DELETE', '/api/task-assignments/' . $assignmentId, []],
             ['api', 'POST', '/api/v1/task-assignments', ['task_id' => (string) $this->task->id, 'user_id' => $other, 'split_percent' => 100]],

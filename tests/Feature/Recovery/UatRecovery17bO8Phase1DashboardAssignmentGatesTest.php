@@ -83,10 +83,15 @@ class UatRecovery17bO8Phase1DashboardAssignmentGatesTest extends TestCase
     {
         $member = (string) $this->people['Project Member']->id;
 
-        return [
-            'tasks.assignments.index' => "/api/{$prefix}/tasks/{$this->task->id}/assignments",
-            'users.assignments.index' => "/api/{$prefix}/users/{$member}/assignments",
-            'users.assignments.stats' => "/api/{$prefix}/users/{$member}/assignments/stats",
+        // Literal paths (no interpolated prefix) so the SSOT orphan-route lint can resolve each one.
+        return $prefix === 'dashboard' ? [
+            'tasks.assignments.index' => "/api/dashboard/tasks/{$this->task->id}/assignments",
+            'users.assignments.index' => "/api/dashboard/users/{$member}/assignments",
+            'users.assignments.stats' => "/api/dashboard/users/{$member}/assignments/stats",
+        ] : [
+            'tasks.assignments.index' => "/api/v1/dashboard/tasks/{$this->task->id}/assignments",
+            'users.assignments.index' => "/api/v1/dashboard/users/{$member}/assignments",
+            'users.assignments.stats' => "/api/v1/dashboard/users/{$member}/assignments/stats",
         ];
     }
 
@@ -157,7 +162,8 @@ class UatRecovery17bO8Phase1DashboardAssignmentGatesTest extends TestCase
         $ownerB = $this->persona($this->b, ['super_admin']);
         $res = $this->hit($ownerB, 'GET', "/api/dashboard/tasks/{$this->task->id}/assignments");
         $this->assertSame(404, $res->getStatusCode(), (string) $res->getContent());
-        $res = $this->hit($ownerB, 'GET', '/api/dashboard/users/' . $this->people['Project Member']->id . '/assignments');
+        $member = (string) $this->people['Project Member']->id;
+        $res = $this->hit($ownerB, 'GET', "/api/dashboard/users/{$member}/assignments");
         $this->assertSame([], $res->json('data'));
     }
 

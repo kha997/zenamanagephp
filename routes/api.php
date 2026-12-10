@@ -471,9 +471,11 @@ Route::group([], function () {
                 Route::post('baselines/from-current', [BaselineController::class, 'createFromCurrent'])->name('project.baselines.from-current');
                 Route::get('baselines/report', [BaselineController::class, 'report'])->name('project.baselines.report');
 
-                // Project-specific interaction logs
-                Route::get('interaction-logs', [InteractionLogController::class, 'indexByProject']);
-                Route::get('interaction-logs/client-visible', [InteractionLogController::class, 'clientVisible']);
+                // Project-specific interaction logs — OWN-2026-024 O-8 phase 1 (Owner "Chọn A"): canonical code, not role names.
+                Route::get('interaction-logs', [InteractionLogController::class, 'indexByProject'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:interaction_log.read');
+                Route::get('interaction-logs/client-visible', [InteractionLogController::class, 'clientVisible'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:interaction_log.read');
             });
 
             /*
@@ -594,7 +596,8 @@ Route::group([], function () {
             });
 
             Route::prefix('tasks/{taskId}')->group(function () {
-                Route::get('interaction-logs', [InteractionLogController::class, 'indexByTask']);
+                Route::get('interaction-logs', [InteractionLogController::class, 'indexByTask'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:interaction_log.read'); // O-8 phase 1 (Owner "Chọn A")
             });
 
             /*
@@ -636,10 +639,26 @@ Route::group([], function () {
             |--------------------------------------------------------------------------
             */
             Route::prefix('v1')->middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
-                Route::apiResource('interaction-logs', InteractionLogController::class);
-                Route::prefix('interaction-logs')->group(function () {
-                    Route::patch('{id}/approve', [InteractionLogController::class, 'approve']);
-                    Route::get('export', [InteractionLogController::class, 'export']);
+                // OWN-2026-024 O-8 phase 1 (Owner decision 2026-12-10 "Chọn A"): canonical, revocable codes instead of the
+                // parameterless role-name gate. Read = interaction_log.read; create = interaction_log.create; approve =
+                // interaction_log.approve. Update/delete need read at the gate; the controller still allows only the creator or an
+                // interaction_log.approve holder (InteractionLogTenantBoundary::mayChange).
+                Route::withoutMiddleware(['rbac'])->group(function () {
+                    Route::get('interaction-logs', [InteractionLogController::class, 'index'])
+                        ->name('interaction-logs.index')->middleware('rbac:interaction_log.read');
+                    Route::post('interaction-logs', [InteractionLogController::class, 'store'])
+                        ->name('interaction-logs.store')->middleware('rbac:interaction_log.create');
+                    Route::get('interaction-logs/{interaction_log}', [InteractionLogController::class, 'show'])
+                        ->name('interaction-logs.show')->middleware('rbac:interaction_log.read');
+                    Route::match(['put', 'patch'], 'interaction-logs/{interaction_log}', [InteractionLogController::class, 'update'])
+                        ->name('interaction-logs.update')->middleware('rbac:interaction_log.read');
+                    Route::delete('interaction-logs/{interaction_log}', [InteractionLogController::class, 'destroy'])
+                        ->name('interaction-logs.destroy')->middleware('rbac:interaction_log.read');
+                    // Registered after the resource routes, as before (GET export still resolves to show first).
+                    Route::prefix('interaction-logs')->group(function () {
+                        Route::patch('{id}/approve', [InteractionLogController::class, 'approve'])->middleware('rbac:interaction_log.approve');
+                        Route::get('export', [InteractionLogController::class, 'export'])->middleware('rbac:interaction_log.read');
+                    });
                 });
 
                 require base_path('src/ChangeRequest/routes/api.php');
@@ -1064,7 +1083,8 @@ Route::middleware(['auth:sanctum', 'tenant.isolation', 'rate.limit:api'])->group
     Route::middleware(['rbac'])->group(function () {
         Route::get('dashboard/data', [\App\Http\Controllers\Api\DashboardController::class, 'getDashboardData']);
         Route::get('dashboard/analytics', [\App\Http\Controllers\Api\DashboardController::class, 'getAnalytics']);
-        Route::get('dashboard/notifications', [\App\Http\Controllers\Api\DashboardController::class, 'getNotifications']);
+        Route::get('dashboard/notifications', [\App\Http\Controllers\Api\DashboardController::class, 'getNotifications'])
+            ->withoutMiddleware(['rbac'])->middleware('rbac:notification.read'); // O-8 phase 1 (Owner "Chọn A"): own inbox only
         Route::get('dashboard/preferences', [\App\Http\Controllers\Api\DashboardController::class, 'getPreferences']);
     });
 

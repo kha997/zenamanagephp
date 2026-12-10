@@ -29,7 +29,9 @@ use Tests\Traits\TenantUserFactoryTrait;
  *
  * Contract: a log belongs to a company through its live project (and a log stamped with another company is unreachable); a
  * foreign id is a 404 identical to a missing one with nothing written; changing or deleting someone else's log needs the
- * canonical `interaction_log.approve`. Who may read and create inside one company still follows the route gate (O-8, open).
+ * canonical `interaction_log.approve`. Who may read and create inside one company follows the route gate: since O-8 phase 1
+ * (Owner decision 2026-12-10 "Chọn A") that is the canonical interaction_log.read / interaction_log.create, not role names, and
+ * the Owner holds interaction_log.read + interaction_log.approve (ILOG-Q1 = A) but not interaction_log.create.
  */
 #[Group('uat-recovery-09')]
 class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
@@ -57,8 +59,8 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
 
     private Tenant $b;
 
-    /** Passes the gate by the legacy role name only: no interaction_log permission. */
-    private User $legacyA;
+    /** A writer without approval authority: canonical Project Member (interaction_log.read + interaction_log.create). */
+    private User $writerA;
 
     /** Passes the gate and holds the canonical Project Manager grants (interaction_log.approve). */
     private User $approverA;
@@ -79,12 +81,12 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
         Artisan::call('production:rbac');
         $this->a = Tenant::factory()->create();
         $this->b = Tenant::factory()->create();
-        $this->legacyA = $this->persona($this->a, [], 'admin');
+        $this->writerA = $this->persona($this->a, ['Project Member']);
         $this->approverA = $this->persona($this->a, ['Project Manager'], 'admin');
         $this->ownerA = $this->persona($this->a, ['super_admin']);
         $this->pA = $this->makeProject($this->a, 'A-OWN-PROJECT');
         $this->pB = $this->makeProject($this->b, 'B-SECRET-PROJECT');
-        $this->logA = $this->makeLog($this->pA, $this->legacyA, 'A-OWN-LOG');
+        $this->logA = $this->makeLog($this->pA, $this->writerA, 'A-OWN-LOG');
         $this->logB = $this->makeLog($this->pB, $this->persona($this->b), 'B-SECRET-LOG');
     }
 
@@ -96,7 +98,7 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
     public function test_a_foreign_log_cannot_be_read_changed_or_deleted_and_looks_missing(): void
     {
         $before = $this->snapshotTables('interaction_logs');
-        foreach ([$this->legacyA, $this->approverA, $this->ownerA] as $actor) {
+        foreach ([$this->writerA, $this->approverA, $this->ownerA] as $actor) {
             foreach (['GET', 'PUT', 'PATCH', 'DELETE'] as $method) {
                 $this->assertForeignLooksMissing($actor, $method, "/api/v1/interaction-logs/{$this->logB}", '/api/v1/interaction-logs/' . Str::ulid(), ['description' => 'written by A', 'visibility' => 'client']);
             }
@@ -111,12 +113,12 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
         $before = $this->snapshotTables('interaction_logs');
         foreach ([(string) $this->pB->id, (string) $deleted->id] as $projectId) {
             $missing = (string) Str::ulid();
-            $this->assertForeignLooksMissing($this->legacyA, 'GET', "/api/v1/interaction-logs?project_id={$projectId}", "/api/v1/interaction-logs?project_id={$missing}");
-            $this->assertForeignLooksMissing($this->legacyA, 'GET', "/api/projects/{$projectId}/interaction-logs", "/api/projects/{$missing}/interaction-logs");
+            $this->assertForeignLooksMissing($this->writerA, 'GET', "/api/v1/interaction-logs?project_id={$projectId}", "/api/v1/interaction-logs?project_id={$missing}");
+            $this->assertForeignLooksMissing($this->writerA, 'GET', "/api/projects/{$projectId}/interaction-logs", "/api/projects/{$missing}/interaction-logs");
             // Valid and invalid bodies alike: the project is decided before any other field.
             foreach ([['type' => 'note', 'description' => 'planted', 'visibility' => 'client'], ['type' => 'nope']] as $body) {
-                $foreign = $this->callAs($this->legacyA, 'POST', '/api/v1/interaction-logs', ['project_id' => $projectId] + $body);
-                $absent = $this->callAs($this->legacyA, 'POST', '/api/v1/interaction-logs', ['project_id' => $missing] + $body);
+                $foreign = $this->callAs($this->writerA, 'POST', '/api/v1/interaction-logs', ['project_id' => $projectId] + $body);
+                $absent = $this->callAs($this->writerA, 'POST', '/api/v1/interaction-logs', ['project_id' => $missing] + $body);
                 $this->assertSame(404, $foreign->getStatusCode(), (string) $foreign->getContent());
                 $this->assertSame($this->responseShape($absent), $this->responseShape($foreign));
                 $this->assertStringNotContainsString('B-SECRET', (string) $foreign->getContent());
@@ -127,7 +129,7 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
 
     public function test_the_list_needs_a_project(): void
     {
-        $this->assertSame(422, $this->callAs($this->legacyA, 'GET', '/api/v1/interaction-logs')->getStatusCode());
+        $this->assertSame(422, $this->callAs($this->writerA, 'GET', '/api/v1/interaction-logs')->getStatusCode());
     }
 
     public function test_rows_that_cross_the_boundary_stay_unreachable(): void
@@ -135,14 +137,14 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
         $foreignAuthor = $this->persona($this->b);
         // Planted earlier by company B into A's project (stamped B), and a row stamped A pointing at B's project.
         $planted = $this->makeLog($this->pA, $foreignAuthor, 'B-SECRET-PLANTED', (string) $this->b->id);
-        $crossed = $this->makeLog($this->pB, $this->legacyA, 'B-SECRET-CROSSED', (string) $this->a->id);
+        $crossed = $this->makeLog($this->pB, $this->writerA, 'B-SECRET-CROSSED', (string) $this->a->id);
         $before = $this->snapshotTables('interaction_logs');
         foreach ([$planted, $crossed] as $id) {
             foreach (['GET', 'PUT', 'DELETE'] as $method) {
                 $this->assertSame(404, $this->callAs($this->approverA, $method, "/api/v1/interaction-logs/{$id}", ['description' => 'x'])->getStatusCode(), "{$method} {$id}");
             }
         }
-        $list = $this->callAs($this->legacyA, 'GET', "/api/v1/interaction-logs?project_id={$this->pA->id}");
+        $list = $this->callAs($this->writerA, 'GET', "/api/v1/interaction-logs?project_id={$this->pA->id}");
         $this->assertSame(200, $list->getStatusCode(), (string) $list->getContent());
         $this->assertStringContainsString('A-OWN-LOG', (string) $list->getContent());
         $this->assertStringNotContainsString('B-SECRET', (string) $list->getContent());
@@ -154,23 +156,23 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
         $other = $this->makeProject($this->a, 'A-OTHER');
         $body = ['project_id' => (string) $this->pA->id, 'type' => 'note', 'description' => 'x', 'visibility' => 'internal'];
         $before = $this->snapshotTables('interaction_logs');
-        $absent = $this->callAs($this->legacyA, 'POST', '/api/v1/interaction-logs', $body + ['linked_task_id' => (string) Str::ulid()]);
+        $absent = $this->callAs($this->writerA, 'POST', '/api/v1/interaction-logs', $body + ['linked_task_id' => (string) Str::ulid()]);
         $this->assertSame(422, $absent->getStatusCode(), (string) $absent->getContent());
         foreach ([$this->makeTask($this->pB), $this->makeTask($other)] as $taskId) {
-            $res = $this->callAs($this->legacyA, 'POST', '/api/v1/interaction-logs', $body + ['linked_task_id' => $taskId]);
+            $res = $this->callAs($this->writerA, 'POST', '/api/v1/interaction-logs', $body + ['linked_task_id' => $taskId]);
             $this->assertSame($this->responseShape($absent), $this->responseShape($res));
         }
         $this->assertSame($before, $this->snapshotTables('interaction_logs'));
 
-        $ok = $this->callAs($this->legacyA, 'POST', '/api/v1/interaction-logs', $body + ['linked_task_id' => $this->makeTask($this->pA)]);
+        $ok = $this->callAs($this->writerA, 'POST', '/api/v1/interaction-logs', $body + ['linked_task_id' => $this->makeTask($this->pA)]);
         $this->assertSame(201, $ok->getStatusCode(), (string) $ok->getContent());
     }
 
     public function test_an_update_does_not_reveal_whether_a_task_exists_elsewhere(): void
     {
         $url = "/api/v1/interaction-logs/{$this->logA}";
-        $foreign = $this->callAs($this->legacyA, 'PUT', $url, ['linked_task_id' => $this->makeTask($this->pB)]);
-        $absent = $this->callAs($this->legacyA, 'PUT', $url, ['linked_task_id' => (string) Str::ulid()]);
+        $foreign = $this->callAs($this->writerA, 'PUT', $url, ['linked_task_id' => $this->makeTask($this->pB)]);
+        $absent = $this->callAs($this->writerA, 'PUT', $url, ['linked_task_id' => (string) Str::ulid()]);
         $this->assertSame($absent->getStatusCode(), $foreign->getStatusCode(), (string) $foreign->getContent());
         $this->assertSame(200, $foreign->getStatusCode(), (string) $foreign->getContent());
         $this->assertNull(DB::table('interaction_logs')->where('id', $this->logA)->value('linked_task_id'));
@@ -179,7 +181,8 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
     public function test_only_the_creator_or_an_approver_changes_or_deletes_a_log(): void
     {
         $before = $this->snapshotTables('interaction_logs');
-        foreach ([$this->persona($this->a, [], 'admin'), $this->ownerA] as $bystander) {
+        // Bystanders past the gate but neither creator nor approver (a legacy users.role value alone no longer passes the gate).
+        foreach ([$this->persona($this->a, ['Project Member']), $this->persona($this->a, ['site_engineer'])] as $bystander) {
             foreach (['PUT', 'PATCH', 'DELETE'] as $method) {
                 $res = $this->callAs($bystander, $method, "/api/v1/interaction-logs/{$this->logA}", ['description' => 'not mine']);
                 $this->assertSame(403, $res->getStatusCode(), "{$method}: " . $res->getContent());
@@ -187,27 +190,34 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
         }
         $this->assertSame($before, $this->snapshotTables('interaction_logs'));
 
-        $byCreator = $this->callAs($this->legacyA, 'PUT', "/api/v1/interaction-logs/{$this->logA}", ['description' => 'by creator']);
+        $byCreator = $this->callAs($this->writerA, 'PUT', "/api/v1/interaction-logs/{$this->logA}", ['description' => 'by creator']);
         $this->assertSame(200, $byCreator->getStatusCode(), (string) $byCreator->getContent());
         $byApprover = $this->callAs($this->approverA, 'PATCH', "/api/v1/interaction-logs/{$this->logA}", ['description' => 'by approver']);
         $this->assertSame(200, $byApprover->getStatusCode(), (string) $byApprover->getContent());
         $this->assertSame('by approver', DB::table('interaction_logs')->where('id', $this->logA)->value('description'));
-        $second = $this->makeLog($this->pA, $this->legacyA, 'A-SECOND');
+        $second = $this->makeLog($this->pA, $this->writerA, 'A-SECOND');
         $this->assertSame(200, $this->callAs($this->approverA, 'DELETE', "/api/v1/interaction-logs/{$second}")->getStatusCode());
-        $this->assertSame(200, $this->callAs($this->legacyA, 'DELETE', "/api/v1/interaction-logs/{$this->logA}")->getStatusCode());
+        $this->assertSame(200, $this->callAs($this->writerA, 'DELETE', "/api/v1/interaction-logs/{$this->logA}")->getStatusCode());
+
+        // ILOG-Q1 = A: the Owner now approves, so it may change or delete anybody's log in its own company.
+        $third = $this->makeLog($this->pA, $this->writerA, 'A-THIRD');
+        $this->assertSame(200, $this->callAs($this->ownerA, 'PATCH', "/api/v1/interaction-logs/{$third}", ['description' => 'by owner'])->getStatusCode());
+        $this->assertSame('by owner', DB::table('interaction_logs')->where('id', $third)->value('description'));
+        $this->assertSame(200, $this->callAs($this->ownerA, 'DELETE', "/api/v1/interaction-logs/{$third}")->getStatusCode());
     }
 
     public function test_the_owning_company_keeps_everything_that_worked_before(): void
     {
         $this->assertSame(200, $this->callAs($this->ownerA, 'GET', "/api/v1/interaction-logs?project_id={$this->pA->id}")->getStatusCode());
         $this->assertSame(200, $this->callAs($this->ownerA, 'GET', "/api/v1/interaction-logs/{$this->logA}")->getStatusCode());
-        $res = $this->callAs($this->ownerA, 'POST', '/api/v1/interaction-logs', [
-            'project_id' => (string) $this->pA->id, 'tenant_id' => (string) $this->b->id, 'type' => 'note', 'description' => 'own', 'visibility' => 'client',
-        ]);
+        $body = ['project_id' => (string) $this->pA->id, 'tenant_id' => (string) $this->b->id, 'type' => 'note', 'description' => 'own', 'visibility' => 'client'];
+        // ILOG-Q1 = A: the Owner reads and approves but does not write new logs (no interaction_log.create).
+        $this->assertSame(403, $this->callAs($this->ownerA, 'POST', '/api/v1/interaction-logs', $body)->getStatusCode());
+        $res = $this->callAs($this->writerA, 'POST', '/api/v1/interaction-logs', $body);
         $this->assertSame(201, $res->getStatusCode(), (string) $res->getContent());
         $row = DB::table('interaction_logs')->where('description', 'own')->first();
         $this->assertSame((string) $this->a->id, $row->tenant_id);
-        $this->assertSame((string) $this->ownerA->id, $row->created_by);
+        $this->assertSame((string) $this->writerA->id, $row->created_by);
         $this->assertEquals(0, $row->client_approved);
     }
 
@@ -216,7 +226,7 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
         DB::table('projects')->where('id', $this->pA->id)->update(['deleted_at' => now()]);
         $before = $this->snapshotTables('interaction_logs');
         foreach (['GET', 'PUT', 'PATCH', 'DELETE'] as $method) {
-            $res = $this->callAs($this->legacyA, $method, "/api/v1/interaction-logs/{$this->logA}", ['description' => 'x']);
+            $res = $this->callAs($this->writerA, $method, "/api/v1/interaction-logs/{$this->logA}", ['description' => 'x']);
             $this->assertSame(404, $res->getStatusCode(), "{$method}: " . $res->getContent());
         }
         $this->assertSame($before, $this->snapshotTables('interaction_logs'));
@@ -259,9 +269,9 @@ class UatRecovery09dIlog1InteractionLogIsolationTest extends TestCase
     public function test_the_service_refuses_an_approval_without_the_permission(): void
     {
         $service = app(InteractionLogService::class);
-        $this->actingAs($this->legacyA, 'api');
-        $this->app['request']->setUserResolver(fn () => $this->legacyA);
-        $id = $this->makeLog($this->pA, $this->legacyA, 'A-CLIENT', null, 'client');
+        $this->actingAs($this->writerA, 'api');
+        $this->app['request']->setUserResolver(fn () => $this->writerA);
+        $id = $this->makeLog($this->pA, $this->writerA, 'A-CLIENT', null, 'client');
         foreach ([fn () => $service->approveForClient($id), fn () => $service->approveForClientInstance(InteractionLog::findOrFail($id))] as $attempt) {
             try {
                 $attempt();

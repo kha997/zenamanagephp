@@ -147,6 +147,8 @@ class ComprehensiveApiIntegrationTest extends TestCase
         $tenant = Tenant::factory()->create();
         $user = $this->createRbacAdminUser($tenant);
         $this->grantAuthPermissions($user);
+        // OWN-2026-024 O-8 phase 1: dashboard/notifications is gated by the canonical notification.read, not role names.
+        $this->grantThroughTestRole($user, ['notification.read'], 'o8-notification-reader-fixture');
         $headers = $this->apiHeadersForTenant((string) $user->tenant_id);
 
         // Test dashboard data endpoint (should be cached)

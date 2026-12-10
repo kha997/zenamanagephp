@@ -46,7 +46,7 @@ Single index of Owner decision IDs for the UAT-RECOVERY-01 program (S1–S4d). E
 | **BLK-2** | **Cross-company download of bulk exports (High, confirmed)** | **Repair approved in chat 2026-12-02 ("Sửa luôn BLK-2"); closure approved 2026-12-02 (`BLK2_SECURITY_REVIEW_AND_COMPLETION_APPROVED — LOCAL_ONLY`); implemented, independently reviewed and verified LOCALLY (uncommitted)** | 110 §2, §5; 111 |
 | **TNT-HDR-1** | **A user without a company was placed in the company named by `X-Tenant-ID` (read other companies' projects and exports)** | **Found and fixed LOCALLY under the BLK-2 closure (uncommitted); production check proposed** | 111 §1, §7 |
 | **CST-Q1, OPT-1, SEC-Q1** | **Cloud-storage API repair or retire; how task/project exports are delivered; security report across companies** | **OPEN — Owner decision** | 111 §7 |
-| **ILOG-Q1, ILOG-Q2, CWT-Q1** | **Interaction-log grants; approval after edit; repair or retire core work templates** | **OPEN — Owner decision** | 110 §7 |
+| **ILOG-Q1, ILOG-Q2, CWT-Q1** | **Interaction-log grants; approval after edit; repair or retire core work templates** | **ILOG-Q1 DECIDED 2026-12-10: option A** (see "Decision record — O-8 phase 1"); ILOG-Q2 and CWT-Q1 still OPEN | 110 §7 |
 | **SEC-DEP** | **5 Composer advisories in `symfony/http-kernel`, `symfony/mailer`, `symfony/routing`** | **Resolved by patch upgrade to v7.4.24 (+ `http-foundation` v7.4.24) in `38f51e3df`, `composer.lock` only; `composer audit` clean; Security CI unchanged** | 106 §3 |
 | **TPL-1** | **Work-template catalogue `templates` had no company: any user of any company read, changed and deleted every company's templates; `api/templates/{id}` needed no template grant** | **Repair approved 2026-12-03 (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY on top of `f4863b4e7` (uncommitted); additive migration `templates.tenant_id`** | `112-own2026024-tpl1-secq1-tenant-isolation.md`; `evidence/own024-tpl1-secq1-red-run.txt` |
 | **SEC-Q1** | **Security dashboard and report (`api/auth/security/*`) counted users and events of all companies** | **Decided 2026-12-03 as per company (`TPL1_SECQ1_LOCAL_REPAIR_APPROVED`); implemented and verified LOCALLY (uncommitted). A platform-wide report is not opened (separate Platform Operator design)** | 112 |
@@ -104,7 +104,7 @@ Owner 2026-12-09, verbatim: "Đồng ý QĐ-1" (report 117 §4.1). Branch A (`lo
 | **O-17j** | DECIDED 2026-12-04: naming assignees, or writing assignment rows, at task creation needs `task.assign` as well as `task.create`; no role-name or Owner bypass | Implemented on every creation path that names an assignee or writes assignment rows: `api/zena/tasks`, `api/tasks` (and through them the web create form), v1 assignments, bulk create and import, work-template apply, core-template default assignee. A refusal writes nothing. Paths added after 2026-12-04 were checked: the web create form passes no assignee; the task "Người phụ trách" page is a reassignment behind `task.assign` | `075a1f306` (`171c7718c`) |
 | **O-17k** | DECIDED 2026-12-04: the project creator gets no implicit task-creation authority (PM or active participant required) | Behaviour unchanged, now pinned by a test. With F-A, a creator adds tasks only after another authorised user appoints them PM or adds them as a participant | `075a1f306` (`171c7718c`) |
 | Gate 3 essential-authorization decision record, reports 113 and 114, RED/mutation evidence | — | Now part of the PR line | `979f384f8` (`3c331df31`) |
-| **O-8 / O-2** | DECIDED 2026-12-04 (direction): phased move to canonical permission codes; no `users.role` authority | **Not implemented.** Phase 1 is not started; the Owner approved only QĐ-1 | — |
+| **O-8 / O-2** | DECIDED 2026-12-04 (direction): phased move to canonical permission codes; no `users.role` authority | Superseded on 2026-12-09/10: phase 1 implemented, see "Decision record — O-8 phase 1" | — |
 
 No permission or grant was added. PR #422 stays Draft and MERGE_NO_GO; Gate 3 is not approved.
 
@@ -283,6 +283,36 @@ The sweep found no other registered route of this class: the 15 other implicitly
 - No production log check for past exploitation of LEG-RT-1 is needed, on the Owner's statement that the deployed system has no real users. No production system was accessed for this record.
 - **Open risk:** the currently deployed version still contains the LEG-RT-1 leaks, both the `/projects/{project}` closures and the task sub-routes. It stays exposed until a release ships the fix. PR #422 is Draft, and Gate 3 remains `MERGE_NO_GO`.
 - **Condition:** before any real user or company is onboarded, a separately accepted release task, with Reserved-Matter approval, must ship these fixes to production. This record does not authorise a release, a deploy or any production action.
+
+## Decision record — O-8 phase 1: dashboard, work logs and notifications (2026-12-09 / 2026-12-10)
+
+**Owner words (verbatim, relayed by the coordinating session).** 2026-12-09: "Làm tiếp" (start O-8 phase 1 without granting anything new; stop for a decision if a canonical role would lose access it needs). 2026-12-10, on the one decision that came back: "Chọn A". Push of the dashboard part: "Đồng ý đẩy lên".
+
+**Part 1 — dashboard task assignments (`83658731a`, on PR #422).** Twelve routes (`api/dashboard/...` and `api/v1/dashboard/...`: a task's assignments, a user's assignments and statistics, assignment create/update/delete) moved from the parameterless role-name gate to `task.view` (reads) and `task.assign` (writes). No grant was needed: every canonical role that passed before holds `task.view`.
+
+**The decision (2026-12-10, option A, also closes ILOG-Q1 as A).** Moving work logs and notifications to codes without grants would have cut off the Owner (no `interaction_log.*`) and site_engineer (no `interaction_log.*`, no `notification.read`), who until then passed by role NAME. Option A grants first, then converts. Exactly these grants are added to `production:rbac` (`BASELINE_GRANTS`, additive; a deliberate revocation is never restored):
+
+| Role | Added | Not added (deliberately) |
+|---|---|---|
+| `super_admin` (Owner) | `interaction_log.read`, `interaction_log.approve` | `interaction_log.create` |
+| `site_engineer` | `interaction_log.read`, `interaction_log.create`, `notification.read` | `interaction_log.approve` |
+
+**Part 2 — route gates (this record's commit).**
+- Work logs: `api/v1/interaction-logs` list/show/export, `api/projects/{id}/interaction-logs` (+ `client-visible`), `api/tasks/{id}/interaction-logs` need `interaction_log.read`; create needs `interaction_log.create`; approve needs `interaction_log.approve`. Update/delete need `interaction_log.read` at the gate, and the controller still allows only the creator or an `interaction_log.approve` holder (ILOG-1).
+- Notifications: the `api/v1/notifications` inbox (list, unread count, mark one or all read, statistics, show) and `api/dashboard/notifications` need `notification.read`; every inbox action is limited to the caller's own notifications. Creating or editing a notification for somebody else needs `notification.create`, deleting one `notification.delete` (Owner only).
+
+**Who can do what afterwards.**
+- Project Manager and Project Member: work logs and their own notification inbox now work (they were refused by name before although they held the codes).
+- Owner: reads every work log of its company, approves, and changes or deletes any of them; it no longer writes new logs itself (option A is "xem và duyệt"; before it could add logs only through the role-name gate).
+- site_engineer: reads and writes work logs, changes only its own, reads its own notifications. It can no longer create, edit or delete a notification addressed to somebody else; that ability came only from the role-name gate.
+- Finance: unchanged (no work logs, no notification inbox through these routes).
+- An account with only a legacy `users.role` value no longer opens these routes (O-8 direction: no `users.role` authority). `users.role` itself is not dropped (needs the Q11 production inventory).
+
+**Not changed, recorded as open.** `GET/PUT/DELETE api/v1/notifications/{id}` and `.../statistics` answer 500 to anybody past the gate (they call service methods that do not exist or with the wrong arguments). `POST api/v1/notifications` accepts any `user_id`, including another company's user, for whoever holds `notification.create` (today only the Owner). `api/v1/notification-rules` (broken, 500), the realtime notification routes and `users-v2` are outside phase 1.
+
+**Evidence.** `UatRecovery17bO8Phase1DashboardAssignmentGatesTest`, `UatRecovery17cO8Phase1WorkLogNotificationGatesTest` (RED 11/11 before the change), and `UatRecovery09dIlog1InteractionLogIsolationTest` updated for ILOG-Q1 = A.
+
+**Boundaries.** Repository change only: no production or real data was read or changed, and nothing here runs `production:rbac` anywhere. The grants reach an environment only when a separately approved release runs `production:rbac` there. PR #422 stays Draft and MERGE_NO_GO; Gate 3 is not approved.
 
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.

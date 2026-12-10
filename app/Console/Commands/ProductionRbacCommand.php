@@ -68,10 +68,13 @@ class ProductionRbacCommand extends Command
     private const BASELINE_GRANTS = [
         // OWN-2026-024 H2a (Owner Gate 2, D3): the Owner manages its OWN notification settings explicitly. Deliberately NOT
         // granted (D3): task.assign, change_request.create, component.create, component.read, component.update.
-        'super_admin' => ['notification.manage_rules'],
+        // OWN-2026-024 O-8 phase 1 (Owner decision 2026-12-10 "Chọn A", ILOG-Q1 = A): the Owner reads and approves work logs
+        // (no interaction_log.create); site_engineer reads and writes its own work logs and reads its own notifications. These
+        // replace the access both roles had by role NAME before the work-log and notification routes moved to permission codes.
+        'super_admin' => ['notification.manage_rules', 'interaction_log.read', 'interaction_log.approve'],
         'Finance' => ['task.view'],
         'Project Manager' => ['task.view', 'project.view'],
-        'site_engineer' => ['task.view', 'project.view'],
+        'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read'],
         'Project Member' => ['task.view', 'project.view'],
     ];
 

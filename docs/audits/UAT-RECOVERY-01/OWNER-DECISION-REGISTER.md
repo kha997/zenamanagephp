@@ -286,7 +286,7 @@ The sweep found no other registered route of this class: the 15 other implicitly
 
 ## Decision record — O-8 phase 1: dashboard, work logs and notifications (2026-12-09 / 2026-12-10)
 
-**Owner words (verbatim, relayed by the coordinating session).** 2026-12-09: "Làm tiếp" (start O-8 phase 1 without granting anything new; stop for a decision if a canonical role would lose access it needs). 2026-12-10, on the one decision that came back: "Chọn A". Push of the dashboard part: "Đồng ý đẩy lên".
+**Owner words (verbatim, relayed by the coordinating session).** 2026-12-09: "Làm tiếp" (start O-8 phase 1 without granting anything new; stop for a decision if a canonical role would lose access it needs). 2026-12-10, on the one decision that came back: "Chọn A". Push of the dashboard part: "Đồng ý đẩy lên". 2026-12-10, on Finance (review finding F1): "Đồng ý A1".
 
 **Part 1 — dashboard task assignments (`83658731a`, on PR #422).** Twelve routes (`api/dashboard/...` and `api/v1/dashboard/...`: a task's assignments, a user's assignments and statistics, assignment create/update/delete) moved from the parameterless role-name gate to `task.view` (reads) and `task.assign` (writes). No grant was needed: every canonical role that passed before holds `task.view`.
 
@@ -296,21 +296,24 @@ The sweep found no other registered route of this class: the 15 other implicitly
 |---|---|---|
 | `super_admin` (Owner) | `interaction_log.read`, `interaction_log.approve` | `interaction_log.create` |
 | `site_engineer` | `interaction_log.read`, `interaction_log.create`, `notification.read` | `interaction_log.approve` |
+| `Finance` (decision A1) | `notification.read` | every `interaction_log.*` code |
+
+**Finance correction (decision A1, 2026-12-10).** The first version of this record said Finance was "unchanged". That was measured on SQLite only and is wrong for MySQL, the production engine: there the parameterless gate compares role names case-insensitively (`utf8mb4_unicode_ci`), so the canonical `Finance` role passed it as `finance` and reached both the work logs and its own notification inbox. Independent review found this (F1). The Owner chose A1: Finance gets `notification.read` only, so its own inbox keeps working, and Finance **loses the work logs on purpose** (no `interaction_log.*` code).
 
 **Part 2 — route gates (this record's commit).**
 - Work logs: `api/v1/interaction-logs` list/show/export, `api/projects/{id}/interaction-logs` (+ `client-visible`), `api/tasks/{id}/interaction-logs` need `interaction_log.read`; create needs `interaction_log.create`; approve needs `interaction_log.approve`. Update/delete need `interaction_log.read` at the gate, and the controller still allows only the creator or an `interaction_log.approve` holder (ILOG-1).
 - Notifications: the `api/v1/notifications` inbox (list, unread count, mark one or all read, statistics, show) and `api/dashboard/notifications` need `notification.read`; every inbox action is limited to the caller's own notifications. Creating or editing a notification for somebody else needs `notification.create`, deleting one `notification.delete` (Owner only).
 
 **Who can do what afterwards.**
-- Project Manager and Project Member: work logs and their own notification inbox now work (they were refused by name before although they held the codes).
+- Project Manager and Project Member (no grant added; they already held the codes): these routes now open for them, where the role-name gate refused them before. Project Manager: reads, writes and approves work logs (and so changes or deletes any log of its company), and uses its own notification inbox. Project Member: reads and writes work logs, changes or deletes only its own, and uses its own inbox. Neither can create, edit or delete a notification for somebody else.
 - Owner: reads every work log of its company, approves, and changes or deletes any of them; it no longer writes new logs itself (option A is "xem và duyệt"; before it could add logs only through the role-name gate).
 - site_engineer: reads and writes work logs, changes only its own, reads its own notifications. It can no longer create, edit or delete a notification addressed to somebody else; that ability came only from the role-name gate.
-- Finance: unchanged (no work logs, no notification inbox through these routes).
+- Finance (decision A1): keeps its own notification inbox (list, unread count, mark read); loses the work logs on purpose, as described above. Before this change it reached both only through the case-insensitive role-name match on MySQL.
 - An account with only a legacy `users.role` value no longer opens these routes (O-8 direction: no `users.role` authority). `users.role` itself is not dropped (needs the Q11 production inventory).
 
-**Not changed, recorded as open.** `GET/PUT/DELETE api/v1/notifications/{id}` and `.../statistics` answer 500 to anybody past the gate (they call service methods that do not exist or with the wrong arguments). `POST api/v1/notifications` accepts any `user_id`, including another company's user, for whoever holds `notification.create` (today only the Owner). `api/v1/notification-rules` (broken, 500), the realtime notification routes and `users-v2` are outside phase 1.
+**Not changed, recorded as open.** `GET/PUT/DELETE api/v1/notifications/{id}` and `.../statistics` answer 500 to anybody past the gate (they call service methods that do not exist or with the wrong arguments). `POST api/v1/notifications` accepts any `user_id`, including another company's user, for whoever holds `notification.create` (today only the Owner); in practice it is unusable today because its validation expects an integer `user_id` while user ids are ULIDs (answers 422) (review F3). A role whose `interaction_log.create` is revoked but keeps `interaction_log.read` can still edit or delete the logs it wrote earlier, because update/delete are gated by `interaction_log.read` plus the creator-or-approver rule (review F4). A site_engineer calling `approve` now gets 403 instead of the previous 500 (review F5). `api/v1/notification-rules` (broken, 500), the realtime notification routes and `users-v2` are outside phase 1.
 
-**Evidence.** `UatRecovery17bO8Phase1DashboardAssignmentGatesTest`, `UatRecovery17cO8Phase1WorkLogNotificationGatesTest` (RED 11/11 before the change), and `UatRecovery09dIlog1InteractionLogIsolationTest` updated for ILOG-Q1 = A.
+**Evidence.** `UatRecovery17bO8Phase1DashboardAssignmentGatesTest`, `UatRecovery17cO8Phase1WorkLogNotificationGatesTest` (RED 11/11 before the change; for A1, RED 2/11 before the Finance grant, then GREEN), the production grant-count pins (Finance 15 → 16, no `interaction_log.*` for Finance), and `UatRecovery09dIlog1InteractionLogIsolationTest` updated for ILOG-Q1 = A.
 
 **Boundaries.** Repository change only: no production or real data was read or changed, and nothing here runs `production:rbac` anywhere. The grants reach an environment only when a separately approved release runs `production:rbac` there. PR #422 stays Draft and MERGE_NO_GO; Gate 3 is not approved.
 

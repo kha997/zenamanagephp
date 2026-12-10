@@ -316,12 +316,15 @@ class UatRecovery07O17hExplicitRbacTest extends TestCase
 
         // H2a (Owner Gate 2, D3): super_admin 222 -> 223 = + notification.manage_rules.
         // O-8 phase 1, Owner decision 2026-12-10 "Chọn A": super_admin 223 -> 225 (+ interaction_log.read, interaction_log.approve);
-        // site_engineer 18 -> 21 (+ interaction_log.read, interaction_log.create, notification.read). Nothing else.
-        $this->assertSame(['super_admin' => 225, 'Project Manager' => 67, 'Project Member' => 27, 'Finance' => 15, 'site_engineer' => 21], $counts);
+        // site_engineer 18 -> 21 (+ interaction_log.read, interaction_log.create, notification.read).
+        // Owner decision 2026-12-10 "Đồng ý A1": Finance 15 -> 16 (+ notification.read only). Nothing else.
+        $this->assertSame(['super_admin' => 225, 'Project Manager' => 67, 'Project Member' => 27, 'Finance' => 16, 'site_engineer' => 21], $counts);
         $this->assertTrue(Role::query()->where('name', 'super_admin')->firstOrFail()->permissions()->where('code', 'notification.manage_rules')->exists());
         foreach (['task.assign', 'change_request.create', 'component.create', 'component.read', 'component.update', 'interaction_log.create'] as $denied) {
             $this->assertFalse(Role::query()->where('name', 'super_admin')->firstOrFail()->permissions()->where('code', $denied)->exists(), "D3: {$denied} must not be granted to the Owner");
         }
+        // A1: Finance keeps its own inbox but deliberately holds no work-log code.
+        $this->assertSame(0, Role::query()->where('name', 'Finance')->firstOrFail()->permissions()->where('code', 'like', 'interaction_log.%')->count());
     }
 
     // ---------------------------------------------------------------- 8. tenant role administration cannot self-grant host level (RED?)

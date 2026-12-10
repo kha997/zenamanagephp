@@ -29,6 +29,10 @@ use Tests\Traits\RecoveryTenantFixtures;
  *
  * Decision A: grant first (Owner: interaction_log.read + interaction_log.approve; site_engineer: interaction_log.read +
  * interaction_log.create + notification.read), then gate every route by a canonical, revocable code. Nothing else is granted.
+
+Finance (owner decision 2026-12-10: "Đồng ý A1"): on MySQL the bare gate's role-name check is case-insensitive, so the canonical
+`Finance` role used to pass it as `finance`. A1 grants Finance only `notification.read` (its own inbox keeps working) and NO
+interaction_log code: Finance loses the work logs on purpose.
  *
  * Pre-existing and out of scope (unchanged here): `GET/PUT/DELETE api/v1/notifications/{id}` and `.../statistics` call service
  * methods that do not exist or with the wrong arguments, so they answer 500 to anybody past the gate; the tests below only
@@ -127,7 +131,7 @@ class UatRecovery17cO8Phase1WorkLogNotificationGatesTest extends TestCase
         $this->assertSame(['interaction_log.create', 'interaction_log.read', 'notification.read'], $this->codes('site_engineer'));
         $this->assertSame(['interaction_log.approve', 'interaction_log.create', 'interaction_log.read', 'notification.read'], $this->codes('Project Manager'));
         $this->assertSame(['interaction_log.create', 'interaction_log.read', 'notification.read'], $this->codes('Project Member'));
-        $this->assertSame([], $this->codes('Finance'));
+        $this->assertSame(['notification.read'], $this->codes('Finance'));
 
         // Re-running is additive and stable, and never restores a deliberate revocation.
         $this->revoke('site_engineer', 'interaction_log.create');
@@ -137,7 +141,7 @@ class UatRecovery17cO8Phase1WorkLogNotificationGatesTest extends TestCase
         $this->assertTrue($this->people['site_engineer']->fresh()->hasPermission('interaction_log.read'));
     }
 
-    public function test_every_canonical_role_holding_interaction_log_read_reads_and_finance_does_not(): void
+    public function test_every_canonical_role_holding_interaction_log_read_reads_and_finance_deliberately_does_not(): void
     {
         $log = $this->makeLog($this->people['Project Member'], 'Đổ bê tông sàn tầng 2');
         foreach (self::ROLES as $role) {
@@ -178,11 +182,11 @@ class UatRecovery17cO8Phase1WorkLogNotificationGatesTest extends TestCase
         $this->assertSame(0, DB::table('interaction_logs')->where('id', $engineerLog)->count());
     }
 
-    public function test_every_canonical_role_holding_notification_read_uses_its_own_inbox_and_finance_does_not(): void
+    public function test_every_canonical_role_including_finance_uses_its_own_inbox(): void
     {
         foreach (self::ROLES as $role) {
             $mine = $this->makeNotification($this->people[$role], "Thông báo cho $role");
-            $expected = $role === 'Finance' ? 403 : 200;
+            $expected = 200;
             foreach ([
                 ['GET', '/api/v1/notifications'],
                 ['GET', '/api/v1/notifications/unread-count'],
@@ -246,6 +250,12 @@ class UatRecovery17cO8Phase1WorkLogNotificationGatesTest extends TestCase
         $this->revoke('super_admin', 'interaction_log.approve');
         $this->assertSame(403, $this->hit($this->people['super_admin'], 'PUT', "/api/v1/interaction-logs/{$log}", ['description' => 'y'])->getStatusCode());
         $this->assertSame('thu hồi', DB::table('interaction_logs')->where('id', $log)->value('description'));
+
+        // Finance's single A1 code is revocable too, and a re-run of production:rbac does not give it back.
+        $this->revoke('Finance', 'notification.read');
+        Artisan::call('production:rbac');
+        Cache::flush();
+        $this->assertSame(403, $this->hit($this->people['Finance'], 'GET', '/api/v1/notifications')->getStatusCode());
     }
 
     public function test_another_company_reads_nothing(): void

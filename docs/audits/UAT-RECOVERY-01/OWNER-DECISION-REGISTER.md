@@ -318,13 +318,25 @@ The sweep found no other registered route of this class: the 15 other implicitly
 
 **Boundaries.** Repository change only: no production or real data was read or changed, and nothing here runs `production:rbac` anywhere. The grants reach an environment only when a separately approved release runs `production:rbac` there. PR #422 stays Draft and MERGE_NO_GO; Gate 3 is not approved.
 
-**Part 3 — phase 1b: task and task-assignment routes (2026-12-11, `76a371ba0`, local only).** Authority: Owner instruction 2026-12-10 "làm tiếp các việc còn mở" (relayed) within the O-8 decision; no grant. 13 route+method pairs leave the role-name gate:
+**Part 3 — phase 1b: task and task-assignment routes (2026-12-11, `26714c945`, local only; independent review approved at `cccb8e24d`).** Authority: Owner instruction 2026-12-10 "làm tiếp các việc còn mở" (relayed) within the O-8 decision; no grant. 13 route+method pairs leave the role-name gate:
 - `api/tasks` list/show and `api/projects/{projectId}/tasks`, `api/task-assignments` list/show: `task.view` (all five canonical roles hold it).
 - `POST api/tasks`: `task.create` (the controller already required it).
 - Edit and delete of a task: `task.view` at the gate. `TaskPolicy` still decides: any assignee may edit its own task (so a site_engineer or Finance assignee keeps that), delete needs the project PM holding `task.update` or a `task.delete` holder.
 - Assignment create/change/remove: `task.assign` (`TaskPolicy::assign` already required the project PM holding it).
 
 Probed on MySQL 8.0.46 before the change: no canonical role loses an action that works today. Project Manager and Project Member, refused by name before, now reach these routes with the codes they hold. A legacy `users.role` value alone no longer opens them. Evidence: `UatRecovery17dO8Phase1bTaskRoutesGatesTest` (RED 8/9 before). Not converted, pending an Owner decision because Finance and/or site_engineer would lose working access: `GET api/projects`, `GET api/projects/{project}` (Finance has no `project.view`), `POST api/tasks/bulk/export`, `POST api/projects/bulk/export` (Finance and site_engineer export today; `work.export` is Owner and Project Manager only).
+
+**Part 4 — B1: project reads and bulk export (Owner decision QĐ-O8-1c, 2026-12-11, verbatim "Chọn B1", relayed; local only).** The four routes held back in Part 3 leave the role-name gate:
+- `GET api/projects` and `GET api/projects/{project}`: `project.view`. **Grant:** Finance gets `project.view` (16 → 17 codes), so it keeps reading projects. site_engineer, Project Manager and Project Member already hold it. This is the only grant.
+- `POST api/tasks/bulk/export` and `POST api/projects/bulk/export`: `work.export`, held by the Owner (super_admin) and Project Manager. **Finance and site_engineer lose bulk export, on purpose** (Owner's choice). Project Member, refused by name before, stays refused (no `work.export`). The other export path, `GET api/auth/bulk/export/*`, also needs `auth.bulk.manage`, which neither Finance nor site_engineer holds.
+- `ProjectController@show` still limits one project to its team members, unchanged.
+- A legacy `users.role` value alone no longer opens these four routes (O-8).
+
+Evidence: `UatRecovery17eO8B1ProjectReadExportGatesTest` (RED: 5 of its first 7 tests failed before the change; an 8th, added afterwards, guards the other export path and passes before and after). Pins updated on purpose:
+- grant counts in `UatRecovery07` and `07c` (Finance 17);
+- `RouteNameCollisionInvariantTest` (`projects.show` carries `rbac:project.view`);
+- `UatRecovery03b` (its list of routes still on the parameterless gate).
+`UatRecovery01` D2, `03` and `03b` used `GET api/projects` as their example of the parameterless gate. They now use `GET api/v1/accessibility/help`, chosen by measurement: legacy accounts 200, database-only roles 403. `GET api/projects/statistics` and `/dropdown` were not usable: `api/projects/{project}` is registered first and catches them (pre-existing). `UatRecovery04b` reads the project list as System Admin, which holds `project.view`. Repository change only; nothing reaches an environment until a separately approved release runs `production:rbac`. PR #422 stays Draft and MERGE_NO_GO.
 
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.

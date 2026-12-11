@@ -16,8 +16,9 @@ use Tests\TestCase;
 
 /**
  * S4c — independent verification of the `task.create` correction (CB-1: POST api/tasks had no permission check).
- * Uses ONLY seeded roles (DatabaseSeeder); nothing is granted by the tests. Legacy `users.role` values are used solely to get past the
- * (unchanged, O-8) parameterless gate so the route's own behaviour is what is observed.
+ * Uses ONLY seeded roles (DatabaseSeeder); nothing is granted by the tests. Legacy `users.role` values were used to get past the
+ * parameterless gate so the route's own behaviour is what is observed. Since O-8 phase 1b `POST api/tasks` is gated by
+ * `rbac:task.create` instead; the legacy values no longer matter for it and are kept only so the fixtures stay unchanged.
  */
 class UatRecovery04cTaskCreateVerificationTest extends TestCase
 {
@@ -66,7 +67,7 @@ class UatRecovery04cTaskCreateVerificationTest extends TestCase
     #[Group('uat-recovery-04c-create')]
     public function test_authorised_creator_succeeds_on_the_legacy_gate_route(): void
     {
-        $pm = $this->actor('Project Manager', 'project_manager'); // seeded PM holds task.create; legacy value only passes the parameterless gate
+        $pm = $this->actor('Project Manager', 'project_manager'); // seeded PM holds task.create (the route gate since O-8 phase 1b); the legacy value no longer matters here
         $this->assertTrue($pm->hasPermission('task.create'));
         $this->project->forceFill(['pm_id' => $pm->id])->save(); // O-17 fixture: the creator is the project's PM (UAT-RECOVERY 06)
 

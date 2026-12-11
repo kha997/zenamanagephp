@@ -132,7 +132,8 @@ class UatRecovery03bProjectWriteRouteGateTest extends TestCase
             $this->assertTrue(Route::has($name), "route name {$name} preserved");
         }
         // Read routes keep the parameterless gate (O-8): exactly as before.
-        foreach ([['GET', 'api/projects'], ['GET', 'api/projects/{project}'], ['GET', 'api/projects/statistics'], ['GET', 'api/projects/dropdown'], ['GET', 'api/projects/{projectId}/tasks']] as [$m, $uri]) {
+        // OWN-2026-024 O-8 phase 1b moved `GET api/projects/{projectId}/tasks` to `rbac:task.view` (pinned in UatRecovery17d).
+        foreach ([['GET', 'api/projects'], ['GET', 'api/projects/{project}'], ['GET', 'api/projects/statistics'], ['GET', 'api/projects/dropdown']] as [$m, $uri]) {
             $route = collect(Route::getRoutes()->getRoutes())->first(fn ($r) => in_array($m, $r->methods(), true) && $r->uri() === $uri);
             $this->assertNotNull($route, "{$m} {$uri}");
             $generic = array_filter(app('router')->gatherRouteMiddleware($route), fn ($x) => is_string($x) && (preg_match('/RoleBasedAccessControlMiddleware$/', $x) || $x === 'rbac'));

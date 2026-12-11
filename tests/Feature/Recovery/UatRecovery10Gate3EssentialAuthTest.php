@@ -240,14 +240,8 @@ class UatRecovery10Gate3EssentialAuthTest extends TestCase
     {
         foreach ($this->namingRoutes($this->staff) as [$kind, $uri, $naming]) {
             $data = $this->payload($naming);
-            if ($uri === '/api/tasks') {
-                // O-8 (open, phased plan): this route sits behind the parameterless role-name gate, which does not know the
-                // canonical role name "Project Manager". Pinned here so the O-8 migration of this group is visible when it lands.
-                $res = $this->send($this->pm, $kind, $uri, $data);
-                $this->assertSame(403, $res->getStatusCode());
-                $this->assertSame('RBAC_ACCESS_DENIED', $res->json('error.code'), 'refused by the O-8 role-name gate, not by O-17j');
-                continue;
-            }
+            // `/api/tasks` was pinned here as refused by the O-8 role-name gate; O-8 phase 1b (OWN-2026-024) moved it to
+            // `rbac:task.create`, so the canonical Project Manager now reaches O-17j on it like on every other creation route.
             $this->assertCreated($this->send($this->pm, $kind, $uri, $data), $kind, "PM names staff on {$uri}");
             $task = DB::table('tasks')->where('name', $data['name'])->first();
             $this->assertNotNull($task, $uri);

@@ -267,7 +267,11 @@ Route::group([], function () {
             |--------------------------------------------------------------------------
             */
             // Unified Project Management Routes
-            Route::apiResource('projects', \App\Http\Controllers\Api\ProjectController::class)->only(['index', 'show']);
+            // OWN-2026-024 O-8, Owner decision QĐ-O8-1c "Chọn B1": the project list and one project need project.view (held by
+            // every canonical role once Finance is granted it) instead of the parameterless role-name gate.
+            Route::apiResource('projects', \App\Http\Controllers\Api\ProjectController::class)->only(['index', 'show'])
+                ->withoutMiddleware(['rbac'])
+                ->middleware('rbac:project.view');
             Route::prefix('projects')->group(function () {
                 Route::get('statistics', [\App\Http\Controllers\Api\ProjectController::class, 'statistics']);
                 Route::get('dropdown', [\App\Http\Controllers\Api\ProjectController::class, 'dropdown']);
@@ -1032,8 +1036,9 @@ Route::group([], function () {
         // Include Z.E.N.A API routes
         require __DIR__ . '/api_zena.php';
 
-        Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
-            // Export routes
+        // OWN-2026-024 O-8, Owner decision QĐ-O8-1c "Chọn B1": bulk export needs work.export (Owner and Project Manager).
+        // Finance and site_engineer, who exported by role name before, lose it on purpose.
+        Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac:work.export'])->withoutMiddleware(['rbac'])->group(function () {
             Route::post('/tasks/bulk/export', [ExportController::class, 'exportTasks']);
             Route::post('/projects/bulk/export', [ExportController::class, 'exportProjects']);
         });

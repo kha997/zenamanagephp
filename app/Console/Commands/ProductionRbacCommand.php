@@ -73,8 +73,10 @@ class ProductionRbacCommand extends Command
         // replace the access both roles had by role NAME before the work-log and notification routes moved to permission codes.
         // Finance (Owner decision 2026-12-10 "Đồng ý A1"): only notification.read, so its own inbox keeps working; no
         // interaction_log code, so Finance loses the work logs it reached by role name on MySQL, on purpose.
+        // Finance (Owner decision QĐ-O8-1c 2026-12-11 "Chọn B1"): project.view, so it keeps reading the project list and the
+        // projects it belongs to once those routes need the code. No work.export: Finance loses bulk export, on purpose.
         'super_admin' => ['notification.manage_rules', 'interaction_log.read', 'interaction_log.approve'],
-        'Finance' => ['task.view', 'notification.read'],
+        'Finance' => ['task.view', 'notification.read', 'project.view'],
         'Project Manager' => ['task.view', 'project.view'],
         'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read'],
         'Project Member' => ['task.view', 'project.view'],

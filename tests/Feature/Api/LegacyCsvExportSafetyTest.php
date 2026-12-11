@@ -16,10 +16,12 @@ use Mockery;
 use Src\CoreProject\Models\Project as CoreProject;
 use Src\CoreProject\Models\Task as CoreTask;
 use Tests\TestCase;
+use Tests\Traits\TenantUserFactoryTrait;
 
 class LegacyCsvExportSafetyTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantUserFactoryTrait;
 
     private Tenant $tenant;
 
@@ -38,6 +40,8 @@ class LegacyCsvExportSafetyTest extends TestCase
         ]);
 
         $this->user->assignRole('admin');
+        // O-8 B1 (Owner QĐ-O8-1c): the bulk export routes need work.export; a role NAMED admin no longer passes by name.
+        $this->grantThroughTestRole($this->user, ['work.export'], 'o8-b1-export-fixture');
 
         $this->disk = config('filesystems.default');
     }

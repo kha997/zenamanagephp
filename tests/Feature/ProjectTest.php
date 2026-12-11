@@ -42,6 +42,7 @@ class ProjectTest extends TestCase
     {
         $permissionDefinitions = [
             'projects.view' => 'view',
+            'project.view' => 'view', // O-8 B1 (QĐ-O8-1c): GET api/projects and api/projects/{project} need it
             'projects.create' => 'create',
             'projects.update' => 'update',
             'projects.delete' => 'delete',

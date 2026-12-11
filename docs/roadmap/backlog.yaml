@@ -81,6 +81,21 @@ epics:
           - "Notification only created when assignee_id is present; unassigned task creation writes audit + event record only."
           - "Pipeline runs synchronously post-commit; errors are caught and logged without failing the HTTP response."
           - "Proven event path: POST /api/zena/tasks → audit_log + event_record + inapp notification (5 tests, all canonical /api/zena/* paths)."
+      - id: S0.4
+        title: "Project list shows only the projects a user belongs to; the Owner still sees all (OWN-2026-024 O-8 F5 follow-up)"
+        priority: P1
+        status: proposed
+        updated_at: 2026-12-11
+        owner_decision: "QĐ-O8-F5 — owner 2026-12-11, verbatim: \"Chọn C1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 4)"
+        start_gate: "Not started. Propose as the next item after O-8 B1 is pushed (owner instruction)."
+        acceptance_criteria:
+          - "GET api/projects lists only projects the user is a team member or the PM of; the Owner (super_admin) still sees every project of its company."
+          - "Applies to every role; the list's task names follow the same rule; another company sees nothing."
+          - "No new permission and no new grant; project.view stays the route gate."
+          - "Any role that would lose projects it sees in the list today is named before the change (business-language decision if needed)."
+          - "RED/GREEN tests incl. tenant isolation and revoked permissions; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Interim exposure accepted by the owner (C1): since B1, Project Manager and Project Member see the names of all same-company projects (with task names) in the list; opening one still needs team membership. Finance, site_engineer and the Owner already saw the full list."
 
   - id: EPIC-1
     name: Process Template Engine (WorkTemplate v2)

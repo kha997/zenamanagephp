@@ -394,6 +394,12 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
         $this->assertSame($this->pm->id, DB::table('projects')->where('id', $id)->value('pm_id'), 'API create persists pm_id');
         // O-8 B1 (QĐ-O8-1c): GET api/projects needs project.view, which System Admin holds in this fixture.
         $reader = $this->actor('System Admin');
+        // OWN-2026-024 S0.4 (Owner "Chọn S0.4-A"): the list shows only the projects the reader belongs to, so it takes part.
+        DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $id, 'user_id' => (string) $reader->id,
+            'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
         $read = $this->api($reader, 'GET', '/api/projects?per_page=100'); // (GET api/projects/{id} additionally requires legacy Admin/team membership)
         $this->assertSame(200, $read->getStatusCode());
         $row = collect($read->json('data') ?? [])->firstWhere('id', $id);

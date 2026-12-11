@@ -79,6 +79,14 @@ class UatRecovery17eO8B1ProjectReadExportGatesTest extends TestCase
         return $this->withHeaders(['X-Tenant-ID' => (string) $u->tenant_id, 'Accept' => 'application/json'])->json($method, $uri, $data);
     }
 
+    /** Response body as readable text: JSON is decoded so Vietnamese names are not hidden behind \\u escapes. */
+    private function text(TestResponse $res): string
+    {
+        $decoded = json_decode((string) $res->getContent(), true);
+
+        return $decoded === null ? (string) $res->getContent() : (string) json_encode($decoded, JSON_UNESCAPED_UNICODE);
+    }
+
     private function revoke(string $role, string $code): void
     {
         DB::table('role_permission_revocations')->insert([
@@ -127,8 +135,8 @@ class UatRecovery17eO8B1ProjectReadExportGatesTest extends TestCase
             foreach (['/api/tasks/bulk/export', '/api/projects/bulk/export'] as $uri) {
                 $res = $this->hit($this->people[$role], 'POST', $uri, ['format' => 'json']);
                 $this->assertSame(403, $res->getStatusCode(), "$role POST $uri " . $res->getContent());
-                $this->assertStringNotContainsString('Dự án B1', (string) $res->getContent(), "$role $uri");
-                $this->assertStringNotContainsString('Việc B1', (string) $res->getContent(), "$role $uri");
+                $this->assertStringNotContainsString('Dự án B1', $this->text($res), "$role $uri");
+                $this->assertStringNotContainsString('Việc B1', $this->text($res), "$role $uri");
             }
         }
     }
@@ -166,9 +174,11 @@ class UatRecovery17eO8B1ProjectReadExportGatesTest extends TestCase
     {
         $pmB = $this->persona($this->b, ['Project Manager']);
         $this->assertContains($this->hit($pmB, 'GET', "/api/projects/{$this->project->id}")->getStatusCode(), [403, 404]);
-        $this->assertStringNotContainsString('Dự án B1', (string) $this->hit($pmB, 'GET', '/api/projects')->getContent());
-        $this->assertStringNotContainsString('Dự án B1', (string) $this->hit($pmB, 'POST', '/api/projects/bulk/export', ['format' => 'json'])->getContent());
-        $this->assertStringNotContainsString('Việc B1', (string) $this->hit($pmB, 'POST', '/api/tasks/bulk/export', ['format' => 'json'])->getContent());
+        // Control: the check can see the name when it is there (company A's own PM).
+        $this->assertStringContainsString('Dự án B1', $this->text($this->hit($this->people['Project Manager'], 'GET', '/api/projects')));
+        $this->assertStringNotContainsString('Dự án B1', $this->text($this->hit($pmB, 'GET', '/api/projects')));
+        $this->assertStringNotContainsString('Dự án B1', $this->text($this->hit($pmB, 'POST', '/api/projects/bulk/export', ['format' => 'json'])));
+        $this->assertStringNotContainsString('Việc B1', $this->text($this->hit($pmB, 'POST', '/api/tasks/bulk/export', ['format' => 'json'])));
     }
 
     public function test_the_routes_carry_a_permission_code_and_not_the_parameterless_gate(): void

@@ -46,8 +46,10 @@ class ProjectApiTest extends TestCase
         $user = $this->user;
 
         // Tạo test projects cho tenant của user
+        // OWN-2026-024 S0.4: the list shows only projects the user belongs to, so the user leads them.
         Project::factory()->count(3)->create([
             'tenant_id' => $user->tenant_id,
+            'pm_id' => $user->id,
         ]);
 
         // Tạo projects cho tenant khác (không được trả về)

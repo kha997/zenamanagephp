@@ -140,7 +140,8 @@ class ProjectTest extends TestCase
     public function test_get_projects(): void
     {
         // Create some test projects
-        Project::factory()->count(3)->create(['tenant_id' => $this->tenant->id]);
+        // OWN-2026-024 S0.4: the list shows only projects the user belongs to, so the user leads them.
+        Project::factory()->count(3)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]);
 
         $response = $this->apiGetTenant($this->user, (string) $this->tenant->id, '/api/projects', $this->token);
 

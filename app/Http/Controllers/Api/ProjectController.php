@@ -44,7 +44,10 @@ class ProjectController extends Controller
 
             // Apply tenant isolation
             $filters['tenant_id'] = $user->tenant_id;
-            $filters['user_id'] = $user->id; // For access control
+            unset($filters['visible_to']); // never taken from the request
+            $filters['user_id'] = $user->id;
+            // OWN-2026-024 S0.4: the list shows only the projects this user belongs to; the Owner sees the whole company.
+            $filters['visible_to'] = $user;
 
             $projects = $this->projectRepository->getAll($filters, $perPage);
 

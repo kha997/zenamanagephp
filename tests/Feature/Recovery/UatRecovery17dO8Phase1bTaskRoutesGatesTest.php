@@ -79,6 +79,14 @@ class UatRecovery17dO8Phase1bTaskRoutesGatesTest extends TestCase
         return $this->withHeaders(['X-Tenant-ID' => (string) $u->tenant_id, 'Accept' => 'application/json'])->json($method, $uri, $data);
     }
 
+    /** Response body as readable text: JSON is decoded so Vietnamese names are not hidden behind \\u escapes. */
+    private function text(TestResponse $res): string
+    {
+        $decoded = json_decode((string) $res->getContent(), true);
+
+        return $decoded === null ? (string) $res->getContent() : (string) json_encode($decoded, JSON_UNESCAPED_UNICODE);
+    }
+
     private function revoke(string $role, string $code): void
     {
         DB::table('role_permission_revocations')->insert([
@@ -205,7 +213,9 @@ class UatRecovery17dO8Phase1bTaskRoutesGatesTest extends TestCase
         $asg = $this->makeAssignment($task, $this->people['Project Member']);
         $pmB = $this->persona($this->b, ['Project Manager']);
         $this->assertContains($this->hit($pmB, 'GET', "/api/tasks/{$task->id}")->getStatusCode(), [403, 404]);
-        $this->assertStringNotContainsString('bí mật A', (string) $this->hit($pmB, 'GET', '/api/tasks')->getContent());
+        // Control: the check can see the name when it is there (company A's own PM).
+        $this->assertStringContainsString('bí mật A', $this->text($this->hit($this->people['Project Manager'], 'GET', '/api/tasks')));
+        $this->assertStringNotContainsString('bí mật A', $this->text($this->hit($pmB, 'GET', '/api/tasks')));
         $this->assertContains($this->hit($pmB, 'GET', "/api/task-assignments/{$asg}")->getStatusCode(), [403, 404]);
         $this->hit($pmB, 'PUT', "/api/tasks/{$task->id}", ['name' => 'B sửa']);
         $this->hit($pmB, 'DELETE', "/api/task-assignments/{$asg}");

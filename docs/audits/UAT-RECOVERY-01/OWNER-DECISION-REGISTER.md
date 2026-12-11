@@ -318,6 +318,14 @@ The sweep found no other registered route of this class: the 15 other implicitly
 
 **Boundaries.** Repository change only: no production or real data was read or changed, and nothing here runs `production:rbac` anywhere. The grants reach an environment only when a separately approved release runs `production:rbac` there. PR #422 stays Draft and MERGE_NO_GO; Gate 3 is not approved.
 
+**Part 3 — phase 1b: task and task-assignment routes (2026-12-11, `76a371ba0`, local only).** Authority: Owner instruction 2026-12-10 "làm tiếp các việc còn mở" (relayed) within the O-8 decision; no grant. 13 route+method pairs leave the role-name gate:
+- `api/tasks` list/show and `api/projects/{projectId}/tasks`, `api/task-assignments` list/show: `task.view` (all five canonical roles hold it).
+- `POST api/tasks`: `task.create` (the controller already required it).
+- Edit and delete of a task: `task.view` at the gate. `TaskPolicy` still decides: any assignee may edit its own task (so a site_engineer or Finance assignee keeps that), delete needs the project PM holding `task.update` or a `task.delete` holder.
+- Assignment create/change/remove: `task.assign` (`TaskPolicy::assign` already required the project PM holding it).
+
+Probed on MySQL 8.0.46 before the change: no canonical role loses an action that works today. Project Manager and Project Member, refused by name before, now reach these routes with the codes they hold. A legacy `users.role` value alone no longer opens them. Evidence: `UatRecovery17dO8Phase1bTaskRoutesGatesTest` (RED 8/9 before). Not converted, pending an Owner decision because Finance and/or site_engineer would lose working access: `GET api/projects`, `GET api/projects/{project}` (Finance has no `project.view`), `POST api/tasks/bulk/export`, `POST api/projects/bulk/export` (Finance and site_engineer export today; `work.export` is Owner and Project Manager only).
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

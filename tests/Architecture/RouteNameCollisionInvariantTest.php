@@ -85,7 +85,9 @@ final class RouteNameCollisionInvariantTest extends TestCase
         // O-9 (UAT-RECOVERY-03b): parameterless gate excluded via withoutMiddleware('rbac') and replaced by the permission
         // the controller already enforces; gatherMiddleware() still lists the raw group entry.
         'projects.destroy' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.delete'],
-        'tasks.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac'],
+        // OWN-2026-024 O-8 phase 1b: + rbac:task.create; the group's bare `rbac` is listed by gatherMiddleware() but excluded by
+        // withoutMiddleware(['rbac']) at dispatch (pinned with gatherRouteMiddleware in UatRecovery17d).
+        'tasks.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:task.create'],
         'web.projects.store' => ['web', 'auth', 'tenant.isolation'],
         'web.projects.show' => ['web', 'auth', 'tenant.isolation', 'rbac:project.view'],
         'web.projects.update' => ['web', 'auth', 'tenant.isolation', 'rbac:project.update'],

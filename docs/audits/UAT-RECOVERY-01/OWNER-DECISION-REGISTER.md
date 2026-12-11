@@ -344,6 +344,26 @@ Evidence: `UatRecovery17eO8B1ProjectReadExportGatesTest` (RED: 5 of its first 7 
 - Decision: keep B1 as built. This is an **accepted interim exposure**: same-company project and task names only, never another company's.
 - Follow-up: `docs/roadmap/backlog.yaml` S0.4. The list will show only the projects a user belongs to; the Owner still sees all. Not started; it is proposed as the next item once B1 is pushed. Repository change only; nothing reaches an environment until a separately approved release runs `production:rbac`. PR #422 stays Draft and MERGE_NO_GO.
 
+**Part 5 — S0.4: the project list shows only the user's projects (Owner decision 2026-12-12, verbatim "Chọn S0.4-A", relayed; local only).** This closes the interim exposure accepted in Part 4a.
+- `GET api/projects` now lists only the projects the user leads (PM) or takes part in (active participation; a removed one no longer counts), and only with `project.view`.
+- The company Owner (canonical Owner authority: role super_admin **and** `admin.company.manage`, never the role name alone) still sees every project of its company. Another company's projects are never listed.
+- It applies to every role. Finance and site_engineer now see only their own projects in the list. No screen of the app calls this list (checked), so no Finance feature depends on the full list, and nothing is granted.
+- The rule is the existing `DashboardProjectScope`, the same one the role dashboards use. Opening one project (`ProjectController@show`) is unchanged; it still needs team membership, even for the Owner (pre-existing, review note F9).
+
+Evidence: `UatRecovery17fS04ProjectListScopeTest` (RED 4/5 before; the Owner case already passed).
+
+Fixtures updated because they listed projects they did not belong to; each now leads or joins them, with no assertion weakened:
+- `UatRecovery04b`;
+- `ProjectTest`;
+- `Api/ProjectApiTest`;
+- `TwoTenantIsolationEvidenceTest`.
+
+Test-strength fix: the "nothing leaked" checks in `UatRecovery17d`/`17e` compared raw JSON text. Vietnamese names are `\u`-escaped in JSON, so those checks could not fail. They now compare decoded JSON, each with a positive control.
+
+Also fixed: a CI flake in `UatRecovery17TaskUpdateAssignAuthorityTest`, seen on `ff29d3454`. The task factory's random progress hit 100% with status in_progress, so validation refused the update (422). Reproduced, then pinned at 40%. 13 other test files create tasks with the same random-progress pattern; they are a follow-up if any of them updates such a task through validation.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

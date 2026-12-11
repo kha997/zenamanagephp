@@ -456,7 +456,8 @@ Route::group([], function () {
             */
 
             Route::prefix('projects/{projectId}')->group(function () {
-                Route::get('tasks', [TaskController::class, 'index']);
+                Route::get('tasks', [TaskController::class, 'index'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:task.view'); // O-8 phase 1b
 
                 // Project-specific baselines
                 Route::apiResource('baselines', BaselineController::class)
@@ -588,8 +589,17 @@ Route::group([], function () {
             | Task Management Routes
             |--------------------------------------------------------------------------
             */
-            Route::apiResource('tasks', TaskController::class);
-            Route::apiResource('task-assignments', TaskAssignmentController::class);
+            // OWN-2026-024 O-8 phase 1b: canonical, revocable codes instead of the parameterless role-name gate. Edit/delete of a
+            // task stay on task.view at the gate because TaskPolicy lets any assignee edit its own task (no code needed there) and
+            // decides delete itself; assignment writes need task.assign, which TaskPolicy::assign already requires.
+            Route::apiResource('tasks', TaskController::class)
+                ->withoutMiddleware(['rbac'])
+                ->middlewareFor(['index', 'show', 'update', 'destroy'], 'rbac:task.view')
+                ->middlewareFor('store', 'rbac:task.create');
+            Route::apiResource('task-assignments', TaskAssignmentController::class)
+                ->withoutMiddleware(['rbac'])
+                ->middlewareFor(['index', 'show'], 'rbac:task.view')
+                ->middlewareFor(['store', 'update', 'destroy'], 'rbac:task.assign');
 
             // Task-specific routes
             Route::prefix('tasks')->group(function () {

@@ -78,7 +78,7 @@ final class RouteNameCollisionInvariantTest extends TestCase
         // O-9 (UAT-RECOVERY-03b): parameterless gate excluded via withoutMiddleware('rbac') and replaced by the permission
         // the controller already enforces; gatherMiddleware() still lists the raw group entry.
         'projects.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.create'],
-        'projects.show' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac'],
+        'projects.show' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.view'], // O-8 B1 (QĐ-O8-1c)
         // O-9 (UAT-RECOVERY-03b): parameterless gate excluded via withoutMiddleware('rbac') and replaced by the permission
         // the controller already enforces; gatherMiddleware() still lists the raw group entry.
         'projects.update' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.update'],

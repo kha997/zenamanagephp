@@ -266,7 +266,8 @@ class UatRecovery01IdentityRbacTest extends TestCase
     {
         $pm = $this->staff('Project Manager', null, ['role' => 'project_manager']);
         $headers = $this->api($pm);
-        $this->assertSame(200, $this->withHeaders($headers)->getJson('/api/projects')->getStatusCode(), 'legacy project_manager value satisfies the generic gate');
+        // O-8 B1 (QĐ-O8-1c) moved GET api/projects to rbac:project.view; api/v1/accessibility/help is still on the generic gate only (measured; api/projects/statistics is shadowed by api/projects/{project}); move this probe if that route migrates.
+        $this->assertSame(200, $this->withHeaders($headers)->getJson('/api/v1/accessibility/help')->getStatusCode(), 'legacy project_manager value satisfies the generic gate');
 
         $pm2 = $this->staff('Project Manager', null, ['role' => 'pm']);
         $project = $this->project(null, ['pm_id' => $pm2->id]);

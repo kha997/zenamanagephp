@@ -132,7 +132,10 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
         return $this->withHeaders(['X-Tenant-ID' => (string) $u->tenant_id])->json($m, $uri, $d);
     }
 
-    /** Legacy-valued copies so the actor also passes the (unchanged, O-8) parameterless gate on legacy routes. */
+    /**
+     * Legacy-valued copies so the actor also passes the parameterless gate on routes still behind it. Since O-8 phase 1b
+     * `api/tasks` (including `POST api/tasks`) is gated by permission codes instead, so the legacy value does not matter there.
+     */
     private function gated(string $seededRole, string $legacy, ?Tenant $tenant = null, ?Project $pmOf = null): User
     {
         $u = $this->actor($seededRole, $legacy, $tenant);
@@ -389,7 +392,8 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
         $this->assertSame(201, $res->getStatusCode());
         $id = DB::table('projects')->where('name', 'S4b project')->value('id');
         $this->assertSame($this->pm->id, DB::table('projects')->where('id', $id)->value('pm_id'), 'API create persists pm_id');
-        $reader = $this->actor('Project Manager', 'project_manager'); // legacy value only to pass the parameterless gate of the read endpoints
+        // O-8 B1 (QĐ-O8-1c): GET api/projects needs project.view, which System Admin holds in this fixture.
+        $reader = $this->actor('System Admin');
         $read = $this->api($reader, 'GET', '/api/projects?per_page=100'); // (GET api/projects/{id} additionally requires legacy Admin/team membership)
         $this->assertSame(200, $read->getStatusCode());
         $row = collect($read->json('data') ?? [])->firstWhere('id', $id);

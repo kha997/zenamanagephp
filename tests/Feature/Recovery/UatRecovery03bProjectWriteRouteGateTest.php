@@ -133,7 +133,9 @@ class UatRecovery03bProjectWriteRouteGateTest extends TestCase
         }
         // Read routes keep the parameterless gate (O-8): exactly as before.
         // OWN-2026-024 O-8 phase 1b moved `GET api/projects/{projectId}/tasks` to `rbac:task.view` (pinned in UatRecovery17d).
-        foreach ([['GET', 'api/projects'], ['GET', 'api/projects/{project}'], ['GET', 'api/projects/statistics'], ['GET', 'api/projects/dropdown']] as [$m, $uri]) {
+        // O-8 B1 (Owner QĐ-O8-1c "Chọn B1") moved `GET api/projects` and `GET api/projects/{project}` to `rbac:project.view`
+        // (pinned in UatRecovery17e).
+        foreach ([['GET', 'api/projects/statistics'], ['GET', 'api/projects/dropdown']] as [$m, $uri]) {
             $route = collect(Route::getRoutes()->getRoutes())->first(fn ($r) => in_array($m, $r->methods(), true) && $r->uri() === $uri);
             $this->assertNotNull($route, "{$m} {$uri}");
             $generic = array_filter(app('router')->gatherRouteMiddleware($route), fn ($x) => is_string($x) && (preg_match('/RoleBasedAccessControlMiddleware$/', $x) || $x === 'rbac'));
@@ -244,8 +246,9 @@ class UatRecovery03bProjectWriteRouteGateTest extends TestCase
     #[Group('uat-recovery-03b-guard')]
     public function test_read_routes_keep_the_parameterless_gate_semantics(): void
     {
-        $this->assertSame(403, $this->call_as($this->actor('Project Manager'), 'GET', '/api/projects')->getStatusCode(), 'DB-only PM still denied on reads (O-8)');
-        $this->assertSame(403, $this->call_as($this->actor('System Admin'), 'GET', '/api/projects')->getStatusCode());
-        $this->assertSame(200, $this->call_as($this->actor('Project Member', 'team_member'), 'GET', '/api/projects')->getStatusCode(), 'legacy-valued Member read unchanged');
+        // O-8 B1 (QĐ-O8-1c) moved GET api/projects to rbac:project.view (UatRecovery17e); api/v1/accessibility/help is still on the generic gate only (measured; api/projects/statistics is shadowed by api/projects/{project}); move this probe if that route migrates.
+        $this->assertSame(403, $this->call_as($this->actor('Project Manager'), 'GET', '/api/v1/accessibility/help')->getStatusCode(), 'DB-only PM still denied on reads (O-8)');
+        $this->assertSame(403, $this->call_as($this->actor('System Admin'), 'GET', '/api/v1/accessibility/help')->getStatusCode());
+        $this->assertSame(200, $this->call_as($this->actor('Project Member', 'team_member'), 'GET', '/api/v1/accessibility/help')->getStatusCode(), 'legacy-valued Member read unchanged');
     }
 }

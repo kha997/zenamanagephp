@@ -373,8 +373,9 @@ class UatRecovery07cO17hH2bTest extends TestCase
             $counts[$name] = Role::query()->where('name', $name)->firstOrFail()->permissions()->count();
         }
         // O-8 phase 1 (Owner "Chọn A", 2026-12-10): super_admin +2 (interaction_log.read/approve), site_engineer +3
-        // (interaction_log.read/create, notification.read); Owner "Đồng ý A1": Finance +1 (notification.read).
-        $this->assertSame(['super_admin' => 225, 'Project Manager' => 67, 'Project Member' => 27, 'Finance' => 16, 'site_engineer' => 21], $counts);
+        // (interaction_log.read/create, notification.read); Owner "Đồng ý A1": Finance +1 (notification.read);
+        // Owner "Chọn B1" (QĐ-O8-1c): Finance +1 (project.view).
+        $this->assertSame(['super_admin' => 225, 'Project Manager' => 67, 'Project Member' => 27, 'Finance' => 17, 'site_engineer' => 21], $counts);
         $this->assertSame(0, DB::table('role_permission_revocations')->count(), 'no revocation exists unless deliberately made');
         $this->assertSame(['seed'], DB::table('role_permissions')->whereNotNull('grant_source')->distinct()->pluck('grant_source')->all());
 

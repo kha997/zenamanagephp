@@ -359,7 +359,8 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
         ];
         foreach ($cases as $label => [$user, $expected]) {
             $headers = $this->api($user);
-            $this->assertSame($expected, $this->withHeaders($headers)->getJson('/api/projects')->getStatusCode(), $label);
+            // O-8 B1 (QĐ-O8-1c) moved GET api/projects to rbac:project.view; api/v1/accessibility/help is still on the generic gate only (measured; api/projects/statistics is shadowed by api/projects/{project}); move this probe if that route migrates.
+            $this->assertSame($expected, $this->withHeaders($headers)->getJson('/api/v1/accessibility/help')->getStatusCode(), $label);
         }
     }
 

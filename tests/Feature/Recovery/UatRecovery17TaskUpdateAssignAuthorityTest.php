@@ -67,7 +67,8 @@ class UatRecovery17TaskUpdateAssignAuthorityTest extends TestCase
         $this->addParticipant($this->project, $this->owner);
         $this->task = Task::factory()->create([
             'tenant_id' => $this->a->id, 'project_id' => $this->project->id, 'name' => 'Vẽ mặt đứng', 'title' => 'Vẽ mặt đứng',
-            'status' => 'in_progress', 'created_by' => $this->pm->id, 'assigned_to' => $this->staff->id,
+            'status' => 'in_progress', 'progress_percent' => 40, // fixed: the factory's random 0..100 hit 100 in CI (422, 100% must be completed)
+            'created_by' => $this->pm->id, 'assigned_to' => $this->staff->id,
         ]);
         DB::table('task_assignments')->insert([
             'id' => (string) Str::ulid(), 'tenant_id' => (string) $this->a->id, 'task_id' => (string) $this->task->id,

@@ -123,9 +123,10 @@ class UatRecovery17fS04ProjectListScopeTest extends TestCase
             // Decoded, so Vietnamese names are compared as text and not as \u escapes.
             $body = (string) json_encode($this->hit($this->people[$role], '/api/projects?per_page=100')->json(), JSON_UNESCAPED_UNICODE);
             $this->assertStringContainsString('Dự án Chung', $body, "$role sees its own project (control)");
-            foreach (['Riêng', 'Đã rời', 'B'] as $hidden) {
+            foreach (['Riêng', 'Đã rời', 'Công ty B'] as $hidden) {
                 $this->assertStringNotContainsString("Dự án $hidden", $body, "$role sees project $hidden");
-                $this->assertStringNotContainsString("Việc của $hidden", $body, "$role sees a task of project $hidden");
+                $task = $hidden === 'Công ty B' ? 'B' : $hidden;
+                $this->assertStringNotContainsString("Việc của $task", $body, "$role sees a task of project $hidden");
             }
         }
     }

@@ -82,14 +82,15 @@ epics:
           - "Pipeline runs synchronously post-commit; errors are caught and logged without failing the HTTP response."
           - "Proven event path: POST /api/zena/tasks → audit_log + event_record + inapp notification (5 tests, all canonical /api/zena/* paths)."
       - id: S0.4
-        title: "Project list shows only the projects a user belongs to; the Owner still sees all (OWN-2026-024 O-8 F5 follow-up)"
+        title: "Project list API (GET api/projects, api/zena/projects) shows only the projects a user belongs to; the Owner still sees all (OWN-2026-024 O-8 F5 follow-up)"
         priority: P1
         status: accepted
         updated_at: 2026-12-12
         owner_decision: "QĐ-O8-F5 — owner 2026-12-11, verbatim: \"Chọn C1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 4a); scope \"Chọn S0.4-A\" 2026-12-12 (Part 5)"
         start_gate: "Owner approved S0.4-A on 2026-12-12 (relayed). Implemented locally on local/own024-s04-project-list; independent review and owner push approval pending."
         acceptance_criteria:
-          - "GET api/projects lists only projects the user is a team member or the PM of; the Owner (super_admin) still sees every project of its company."
+          - "GET api/projects (and its alias GET api/zena/projects) lists only projects the user is a team member or the PM of; the Owner (super_admin) still sees every project of its company."
+          - "Scope is the API list only; the app pages /app/projects and /app/tasks are unchanged (separate Owner decision, proposed S0.5)."
           - "Applies to every role; the list's task names follow the same rule; another company sees nothing."
           - "No new permission and no new grant; project.view stays the route gate."
           - "Any role that would lose projects it sees in the list today is named before the change (business-language decision if needed)."

@@ -373,7 +373,7 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **Assigned tasks (Owner decision 2026-12-12, verbatim "Chọn T1", relayed).** The independent review (F2, reproduced on MySQL) found that, with W1 alone, some assignees would lose their own task from `/app/tasks`:
   - a former PM who is still the assignee after a PM hand-over;
   - a user given a secondary assignment through `Api\TaskAssignmentController@store`, which checks only the company.
-  With T1, `/app/tasks` also lists any task assigned to the user, by `tasks.assigned_to`, `tasks.assignee_id` or a `task_assignments` row, even in a project the user no longer leads or takes part in. Only that task appears, not the project's other tasks. The Projects page is not widened by T1. Evidence: `UatRecovery17g` T1 test (RED before T1: the former PM's own task was missing).
+  With T1, `/app/tasks` also lists any task assigned to the user, by `tasks.assigned_to`, `tasks.assignee_id` or a `task_assignments` row with role `assignee` (not reviewer or observer, as in `TaskPolicy`), even in a project the user no longer leads or takes part in. Through T1 a user also still sees its own task in a soft-deleted project, which the Owner's list does not show (final review N-4). Only that task appears, not the project's other tasks. The Projects page is not widened by T1. Evidence: `UatRecovery17g` T1 test (RED before T1: the former PM's own task was missing).
 - **Not covered by W1 (review F1):** these still show other projects of the company to any user who reaches them. Limiting them would be a separate Owner decision (suggested S0.6):
   - `/app/dashboard` (the 5 most recently updated projects);
   - `/app/workload` (open tasks with project names);

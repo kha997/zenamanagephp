@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
+use Tests\Traits\TenantUserFactoryTrait;
 
 /**
  * UAT RECOVERY 01 — identity / RBAC / project isolation evidence.
@@ -37,6 +38,7 @@ use Tests\TestCase;
 class UatRecovery01IdentityRbacTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantUserFactoryTrait;
 
     private Tenant $tenantA;
 
@@ -284,17 +286,23 @@ class UatRecovery01IdentityRbacTest extends TestCase
 
     // ============================================== CHARACTERIZATION (current behaviour)
 
-    /** OWNER DECISION O-3: project visibility. ProjectPolicy::view is tenant+permission only. */
+    /**
+     * OWNER DECISION O-3: project visibility. ProjectPolicy::view is tenant+permission only.
+     * OWN-2026-024 S0.5 (Owner "Chọn W1", 2026-12-12): the Tasks page (and Projects page) now need project.view and list only
+     * the projects the user leads or takes part in. A same-tenant non-member holding project.view still opens the project page
+     * (unchanged), but no longer sees that project's tasks in the Tasks list. Name kept: 00-decision-package.md cites it.
+     */
     #[Group('uat-recovery-01-char')]
     public function test_CHAR_same_tenant_non_member_can_read_project_and_task_list(): void
     {
         $project = $this->project();
         $seen = $this->task($project);
         $outsider = $this->staff('Project Member');
+        $this->grantThroughTestRole($outsider, ['project.view'], 's05-project-reader-fixture');
         $this->assertSame(0, DB::table('project_team_members')->where('project_id', $project->id)->count());
 
         $this->actingAs($outsider)->get("/app/projects/{$project->id}")->assertOk();
-        $this->actingAs($outsider)->get('/app/tasks')->assertOk()->assertSee($seen->name);
+        $this->actingAs($outsider)->get('/app/tasks')->assertOk()->assertDontSee($seen->name);
     }
 
     /** Regression guard (PASS today): cross-tenant read AND mutation denied, no state change. */

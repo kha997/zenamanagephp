@@ -56,8 +56,10 @@ class AppController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): only the projects this user leads or takes part in; the Owner sees all.
         $projects = Project::query()
             ->where('tenant_id', $tenantId)
+            ->whereIn('id', \App\Support\DashboardProjectScope::ids(Auth::user()))
             ->with('latestBaseline')
             ->orderByDesc('updated_at')
             ->get(['id', 'tenant_id', 'name', 'code', 'status', 'progress', 'start_date', 'end_date', 'budget_total']);
@@ -81,8 +83,10 @@ class AppController extends Controller
             $assignedTo = '';
         }
 
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): only tasks of the projects this user leads or takes part in; the Owner sees all.
         $tasksQuery = Task::query()
             ->where('tenant_id', $tenantId)
+            ->whereIn('project_id', \App\Support\DashboardProjectScope::ids(Auth::user()))
             ->with(['project:id,tenant_id,name,code', 'assignee:id,name'])
             ->orderByDesc('updated_at')
             ->limit(200);

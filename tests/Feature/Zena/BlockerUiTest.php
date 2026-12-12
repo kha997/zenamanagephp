@@ -40,10 +40,11 @@ class BlockerUiTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['task.view', 'task.update', 'design-item.view', 'design-item.manage']
+            ['task.view', 'task.update', 'design-item.view', 'design-item.manage', 'project.view'] // S0.5: Tasks page needs project.view
         );
 
-        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id]);
+        // S0.5 (Owner "Chọn W1"): the Tasks page lists tasks of projects the user leads or takes part in.
+        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id, 'pm_id' => (string) $this->user->id]);
 
         $this->task = Task::query()->create([
             'tenant_id' => (string) $this->tenant->id,

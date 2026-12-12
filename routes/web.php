@@ -356,7 +356,8 @@ Route::prefix('admin')->name('admin-')->middleware(['auth', 'tenant.isolation', 
 Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\Web\AppController::class, 'dashboard'])->name('dashboard');
 
-    Route::get('/projects', [App\Http\Controllers\Web\AppController::class, 'projects'])->name('projects');
+    // OWN-2026-024 S0.5 (Owner "Chọn W1"): the Projects and Tasks pages need project.view and show only the user's projects.
+    Route::get('/projects', [App\Http\Controllers\Web\AppController::class, 'projects'])->middleware('rbac:project.view')->name('projects');
     Route::get('/projects/create', [App\Http\Controllers\Web\ProjectController::class, 'create'])->name('projects.create');
     // Web store/update delegate sang Api\ProjectController (business logic ở API)
     Route::post('/projects', [App\Http\Controllers\Web\ProjectController::class, 'store'])->middleware('rbac:project.create')->name('projects.store');
@@ -428,7 +429,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->gr
     Route::get('/calendar', [App\Http\Controllers\Web\AppController::class, 'calendar'])->name('calendar');
 
     // Tasks Routes
-    Route::get('/tasks', [App\Http\Controllers\Web\AppController::class, 'tasks'])->name('tasks');
+    Route::get('/tasks', [App\Http\Controllers\Web\AppController::class, 'tasks'])->middleware('rbac:project.view')->name('tasks'); // OWN-2026-024 S0.5
     Route::get('/workload', [App\Http\Controllers\Web\WorkloadPageController::class, 'index'])->middleware('rbac:task.view')->name('workload.index');
     Route::get('/my-work', [App\Http\Controllers\Web\WorkloadPageController::class, 'myWork'])->middleware('rbac:task.view')->name('my-work.index');
     // GAP-112: time logging per task (own entries; review / report scope checked in the services).

@@ -34,11 +34,13 @@ class WorkloadPageTest extends TestCase
         $this->app['router']->aliasMiddleware('rbac', RoleBasedAccessControlMiddleware::class);
 
         $this->tenant = Tenant::factory()->create();
-        $this->viewer = $this->createTenantUser($this->tenant, [], ['admin'], ['task.view']);
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): /app/projects and /app/tasks need project.view and list only the user's projects.
+        $this->viewer = $this->createTenantUser($this->tenant, [], ['admin'], ['task.view', 'project.view']);
         $this->worker = $this->createTenantUser($this->tenant, ['name' => 'Kiến Trúc Sư A'], ['member'], []);
 
         $this->project = Project::factory()->create([
             'tenant_id' => (string) $this->tenant->id,
+            'pm_id' => (string) $this->viewer->id, // S0.5: the Tasks page lists tasks of projects the viewer leads
         ]);
     }
 

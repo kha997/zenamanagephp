@@ -343,7 +343,7 @@ class OperatorPlatformUiTest extends TestCase
     {
         $viewer = $this->createTenantUser($this->tenant, [
             'role' => 'viewer',
-        ], ['viewer'], ['task.view', 'project.read']);
+        ], ['viewer'], ['task.view', 'project.read', 'project.view']); // S0.5: the Tasks page (session priming) needs project.view
 
         // createTenantUser tự gắn project.write mặc định — viewer không được có
         $writePermission = \App\Models\Permission::query()->where('name', 'project.write')->first();

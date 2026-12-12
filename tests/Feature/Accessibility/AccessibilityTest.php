@@ -36,6 +36,8 @@ class AccessibilityTest extends TestCase
             'role' => 'project_manager',
         ]);
 
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): /app/projects and /app/tasks need project.view and list only the user's projects.
+        $this->grantThroughTestRole($this->user, ['project.view'], 's05-page-reader-fixture');
         $this->actingAs($this->user);
         $this->sessionTenantData = ['tenant_id' => (string) $this->tenant->id];
     }

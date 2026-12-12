@@ -64,6 +64,22 @@ class ButtonAuthorizationTest extends TestCase
         // suite expects to reach /app/team (super_admin/admin/pm); designer/
         // engineer/guest are deliberately left without it so their existing
         // "team access should be denied" assertions keep holding.
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): /app/projects and /app/tasks need project.view; the legacy role string alone
+        // no longer opens them. Every persona here is expected to reach those pages, so each holds project.view through a
+        // test-owned role (nothing else).
+        $projectViewPermission = Permission::firstOrCreate(
+            ['code' => 'project.view'],
+            ['name' => 'project.view', 'module' => 'project', 'action' => 'view']
+        );
+        $projectReader = Role::firstOrCreate(
+            ['name' => 'Button Auth Test project reader ' . uniqid()],
+            ['scope' => 'tenant', 'allow_override' => false, 'is_active' => true]
+        );
+        $projectReader->permissions()->syncWithoutDetaching($projectViewPermission->id);
+        foreach ($this->users as $user) {
+            $user->roles()->syncWithoutDetaching($projectReader->id);
+        }
+
         $teamViewPermission = Permission::firstOrCreate(
             ['code' => 'team.view'],
             ['name' => 'team.view', 'module' => 'team', 'action' => 'view']

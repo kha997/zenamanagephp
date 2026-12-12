@@ -110,7 +110,8 @@ epics:
           - "Both pages need project.view; no new grant; a legacy users.role value alone opens nothing."
           - "RED/GREEN tests incl. tenant isolation; MySQL 8.0.46 Recovery and SQLite suites; independent review."
         notes:
-          - "Not covered: /app/calendar still shows tasks of every company project (separate Owner decision if wanted)."
+          - "Not covered (review F1): /app/dashboard, /app/workload, /operator/schedule, /operator/search and /app/calendar still show other company projects; suggested S0.6 (separate Owner decision)."
+          - "Known gap (review F2): a former PM still assigned, or a secondary assignee outside the project, no longer sees that task on /app/tasks; Owner decision T1/T2/T3 pending."
 
   - id: EPIC-1
     name: Process Template Engine (WorkTemplate v2)

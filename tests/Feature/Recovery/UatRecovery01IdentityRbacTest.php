@@ -303,6 +303,13 @@ class UatRecovery01IdentityRbacTest extends TestCase
 
         $this->actingAs($outsider)->get("/app/projects/{$project->id}")->assertOk();
         $this->actingAs($outsider)->get('/app/tasks')->assertOk()->assertDontSee($seen->name);
+
+        // Control: once the same user takes part in the project, the task is listed.
+        DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $project->id, 'user_id' => (string) $outsider->id,
+            'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($outsider)->get('/app/tasks')->assertOk()->assertSee($seen->name);
     }
 
     /** Regression guard (PASS today): cross-tenant read AND mutation denied, no state change. */

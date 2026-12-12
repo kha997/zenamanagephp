@@ -365,12 +365,22 @@ Also fixed: a CI flake in `UatRecovery17TaskUpdateAssignAuthorityTest`, seen on 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 6 — S0.5: the app's Projects and Tasks pages show only the user's projects (Owner decision 2026-12-12, verbatim "Chọn W1", relayed; local only).** This makes S0.4's rule true on the pages staff actually use.
+**Part 6 — S0.5: the app's Projects and Tasks pages show only the user's projects (Owner decision 2026-12-12, verbatim "Chọn W1", relayed; local only).** It applies S0.4's rule to these two pages only.
 - `/app/projects` lists only the projects the user leads (PM) or takes part in (active participation). `/app/tasks` lists only tasks of those projects, and the project names it shows follow the same rule. The rule is the same `DashboardProjectScope` as S0.4 and the dashboards.
-- The company Owner (canonical Owner authority: super_admin **and** `admin.company.manage`) still sees every project and task of its company. Another company's data never appears.
+- The company Owner (canonical Owner authority: super_admin **and** `admin.company.manage`) still sees every live project of its company and its tasks; tasks of a soft-deleted project no longer appear on `/app/tasks` (review F4). Another company's data never appears.
 - Both pages now need `project.view`; before, they needed only a signed-in user of the company. All five canonical roles hold `project.view` (Finance since B1), so no canonical role loses the pages. A legacy `users.role` value alone no longer opens them (O-8). A refused browser visit is sent back with an error message.
-- No grant. Someone can be assigned a task only if they are the project's PM or an active participant (`TaskCreationAuthority::eligibleAssignee`), so no current assignee loses their own task from the Tasks page.
-- **Not covered by W1:** the Calendar page `/app/calendar` still shows tasks (with project names) from every project of the company. Limiting it would be a separate Owner decision.
+- No grant.
+- **Known gap (independent review F2, reproduced on MySQL):** some assignees lose their own task from `/app/tasks`, though they can still open it by its link:
+  - a former PM who is still the assignee after a PM hand-over (My Work still shows it);
+  - a user given a secondary assignment through `Api\TaskAssignmentController@store`, which checks only the company; such a user may be in no project.
+  An Owner decision (T1 / T2 / T3) was requested on 2026-12-12 and is pending.
+- **Not covered by W1 (review F1):** these still show other projects of the company to any user who reaches them. Limiting them would be a separate Owner decision (suggested S0.6):
+  - `/app/dashboard` (the 5 most recently updated projects);
+  - `/app/workload` (open tasks with project names);
+  - `/operator/schedule` (project selector, and tasks with `?project_id=`);
+  - `/operator/search`;
+  - `/app/calendar`.
+  Opening any project by its address (`/app/projects/{project}`, rule O-3) is also unchanged, on purpose.
 
 Evidence: `UatRecovery17gS05AppProjectsTasksPagesScopeTest` (RED 5/6 before; the Owner case already passed).
 
@@ -382,6 +392,8 @@ Tests updated on purpose:
   - `WorkloadPageTest`;
   - `BlockerUiTest`;
   - `OperatorPlatformUiTest`.
+- `ButtonAuthorizationTest`: its six legacy-role personas hold `project.view` through a test-owned role.
+- `OperatorNavigationTest`: its "baseline route" example moves from `app.tasks` to `app.calendar`, because `app.projects` and `app.tasks` left `OperatorNavigationComposer::KNOWN_BASELINE_ROUTES` (they now carry `rbac:project.view`, so the menu shows them only to holders of that code).
 - No assertion was weakened.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.

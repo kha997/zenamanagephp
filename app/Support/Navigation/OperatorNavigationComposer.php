@@ -28,8 +28,7 @@ class OperatorNavigationComposer
         'app.dashboard',
         'operator.material-requests.index',
         'operator.receipts.index',
-        'app.projects',
-        'app.tasks',
+        // OWN-2026-024 S0.5: app.projects and app.tasks now carry rbac:project.view, so they are no longer baseline routes.
         'app.calendar',
         'operator.api-tokens.index',
     ];

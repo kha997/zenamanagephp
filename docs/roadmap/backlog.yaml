@@ -90,13 +90,27 @@ epics:
         start_gate: "Owner approved S0.4-A on 2026-12-12 (relayed). Implemented locally on local/own024-s04-project-list; independent review and owner push approval pending."
         acceptance_criteria:
           - "GET api/projects (and its alias GET api/zena/projects) lists only projects the user is a team member or the PM of; the Owner (super_admin) still sees every project of its company."
-          - "Scope is the API list only; the app pages /app/projects and /app/tasks are unchanged (separate Owner decision, proposed S0.5)."
+          - "Scope is the API list only; the app pages /app/projects and /app/tasks are covered by S0.5 (Owner \"Chọn W1\")."
           - "Applies to every role; the list's task names follow the same rule; another company sees nothing."
           - "No new permission and no new grant; project.view stays the route gate."
           - "Any role that would lose projects it sees in the list today is named before the change (business-language decision if needed)."
           - "RED/GREEN tests incl. tenant isolation and revoked permissions; MySQL 8.0.46 Recovery and SQLite suites; independent review."
         notes:
           - "Interim exposure accepted by the owner (C1): since B1, Project Manager and Project Member see the names of all same-company projects (with task names) in the list; opening one still needs team membership. Finance, site_engineer and the Owner already saw the full list."
+
+      - id: S0.5
+        title: "App Projects page and Tasks page show only the user's projects; the Owner still sees all (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-12
+        owner_decision: "S0.5 — owner 2026-12-12, verbatim: \"Chọn W1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 6)"
+        start_gate: "Implemented locally on local/own024-s05-app-pages (on top of S0.4); independent review and owner push approval pending."
+        acceptance_criteria:
+          - "/app/projects lists only projects the user leads or takes part in; /app/tasks lists only tasks of those projects; the Owner sees every project and task of its company."
+          - "Both pages need project.view; no new grant; a legacy users.role value alone opens nothing."
+          - "RED/GREEN tests incl. tenant isolation; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Not covered: /app/calendar still shows tasks of every company project (separate Owner decision if wanted)."
 
   - id: EPIC-1
     name: Process Template Engine (WorkTemplate v2)

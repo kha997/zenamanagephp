@@ -345,7 +345,7 @@ Evidence: `UatRecovery17eO8B1ProjectReadExportGatesTest` (RED: 5 of its first 7 
 - Follow-up: `docs/roadmap/backlog.yaml` S0.4. The list will show only the projects a user belongs to; the Owner still sees all. Not started; it is proposed as the next item once B1 is pushed. Repository change only; nothing reaches an environment until a separately approved release runs `production:rbac`. PR #422 stays Draft and MERGE_NO_GO.
 
 **Part 5 — S0.4: the project list API shows only the user's projects (Owner decision 2026-12-12, verbatim "Chọn S0.4-A", relayed; local only).** This closes the interim exposure accepted in Part 4a, which was about this API list.
-- **Scope, stated plainly:** only the project list API changes, `GET api/projects` and its alias `GET api/zena/projects` (same controller method). The app's own pages are **unchanged**: the Projects page `/app/projects` still lists every project of the company to every signed-in user, and the Tasks page `/app/tasks` still shows tasks with project names from every project. Limiting those pages is a separate Owner decision (proposed as S0.5, found by the independent review, F1).
+- **Scope, stated plainly:** only the project list API changes, `GET api/projects` and its alias `GET api/zena/projects` (same controller method). The app's own pages are **unchanged**: the Projects page `/app/projects` still lists every project of the company to every signed-in user, and the Tasks page `/app/tasks` still shows tasks with project names from every project. Limiting those pages was a separate Owner decision (found by the independent review, F1); see Part 6 (S0.5, "Chọn W1").
 - The API list now shows only the projects the user leads (PM) or takes part in (active participation; a removed one no longer counts), and only with `project.view`.
 - The company Owner (canonical Owner authority: role super_admin **and** `admin.company.manage`, never the role name alone) still sees every project of its company. Another company's projects are never listed.
 - It applies to every role: in this API list, Finance and site_engineer now see only their own projects. No page of the app calls this API (checked), so no Finance feature depends on its full list, and nothing is granted.
@@ -362,6 +362,27 @@ Fixtures updated because they listed projects they did not belong to; each now l
 Test-strength fix: the "nothing leaked" checks in `UatRecovery17d`/`17e` compared raw JSON text. Vietnamese names are `\u`-escaped in JSON, so those checks could not fail. They now compare decoded JSON, each with a positive control.
 
 Also fixed: a CI flake in `UatRecovery17TaskUpdateAssignAuthorityTest`, seen on `ff29d3454`. The task factory's random progress hit 100% with status in_progress, so validation refused the update (422). Reproduced, then pinned at 40%. 13 other test files in `tests/Feature/Recovery` create tasks with the same random-progress pattern; they are a follow-up if any of them updates such a task through validation.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 6 — S0.5: the app's Projects and Tasks pages show only the user's projects (Owner decision 2026-12-12, verbatim "Chọn W1", relayed; local only).** This makes S0.4's rule true on the pages staff actually use.
+- `/app/projects` lists only the projects the user leads (PM) or takes part in (active participation). `/app/tasks` lists only tasks of those projects, and the project names it shows follow the same rule. The rule is the same `DashboardProjectScope` as S0.4 and the dashboards.
+- The company Owner (canonical Owner authority: super_admin **and** `admin.company.manage`) still sees every project and task of its company. Another company's data never appears.
+- Both pages now need `project.view`; before, they needed only a signed-in user of the company. All five canonical roles hold `project.view` (Finance since B1), so no canonical role loses the pages. A legacy `users.role` value alone no longer opens them (O-8). A refused browser visit is sent back with an error message.
+- No grant. Someone can be assigned a task only if they are the project's PM or an active participant (`TaskCreationAuthority::eligibleAssignee`), so no current assignee loses their own task from the Tasks page.
+- **Not covered by W1:** the Calendar page `/app/calendar` still shows tasks (with project names) from every project of the company. Limiting it would be a separate Owner decision.
+
+Evidence: `UatRecovery17gS05AppProjectsTasksPagesScopeTest` (RED 5/6 before; the Owner case already passed).
+
+Tests updated on purpose:
+- `UatRecovery01` `test_CHAR_same_tenant_non_member_can_read_project_and_task_list` pinned the old O-3 behaviour. It now asserts the W1 rule: the non-member, holding `project.view`, still opens the project page (unchanged) but no longer sees that project's tasks in the Tasks list. Its name is kept because `00-decision-package.md` cites it.
+- Fixtures that opened these pages without `project.view` now hold it through a test-owned role, and lead the project where they check a task on the page:
+  - `AccessibilityTest`;
+  - `RouteOwnershipReconciliationTest`;
+  - `WorkloadPageTest`;
+  - `BlockerUiTest`;
+  - `OperatorPlatformUiTest`.
+- No assertion was weakened.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -35,6 +35,64 @@
         @endif
     </x-ui.card>
 
+    {{-- OWN-2026-024 Design Pilot v0.1 — giao việc (UAT step 5) --}}
+    <x-ui.card title="Người phụ trách">
+        @if (session('status'))
+            <p class="mb-3 text-sm text-emerald-700" role="status">{{ session('status') }}</p>
+        @endif
+        <p class="text-sm text-slate-700" data-task-assignee>
+            @if ($assignee)
+                <span class="font-medium text-slate-900">{{ $assignee->name }}</span>
+                <span class="text-slate-500">({{ $assignee->email }})</span>
+            @else
+                <span class="text-slate-500">Chưa giao cho ai.</span>
+            @endif
+        </p>
+
+        @if ($canAssign)
+            @if ($assigneeCandidates->isEmpty())
+                <p class="mt-3 text-sm text-amber-700">Dự án chưa có thành viên. Thêm nhân viên vào dự án trước khi giao việc.</p>
+            @else
+                <form method="POST" action="{{ route('app.tasks.assignee.update', $task->id) }}" class="mt-3 flex flex-wrap items-end gap-3" data-task-assign-form>
+                    @csrf
+                    <div class="operator-field min-w-56 flex-1">
+                        <label for="assignee_id">{{ $assignee ? 'Giao lại cho' : 'Giao cho' }}</label>
+                        <select id="assignee_id" name="assignee_id" class="operator-select" required>
+                            <option value="">-- Chọn người phụ trách --</option>
+                            @foreach ($assigneeCandidates as $candidate)
+                                <option value="{{ $candidate->id }}" @selected($assignee && $assignee->id === $candidate->id)>{{ $candidate->name }} ({{ $candidate->email }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="submit" class="operator-button operator-button-primary">Giao việc</button>
+                </form>
+                <p class="mt-2 text-xs text-slate-500">Chỉ PM và thành viên dự án có trong danh sách. Người được giao sẽ thấy việc này trong "Việc của tôi".</p>
+            @endif
+        @endif
+        @error('assignee_id')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
+    </x-ui.card>
+
+    {{-- OWN-2026-024 DOC-TASK-1 — tài liệu của công việc --}}
+    <x-ui.card title="Tài liệu">
+        <div data-task-documents>
+            @if ($taskDocuments->isEmpty())
+                <p class="text-sm text-slate-500">Chưa có tài liệu nào cho việc này.</p>
+            @else
+                <ul class="divide-y divide-slate-100 text-sm">
+                    @foreach ($taskDocuments as $taskDocument)
+                        <li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                            <span class="font-medium text-slate-900">{{ $taskDocument->title }}</span>
+                            <span class="text-xs text-slate-500">{{ $taskDocument->original_name }} · {{ optional($taskDocument->created_at)->format('d/m/Y H:i') }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+            @if (auth()->user()?->hasPermission('document.create'))
+                <a href="{{ '/app/documents/create?' . http_build_query(['project_id' => (string) $task->project_id, 'task_id' => (string) $task->id]) }}" class="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">Tải tài liệu cho việc này</a>
+            @endif
+        </div>
+    </x-ui.card>
+
     {{-- Khối vướng mắc --}}
     @if (auth()->user()?->hasPermission('task.update'))
         @if ($task->blocked_at)

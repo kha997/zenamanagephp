@@ -15,47 +15,60 @@ use Src\Notification\Controllers\NotificationRuleController;
 |
 */
 
+// OWN-2026-024 O-8 phase 1 (Owner decision 2026-12-10 "Chọn A"): the inbox needs the canonical, revocable
+// notification.read (every action is limited to the caller's own notifications in the controller/service); creating, editing
+// or deleting a notification for somebody else needs notification.create / notification.delete. No parameterless role-name gate.
 Route::prefix('v1/notifications')
-    ->middleware(['auth:api', 'tenant.isolation', 'rbac'])
+    ->middleware(['auth:api', 'tenant.isolation'])
     ->group(function () {
         
         // Notification CRUD routes
         Route::get('/', [NotificationController::class, 'index'])
-            ->name('notifications.index');
+            ->name('notifications.index')
+            ->middleware('rbac:notification.read');
             
         Route::post('/', [NotificationController::class, 'store'])
-            ->name('notifications.store');
+            ->name('notifications.store')
+            ->middleware('rbac:notification.create');
             
         Route::get('/{id}', [NotificationController::class, 'show'])
             ->name('notifications.show')
+            ->middleware('rbac:notification.read')
             ->where('id', '[0-9A-Za-z]+');
             
         Route::put('/{id}', [NotificationController::class, 'update'])
             ->name('notifications.update')
+            ->middleware('rbac:notification.create')
             ->where('id', '[0-9A-Za-z]+');
             
         Route::delete('/{id}', [NotificationController::class, 'destroy'])
             ->name('notifications.destroy')
+            ->middleware('rbac:notification.delete')
             ->where('id', '[0-9A-Za-z]+');
         
         // Notification action routes
         Route::post('/{id}/mark-read', [NotificationController::class, 'markAsRead'])
             ->name('notifications.mark-read.post')
+            ->middleware('rbac:notification.read')
             ->where('id', '[0-9A-Za-z]+');
         
         Route::put('/{id}/read', [NotificationController::class, 'markAsRead'])
             ->name('notifications.mark-read')
+            ->middleware('rbac:notification.read')
             ->where('id', '[0-9A-Za-z]+');
             
         Route::post('/mark-all-read', [NotificationController::class, 'markAllAsRead'])
-            ->name('notifications.mark-all-read');
+            ->name('notifications.mark-all-read')
+            ->middleware('rbac:notification.read');
         
         // Statistics routes
         Route::get('/statistics', [NotificationController::class, 'getStatistics'])
-            ->name('notifications.statistics');
+            ->name('notifications.statistics')
+            ->middleware('rbac:notification.read');
             
         Route::get('/unread-count', [NotificationController::class, 'getUnreadCount'])
-            ->name('notifications.unread-count');
+            ->name('notifications.unread-count')
+            ->middleware('rbac:notification.read');
     });
 
 // Notification Rules routes

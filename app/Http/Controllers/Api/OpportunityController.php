@@ -16,6 +16,7 @@ use App\Models\QuoteLineItem;
 use App\Services\Crm\OpportunityServiceLineClassificationService;
 use App\Services\Crm\OpportunityStageTransitionService;
 use App\Services\ZenaBoqIntegrationService;
+use App\Support\ProjectPmAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -487,9 +488,12 @@ class OpportunityController extends BaseApiController
                 'budget_total' => $opportunity->estimated_project_value ?? ($opportunity->estimated_fee ?? 0),
                 'start_date' => $request->input('start_date'),
                 'end_date' => $request->input('end_date'),
-                'pm_id' => $opportunity->technical_owner_id ?? $opportunity->sales_owner_id,
+                'pm_id' => $this->firstPmId($locked, $user, $tenantId),
                 'created_by' => (string) $user->id,
             ]);
+
+            // OWN-2026-024 F-2: naming the first PM at conversion is an auditable appointment (same transaction as the project).
+            $this->auditFirstPm($user, $project, 'crm.opportunity.convert');
 
             $locked->converted_project_id = (string) $project->id;
             $locked->save();
@@ -504,6 +508,40 @@ class OpportunityController extends BaseApiController
         }
 
         return $project;
+    }
+
+    /**
+     * OWN-2026-024 F-2, Owner decision Option B (2026-12-04): the first PM named by a conversion. The candidate is unchanged
+     * (technical owner, else sales owner), but it becomes PM only if it resolves to a user of this tenant whose STORED id is
+     * exactly the candidate (F-3 rule: MySQL's case-insensitive collation also matches a case-changed copy, so the found id is
+     * compared, never the raw input) and that user is not the converting user (O-16a covers conversion). Otherwise the project
+     * is created without a PM and no PM audit is written; the conversion itself still succeeds. The converter may still be
+     * appointed later by another authorised user through ProjectPmAssignment. Grants nothing.
+     */
+    private function firstPmId(Opportunity $opportunity, \Illuminate\Contracts\Auth\Authenticatable $user, string $tenantId): ?string
+    {
+        $candidate = $opportunity->technical_owner_id ?? $opportunity->sales_owner_id;
+        if ($candidate === null || $candidate === '') {
+            return null;
+        }
+
+        $found = \App\Models\User::query()->whereKey((string) $candidate)->where('tenant_id', $tenantId)->first(['id']);
+        $foundId = $found === null ? null : (string) $found->getKey();
+
+        return $foundId === (string) $candidate && $foundId !== (string) $user->getAuthIdentifier() ? $foundId : null;
+    }
+
+    /**
+     * OWN-2026-024 F-2: record the PM named at conversion as `project.manager.changed` (before null, after the PM id), like
+     * ProjectService::createProject does for 'project.create'. Call inside the conversion transaction. The PM itself comes from
+     * firstPmId(), so a withheld self-appointment (no PM) writes no row.
+     */
+    private function auditFirstPm(\Illuminate\Contracts\Auth\Authenticatable $user, Project $project, string $source): void
+    {
+        $pmId = $project->getAttribute('pm_id');
+        if ($pmId !== null && $pmId !== '') {
+            ProjectPmAssignment::audit($user, $project, null, (string) $pmId, $source);
+        }
     }
 
     public function convert(Request $request, string $id): JsonResponse
@@ -689,9 +727,12 @@ class OpportunityController extends BaseApiController
                     'status' => 'planning',
                     'progress' => 0,
                     'budget_total' => $locked->estimated_project_value ?? ($locked->estimated_fee ?? 0),
-                    'pm_id' => $locked->technical_owner_id ?? $locked->sales_owner_id,
+                    'pm_id' => $this->firstPmId($locked, $user, $tenantId),
                     'created_by' => (string) $user->id,
                 ]);
+
+                // OWN-2026-024 F-2: same audit as convert(), inside this transaction, so a later failure rolls it back too.
+                $this->auditFirstPm($user, $project, 'crm.opportunity.create-contract');
 
                 $locked->converted_project_id = (string) $project->id;
                 $locked->save();

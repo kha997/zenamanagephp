@@ -1,0 +1,150 @@
+# OWN-2026-024 BSL-1 — RED run and probes on the unrepaired tree (SQLite test database; recorded 2026-12-01)
+
+## 1. Route probe. Actor is in tenant A. {B}/{x}/{y}/{z} are tenant B ids on the FOREIGN lines.
+## PM = seeded Project Manager. LEGACYROLE = users.role=admin with NO baseline permission. WROTE = the table changed.
+baseline grants: super_admin:view super_admin:create super_admin:edit super_admin:delete Project Manager:view Project Manager:create Project Manager:edit Project Manager:delete site_engineer:view site_engineer:create site_engineer:edit site_engineer:delete Project Member:view 
+PM OWN GET /api/v1/baselines/{x} => 500 Server Error
+PM OWN GET /api/v1/baselines/{x}/history => 500 Không thể lấy lịch sử baseline: Call to undefined m
+PM OWN GET /api/v1/baselines/{x}/compare/{y} => 500 Server Error
+PM OWN PATCH /api/v1/baselines/{x} => 500 WROTE Server Error
+PM OWN PUT /api/v1/baselines/{x} => 500 Server Error
+PM OWN POST /api/v1/baselines/{x}/rebaseline => 500 Server Error
+PM OWN GET /api/v1/projects/{P}/baselines => 500 Server Error
+PM OWN POST /api/v1/projects/{P}/baselines => 500 Không thể tạo baseline: SQLSTATE[23000]: Integrity cons
+PM OWN POST /api/v1/projects/{P}/baselines/from-current => 500 Server Error
+PM OWN GET /api/v1/projects/{P}/baselines/report => 500 Server Error
+PM OWN GET /api/v1/projects/{P}/baselines/current => 500 Server Error
+PM OWN GET /api/v1/projects/{P}/variance => 500 Server Error
+PM OWN DELETE /api/v1/baselines/{y} => 200 WROTE
+PM OWN GET /api/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN GET /api/baselines/{x}/compare/{z} => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN PATCH /api/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN GET /api/projects/{P}/baselines => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN POST /api/projects/{P}/baselines => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN POST /api/projects/{P}/baselines/from-current => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN GET /api/projects/{P}/baselines/report => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN GET /api/projects/{P}/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN PATCH /api/projects/{P}/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN PATCH /api/projects/{x}/baselines/anything => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN DELETE /api/projects/{P}/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN DELETE /api/projects/{x}/baselines/anything => 403 You do not have sufficient RBAC assignments to access this r
+PM OWN DELETE /api/baselines/{z} => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN GET /api/v1/baselines/{x} => 500 Server Error
+PM FOREIGN GET /api/v1/baselines/{x}/history => 500 Không thể lấy lịch sử baseline: Call to undefined m
+PM FOREIGN GET /api/v1/baselines/{x}/compare/{y} => 500 Server Error
+PM FOREIGN PATCH /api/v1/baselines/{x} => 500 WROTE Server Error
+PM FOREIGN PUT /api/v1/baselines/{x} => 500 Server Error
+PM FOREIGN POST /api/v1/baselines/{x}/rebaseline => 500 Server Error
+PM FOREIGN GET /api/v1/projects/{P}/baselines => 500 Server Error
+PM FOREIGN POST /api/v1/projects/{P}/baselines => 500 Không thể tạo baseline: SQLSTATE[23000]: Integrity cons
+PM FOREIGN POST /api/v1/projects/{P}/baselines/from-current => 500 Server Error
+PM FOREIGN GET /api/v1/projects/{P}/baselines/report => 500 Server Error
+PM FOREIGN GET /api/v1/projects/{P}/baselines/current => 500 Server Error
+PM FOREIGN GET /api/v1/projects/{P}/variance => 500 Server Error
+PM FOREIGN DELETE /api/v1/baselines/{y} => 200 WROTE
+PM FOREIGN GET /api/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN GET /api/baselines/{x}/compare/{z} => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN PATCH /api/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN GET /api/projects/{P}/baselines => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN POST /api/projects/{P}/baselines => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN POST /api/projects/{P}/baselines/from-current => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN GET /api/projects/{P}/baselines/report => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN GET /api/projects/{P}/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN PATCH /api/projects/{P}/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN PATCH /api/projects/{x}/baselines/anything => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN DELETE /api/projects/{P}/baselines/{x} => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN DELETE /api/projects/{x}/baselines/anything => 403 You do not have sufficient RBAC assignments to access this r
+PM FOREIGN DELETE /api/baselines/{z} => 403 You do not have sufficient RBAC assignments to access this r
+LEGACYROLE OWN GET /api/v1/baselines/{x} => 403 You do not have permission to access this resource
+LEGACYROLE OWN GET /api/v1/baselines/{x}/history => 403 You do not have permission to access this resource
+LEGACYROLE OWN GET /api/v1/baselines/{x}/compare/{y} => 403 You do not have permission to access this resource
+LEGACYROLE OWN PATCH /api/v1/baselines/{x} => 403 You do not have permission to access this resource
+LEGACYROLE OWN PUT /api/v1/baselines/{x} => 403 You do not have permission to access this resource
+LEGACYROLE OWN POST /api/v1/baselines/{x}/rebaseline => 403 You do not have permission to access this resource
+LEGACYROLE OWN GET /api/v1/projects/{P}/baselines => 403 You do not have permission to access this resource
+LEGACYROLE OWN POST /api/v1/projects/{P}/baselines => 403 You do not have permission to access this resource
+LEGACYROLE OWN POST /api/v1/projects/{P}/baselines/from-current => 403 You do not have permission to access this resource
+LEGACYROLE OWN GET /api/v1/projects/{P}/baselines/report => 403 You do not have permission to access this resource
+LEGACYROLE OWN GET /api/v1/projects/{P}/baselines/current => 403 You do not have permission to access this resource
+LEGACYROLE OWN GET /api/v1/projects/{P}/variance => 403 You do not have permission to access this resource
+LEGACYROLE OWN DELETE /api/v1/baselines/{y} => 403 You do not have permission to access this resource
+LEGACYROLE OWN GET /api/baselines/{x} => 500 Server Error
+LEGACYROLE OWN GET /api/baselines/{x}/compare/{z} => 500 Server Error
+LEGACYROLE OWN PATCH /api/baselines/{x} => 500 WROTE Server Error
+LEGACYROLE OWN GET /api/projects/{P}/baselines => 500 Server Error
+LEGACYROLE OWN POST /api/projects/{P}/baselines => 500 Không thể tạo baseline: SQLSTATE[23000]: Integrity cons
+LEGACYROLE OWN POST /api/projects/{P}/baselines/from-current => 500 Server Error
+LEGACYROLE OWN GET /api/projects/{P}/baselines/report => 500 Không thể lấy thông tin baseline: No query results for
+LEGACYROLE OWN GET /api/projects/{P}/baselines/{x} => 500 Không thể lấy thông tin baseline: No query results for
+LEGACYROLE OWN PATCH /api/projects/{P}/baselines/{x} => 500 Không thể cập nhật baseline: No query results for mod
+LEGACYROLE OWN PATCH /api/projects/{x}/baselines/anything => 500 Server Error
+LEGACYROLE OWN DELETE /api/projects/{P}/baselines/{x} => 500 Không thể xóa baseline: No query results for model [Src\
+LEGACYROLE OWN DELETE /api/projects/{x}/baselines/anything => 200 WROTE
+LEGACYROLE OWN DELETE /api/baselines/{z} => 200 WROTE
+LEGACYROLE FOREIGN GET /api/v1/baselines/{x} => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN GET /api/v1/baselines/{x}/history => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN GET /api/v1/baselines/{x}/compare/{y} => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN PATCH /api/v1/baselines/{x} => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN PUT /api/v1/baselines/{x} => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN POST /api/v1/baselines/{x}/rebaseline => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN GET /api/v1/projects/{P}/baselines => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN POST /api/v1/projects/{P}/baselines => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN POST /api/v1/projects/{P}/baselines/from-current => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN GET /api/v1/projects/{P}/baselines/report => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN GET /api/v1/projects/{P}/baselines/current => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN GET /api/v1/projects/{P}/variance => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN DELETE /api/v1/baselines/{y} => 403 You do not have permission to access this resource
+LEGACYROLE FOREIGN GET /api/baselines/{x} => 500 Server Error
+LEGACYROLE FOREIGN GET /api/baselines/{x}/compare/{z} => 500 Server Error
+LEGACYROLE FOREIGN PATCH /api/baselines/{x} => 500 WROTE Server Error
+LEGACYROLE FOREIGN GET /api/projects/{P}/baselines => 500 Server Error
+LEGACYROLE FOREIGN POST /api/projects/{P}/baselines => 500 Không thể tạo baseline: SQLSTATE[23000]: Integrity cons
+LEGACYROLE FOREIGN POST /api/projects/{P}/baselines/from-current => 500 Server Error
+LEGACYROLE FOREIGN GET /api/projects/{P}/baselines/report => 500 Không thể lấy thông tin baseline: No query results for
+LEGACYROLE FOREIGN GET /api/projects/{P}/baselines/{x} => 500 Không thể lấy thông tin baseline: No query results for
+LEGACYROLE FOREIGN PATCH /api/projects/{P}/baselines/{x} => 500 Không thể cập nhật baseline: No query results for mod
+LEGACYROLE FOREIGN PATCH /api/projects/{x}/baselines/anything => 500 Server Error
+LEGACYROLE FOREIGN DELETE /api/projects/{P}/baselines/{x} => 500 Không thể xóa baseline: No query results for model [Src\
+LEGACYROLE FOREIGN DELETE /api/projects/{x}/baselines/anything => 200 WROTE
+LEGACYROLE FOREIGN DELETE /api/baselines/{z} => 200 WROTE
+
+## 2. Read probe: seeded Project Member of tenant A against tenant B's project
+progress=0 actual=0 tenant-A Project Member GET /api/v1/projects/{B}/baselines/report => 200 LEAKS B cost (response body contains tenant B baseline figures)
+   LOG round(): Argument #1 ($num) must be of type int|float, string given
+progress=0 actual=0 tenant-A Project Member GET /api/v1/projects/{B}/variance?baseline_type=contract => 500
+progress=0 actual=0 tenant-A Project Member GET /api/v1/projects/{B}/variance => 200
+progress=10 actual=0 tenant-A Project Member GET /api/v1/projects/{B}/baselines/report => 200 LEAKS B cost (response body contains tenant B baseline figures)
+   LOG Division by zero
+progress=10 actual=0 tenant-A Project Member GET /api/v1/projects/{B}/variance?baseline_type=contract => 500
+progress=10 actual=0 tenant-A Project Member GET /api/v1/projects/{B}/variance => 200
+progress=10 actual=500 tenant-A Project Member GET /api/v1/projects/{B}/baselines/report => 200 LEAKS B cost (response body contains tenant B baseline figures)
+   LOG Src\CoreProject\Services\BaselineService::calculateOverallRisk(): Argument #1 ($durationVariance) must be of type int, float given,
+progress=10 actual=500 tenant-A Project Member GET /api/v1/projects/{B}/variance?baseline_type=contract => 500
+progress=10 actual=500 tenant-A Project Member GET /api/v1/projects/{B}/variance => 200
+
+## 3. The final test file against the unrepaired code
+## Tests: 14, Assertions: 34, Errors: 1, Failures: 11.
+## (the passing tests pin route coverage and what already worked for the owning tenant)
+1) test_the_baseline_service_refuses_a_project_outside_the_given_company
+1) test_foreign_baselines_cannot_be_read_changed_or_deleted_and_look_missing
+Failed asserting that 500 is identical to 404.
+2) test_compare_needs_both_baselines_inside_the_tenant
+Failed asserting that 500 is identical to 404.
+3) test_a_foreign_project_gives_no_baseline_list_report_current_variance_or_new_baseline
+Failed asserting that 500 is identical to 404.
+4) test_another_companys_member_cannot_read_report_or_variance
+Failed asserting that 200 is identical to 404.
+5) test_the_legacy_surface_gives_a_legacy_role_name_nothing
+Failed asserting that 500 is identical to 403.
+6) test_the_legacy_surface_stays_inside_the_tenant_for_real_permission_holders
+Failed asserting that 500 is identical to 404.
+7) test_each_action_needs_its_own_permission
+Failed asserting that 500 is identical to 403.
+8) test_the_controller_itself_checks_the_permission_without_the_route_gate
+Failed asserting that 500 is identical to 403.
+9) test_revoking_the_grant_takes_effect_and_a_user_without_a_company_gets_nothing
+Failed asserting that 200 is identical to 403.
+10) test_baselines_of_a_deleted_project_are_unreachable
+Failed asserting that 500 is identical to 404.
+11) test_a_rebaseline_cannot_link_a_change_request_of_another_company_or_project
+Failed asserting that 500 is identical to 422.

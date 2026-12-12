@@ -1,0 +1,17 @@
+# OWN-2026-024 TNT-HDR-1 probe (SQLite, synthetic companies A and B; user has tenant_id NULL and sends X-Tenant-ID: B), unrepaired middleware
+PROBE roles=none /api/v1/projects -> 401 leak=no
+PROBE roles=none /api/zena/projects -> 403 leak=no
+PROBE roles=none /api/projects -> 403 leak=no
+PROBE roles=none /api/v1/dashboard -> 403 leak=no
+PROBE roles=none /api/zena/users -> 404 leak=no
+PROBE roles=super_admin /api/v1/projects -> 401 leak=no
+PROBE roles=super_admin /api/zena/projects -> 200 leak=YES
+PROBE roles=super_admin /api/projects -> 200 leak=YES
+PROBE roles=super_admin /api/v1/dashboard -> 500 leak=no
+PROBE roles=super_admin /api/zena/users -> 404 leak=no
+PROBE roles=Project Manager /api/v1/projects -> 401 leak=no
+PROBE roles=Project Manager /api/zena/projects -> 200 leak=YES
+PROBE roles=Project Manager /api/projects -> 403 leak=no
+PROBE roles=Project Manager /api/v1/dashboard -> 403 leak=no
+PROBE roles=Project Manager /api/zena/users -> 404 leak=no
+OK (1 test, 1 assertion)

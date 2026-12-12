@@ -36,7 +36,8 @@ class NotificationApiTest extends TestCase
     {
         parent::setUp();
 
-        $this->apiActingAsTenantAdmin();
+        // OWN-2026-024 O-8 phase 1: the inbox is gated by the canonical notification.read, not role names.
+        $this->apiActingAsTenantAdmin([], null, ['notification.read']);
         $this->tenant = $this->apiFeatureTenant;
         $this->user = $this->apiFeatureUser;
         $this->project = Project::factory()->create([

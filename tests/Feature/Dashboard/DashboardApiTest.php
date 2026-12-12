@@ -44,7 +44,7 @@ class DashboardApiTest extends TestCase
             'name' => 'Test User',
             'email' => 'test@example.com',
             'role' => 'project_manager',
-        ]);
+        ], null, ['project.view']); // OWN-2026-024 DASH-1: project data needs the canonical permission, not users.role
 
         // Create test project
         $this->project = Project::factory()->create([

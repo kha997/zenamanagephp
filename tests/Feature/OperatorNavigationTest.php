@@ -51,11 +51,12 @@ class OperatorNavigationTest extends TestCase
         $employee = $this->createTenantUser($this->tenant, [], ['member'], []);
 
         $composer = app(OperatorNavigationComposer::class);
-        $requirement = $composer->resolveAuthorization('app.tasks');
+        // OWN-2026-024 S0.5: app.tasks now carries rbac:project.view; app.calendar is still a verified baseline route.
+        $requirement = $composer->resolveAuthorization('app.calendar');
         $this->assertSame('baseline', $requirement->type);
 
         $labels = $this->labels($composer->visibleFor($employee));
-        $this->assertContains('app.tasks', $labels);
+        $this->assertContains('app.calendar', $labels);
     }
 
     public function test_single_rbac_route_hidden_without_permission_and_visible_with_it(): void

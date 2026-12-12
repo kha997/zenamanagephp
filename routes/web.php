@@ -94,7 +94,13 @@ if (app()->environment(['local', 'testing'])) {
 
 // Universal Frame API Routes (moved to /api/v1/universal-frame)
 Route::prefix('api/v1/universal-frame')->middleware(['auth'])->group(function () {
-    $universalFrameHardeningStack = ['tenant.isolation', 'rbac:admin', 'input.sanitization', 'error.envelope'];
+    // OWN-2026-024 H2a: was 'rbac:admin' (not a permission; only the legacy super_admin short-circuit passed it). The surviving
+    // universal-frame routes are host-console widgets: read = platform.ops.view; creating a system alert = platform.realtime.broadcast.
+    // Retired (D2 — static mock data / widget actions with zero references in UI, code and tests): GET /alerts, /alerts/stats,
+    // POST /alerts/acknowledge, /alerts/mute, /alerts/dismiss-all, GET /activities, /activities/by-type, /activities/stats,
+    // GET /filters/presets, /filters/deep, GET|POST /filters/saved-views, DELETE /filters/saved-views/{viewId}.
+    $universalFrameReadStack = ['tenant.isolation', 'rbac:platform.ops.view', 'input.sanitization', 'error.envelope'];
+    $universalFrameBroadcastStack = ['tenant.isolation', 'rbac:platform.realtime.broadcast', 'input.sanitization', 'error.envelope'];
 
     // KPI routes removed 2026-07-12: KpiController/KpiService served 100% hardcoded
     // mock values behind a real RBAC gate. Real KPI data now lives at
@@ -103,20 +109,8 @@ Route::prefix('api/v1/universal-frame')->middleware(['auth'])->group(function ()
     // no consumer) pending a cleanup pass with file-delete permission.
 
     // Alert Routes
-    Route::middleware($universalFrameHardeningStack)->group(function () {
-        Route::get('/alerts', [App\Http\Controllers\AlertController::class, 'index'])->name('api.alerts.index');
-        Route::get('/alerts/stats', [App\Http\Controllers\AlertController::class, 'stats'])->name('api.alerts.stats');
-        Route::post('/alerts/acknowledge', [App\Http\Controllers\AlertController::class, 'acknowledge'])->name('api.alerts.acknowledge');
-        Route::post('/alerts/mute', [App\Http\Controllers\AlertController::class, 'mute'])->name('api.alerts.mute');
-        Route::post('/alerts/dismiss-all', [App\Http\Controllers\AlertController::class, 'dismissAll'])->name('api.alerts.dismiss-all');
+    Route::middleware($universalFrameBroadcastStack)->group(function () {
         Route::post('/alerts/create', [App\Http\Controllers\AlertController::class, 'create'])->name('api.alerts.create');
-    });
-
-    // Activity Routes
-    Route::middleware($universalFrameHardeningStack)->group(function () {
-        Route::get('/activities', [App\Http\Controllers\ActivityController::class, 'index'])->name('api.activities.index');
-        Route::get('/activities/by-type', [App\Http\Controllers\ActivityController::class, 'byType'])->name('api.activities.by-type');
-        Route::get('/activities/stats', [App\Http\Controllers\ActivityController::class, 'stats'])->name('api.activities.stats');
     });
 
     // Smart Tools Routes
@@ -124,17 +118,12 @@ Route::prefix('api/v1/universal-frame')->middleware(['auth'])->group(function ()
     // (mock SearchService/SearchController đã xóa)
 
     // Filter Routes
-    Route::middleware($universalFrameHardeningStack)->group(function () {
-        Route::get('/filters/presets', [App\Http\Controllers\FilterController::class, 'presets'])->name('api.filters.presets');
-        Route::get('/filters/deep', [App\Http\Controllers\FilterController::class, 'deepFilters'])->name('api.filters.deep');
-        Route::get('/filters/saved-views', [App\Http\Controllers\FilterController::class, 'savedViews'])->name('api.filters.saved-views');
-        Route::post('/filters/saved-views', [App\Http\Controllers\FilterController::class, 'saveView'])->name('api.filters.save-view');
-        Route::delete('/filters/saved-views/{viewId}', [App\Http\Controllers\FilterController::class, 'deleteView'])->name('api.filters.delete-view');
+    Route::middleware($universalFrameReadStack)->group(function () {
         Route::post('/filters/apply', [App\Http\Controllers\FilterController::class, 'applyFilters'])->name('api.filters.apply');
     });
 
     // Analysis Routes
-    Route::middleware($universalFrameHardeningStack)->group(function () {
+    Route::middleware($universalFrameReadStack)->group(function () {
         Route::post('/analysis', [App\Http\Controllers\AnalysisController::class, 'index'])->name('api.analysis.index');
         Route::get('/analysis/{context}', [App\Http\Controllers\AnalysisController::class, 'context'])->name('api.analysis.context');
         Route::get('/analysis/{context}/metrics', [App\Http\Controllers\AnalysisController::class, 'metrics'])->name('api.analysis.metrics');
@@ -160,18 +149,24 @@ Route::prefix('api/v1/accessibility')->middleware(['auth', 'tenant.isolation', '
 });
 
 // Performance Optimization API Routes (moved to /api/v1/performance)
-Route::prefix('api/v1/performance')->middleware(['auth', 'tenant.isolation', 'rbac:admin', 'input.sanitization', 'error.envelope'])->group(function () {
-    Route::get('/metrics', [App\Http\Controllers\PerformanceOptimizationController::class, 'metrics'])->name('api.performance.metrics');
-    Route::get('/analysis', [App\Http\Controllers\PerformanceOptimizationController::class, 'analysis'])->name('api.performance.analysis');
-    Route::post('/optimize-database', [App\Http\Controllers\PerformanceOptimizationController::class, 'optimizeDatabase'])->name('api.performance.optimize-database');
-    Route::post('/implement-caching', [App\Http\Controllers\PerformanceOptimizationController::class, 'implementCaching'])->name('api.performance.implement-caching');
-    Route::post('/optimize-api', [App\Http\Controllers\PerformanceOptimizationController::class, 'optimizeApi'])->name('api.performance.optimize-api');
-    Route::post('/optimize-assets', [App\Http\Controllers\PerformanceOptimizationController::class, 'optimizeAssets'])->name('api.performance.optimize-assets');
-    Route::get('/recommendations', [App\Http\Controllers\PerformanceOptimizationController::class, 'recommendations'])->name('api.performance.recommendations');
+// OWN-2026-024 H2a: read = platform.ops.view; every "optimize"/"implement" action = platform.maintenance.execute (was rbac:admin).
+Route::prefix('api/v1/performance')->middleware(['auth', 'tenant.isolation', 'input.sanitization', 'error.envelope'])->group(function () {
+    Route::middleware(['rbac:platform.ops.view'])->group(function () {
+        Route::get('/metrics', [App\Http\Controllers\PerformanceOptimizationController::class, 'metrics'])->name('api.performance.metrics');
+        Route::get('/analysis', [App\Http\Controllers\PerformanceOptimizationController::class, 'analysis'])->name('api.performance.analysis');
+        Route::get('/recommendations', [App\Http\Controllers\PerformanceOptimizationController::class, 'recommendations'])->name('api.performance.recommendations');
+    });
+    Route::middleware(['rbac:platform.maintenance.execute'])->group(function () {
+        Route::post('/optimize-database', [App\Http\Controllers\PerformanceOptimizationController::class, 'optimizeDatabase'])->middleware('platform.guarded:performance.optimize-database')->name('api.performance.optimize-database');
+        Route::post('/implement-caching', [App\Http\Controllers\PerformanceOptimizationController::class, 'implementCaching'])->middleware('platform.guarded:performance.implement-caching')->name('api.performance.implement-caching');
+        Route::post('/optimize-api', [App\Http\Controllers\PerformanceOptimizationController::class, 'optimizeApi'])->middleware('platform.guarded:performance.optimize-api')->name('api.performance.optimize-api');
+        Route::post('/optimize-assets', [App\Http\Controllers\PerformanceOptimizationController::class, 'optimizeAssets'])->middleware('platform.guarded:performance.optimize-assets')->name('api.performance.optimize-assets');
+    });
 });
 
 // Final Integration & Launch API Routes (moved to /api/v1/final-integration)
-Route::prefix('api/v1/final-integration')->middleware(['auth', 'tenant.isolation', 'rbac:admin', 'input.sanitization', 'error.envelope'])->group(function () {
+// OWN-2026-024 H2a: check-only since GAP-057 (no artisan from the web) -> platform.ops.view (was rbac:admin).
+Route::prefix('api/v1/final-integration')->middleware(['auth', 'tenant.isolation', 'rbac:platform.ops.view', 'input.sanitization', 'error.envelope'])->group(function () {
     Route::get('/launch-status', [App\Http\Controllers\FinalIntegrationController::class, 'getLaunchStatus'])->name('api.final-integration.launch-status');
     Route::post('/system-integration-checks', [App\Http\Controllers\FinalIntegrationController::class, 'runSystemIntegrationChecks'])->name('api.final-integration.system-integration-checks');
     Route::post('/production-readiness-checks', [App\Http\Controllers\FinalIntegrationController::class, 'runProductionReadinessChecks'])->name('api.final-integration.production-readiness-checks');
@@ -192,16 +187,20 @@ Route::prefix('api/v1/final-integration')->middleware(['auth', 'tenant.isolation
 // further below — earlier duplicate closure definitions were removed.
 
 // Admin Routes (System-wide with auth + rbac:admin middleware)
+// OWN-2026-024 H2a: host console pages = platform.ops.view; whole-database maintenance / log clean-up = platform.maintenance.execute;
+// full-database export = platform.backup.execute (distinct from maintenance). All were rbac:admin (not a permission).
 Route::get('/admin/dashboard', function () {
     return view('admin.dashboard');
-})->middleware(['auth', 'tenant.isolation', 'rbac:admin'])->name('admin-dashboard');
+})->middleware(['auth', 'tenant.isolation', 'rbac:platform.ops.view'])->name('admin-dashboard');
 
-Route::middleware(['auth', 'tenant.isolation', 'rbac:admin'])->prefix('admin')->group(function () {
-    Route::get('maintenance', [MaintenanceController::class, 'index']);
-    Route::post('maintenance/clear-cache', [MaintenanceController::class, 'clearCache']);
-    Route::post('maintenance/database', [MaintenanceController::class, 'databaseMaintenance']);
-    Route::post('maintenance/cleanup-logs', [MaintenanceController::class, 'cleanupLogs']);
-    Route::post('maintenance/backup-database', [MaintenanceController::class, 'backupDatabase']);
+Route::middleware(['auth', 'tenant.isolation'])->prefix('admin')->group(function () {
+    Route::get('maintenance', [MaintenanceController::class, 'index'])->middleware('rbac:platform.ops.view');
+    Route::post('maintenance/clear-cache', [MaintenanceController::class, 'clearCache'])->middleware('rbac:platform.maintenance.execute');
+    // OWN-2026-024 H2b (Gate 4): destructive / export operations additionally pass platform.guarded (kill switch default OFF,
+    // explicit confirm_operation, audit before and after, never a file download).
+    Route::post('maintenance/database', [MaintenanceController::class, 'databaseMaintenance'])->middleware(['rbac:platform.maintenance.execute', 'platform.guarded:maintenance.database']);
+    Route::post('maintenance/cleanup-logs', [MaintenanceController::class, 'cleanupLogs'])->middleware(['rbac:platform.maintenance.execute', 'platform.guarded:maintenance.cleanup-logs']);
+    Route::post('maintenance/backup-database', [MaintenanceController::class, 'backupDatabase'])->middleware(['rbac:platform.backup.execute', 'platform.guarded:backup.database']);
 });
 
 if (app()->environment(['local', 'testing'])) {
@@ -236,16 +235,24 @@ if (app()->environment(['local', 'testing'])) {
 // MOVED: Debug Login Route moved to /_debug namespace
 
 // Admin Routes - System-wide with auth + rbac:admin middleware
-Route::prefix('admin')->name('admin-')->middleware(['auth', 'tenant.isolation', 'rbac:admin'])->group(function () {
+// OWN-2026-024 H2a: these two legacy pages only redirect to the real company-admin pages, so they carry the destination's
+// permission (admin.company.manage) instead of a platform code (was rbac:admin). Route names unchanged.
+Route::prefix('admin')->name('admin-')->middleware(['auth', 'tenant.isolation', 'rbac:admin.company.manage'])->group(function () {
+    // GAP-129 L-1: these were mock-data pages; the real ones live under /app/admin.
+    Route::get('/users', fn () => redirect()->route('app.admin.users'))->name('users');
+    Route::get('/tenants', fn () => redirect()->route('app.admin.company'))->name('tenants');
+});
+
+// OWN-2026-024 H2a: legacy host-console pages = platform.ops.view (was rbac:admin). /users and /tenants only redirect to the real
+// company-admin pages, so they carry the destination's permission (admin.company.manage). /tasks (placeholder, zero references)
+// was retired (D2).
+Route::prefix('admin')->name('admin-')->middleware(['auth', 'tenant.isolation', 'rbac:platform.ops.view'])->group(function () {
     Route::get('/', function () {
         return view('admin.dashboard-css-inline');
     })->name('dashboard');
     Route::get('/dashboard', function () {
         return view('admin.dashboard');
     })->name('dashboard.page');
-    // GAP-129 L-1: these were mock-data pages; the real ones live under /app/admin.
-    Route::get('/users', fn () => redirect()->route('app.admin.users'))->name('users');
-    Route::get('/tenants', fn () => redirect()->route('app.admin.company'))->name('tenants');
     Route::get('/security', function () {
         return '<h1>Security</h1><p>Security settings here.</p>';
     })->name('security');
@@ -265,9 +272,6 @@ Route::prefix('admin')->name('admin-')->middleware(['auth', 'tenant.isolation', 
     Route::get('/projects', function () {
         return view('admin.projects');
     })->name('projects');
-    Route::get('/tasks', function () {
-        return '<h1>Tasks</h1><p>Task management here.</p>';
-    })->name('tasks');
     Route::get('/settings', function () {
         return '<h1>Settings</h1><p>System settings here.</p>';
     })->name('settings');
@@ -352,7 +356,8 @@ Route::prefix('admin')->name('admin-')->middleware(['auth', 'tenant.isolation', 
 Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\Web\AppController::class, 'dashboard'])->name('dashboard');
 
-    Route::get('/projects', [App\Http\Controllers\Web\AppController::class, 'projects'])->name('projects');
+    // OWN-2026-024 S0.5 (Owner "Chọn W1"): the Projects and Tasks pages need project.view and show only the user's projects.
+    Route::get('/projects', [App\Http\Controllers\Web\AppController::class, 'projects'])->middleware('rbac:project.view')->name('projects');
     Route::get('/projects/create', [App\Http\Controllers\Web\ProjectController::class, 'create'])->name('projects.create');
     // Web store/update delegate sang Api\ProjectController (business logic ở API)
     Route::post('/projects', [App\Http\Controllers\Web\ProjectController::class, 'store'])->middleware('rbac:project.create')->name('projects.store');
@@ -360,6 +365,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->gr
     Route::get('/projects/{project}/edit', [App\Http\Controllers\Web\ProjectController::class, 'edit'])->name('projects.edit');
     Route::put('/projects/{project}', [App\Http\Controllers\Web\ProjectController::class, 'update'])->middleware('rbac:project.update')->name('projects.update');
     Route::post('/projects/{project}/baseline', [App\Http\Controllers\Web\ProjectController::class, 'storeBaseline'])->middleware('rbac:project.update')->name('projects.baseline.store');
+    // OWN-2026-024 Design Pilot v0.1: project members (UAT step 3). Same code as the API's project role assignment.
+    Route::post('/projects/{project}/members', [App\Http\Controllers\Web\ProjectMemberController::class, 'store'])->middleware('rbac:role.assign')->name('projects.members.store');
+    Route::post('/projects/{project}/members/{user}/remove', [App\Http\Controllers\Web\ProjectMemberController::class, 'destroy'])->middleware('rbac:role.assign')->name('projects.members.destroy');
     // GAP-104: read-only one-page OPPM (Gate 2 V-1, R-1).
     Route::get('/projects/{project}/oppm', [App\Http\Controllers\Web\ProjectOppmController::class, 'show'])->middleware('rbac:project.view')->name('projects.oppm');
     // GAP-110: OPPM overlay, decisions and period snapshots (read: project.view; writes also need the project PM or project.update).
@@ -421,7 +429,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->gr
     Route::get('/calendar', [App\Http\Controllers\Web\AppController::class, 'calendar'])->name('calendar');
 
     // Tasks Routes
-    Route::get('/tasks', [App\Http\Controllers\Web\AppController::class, 'tasks'])->name('tasks');
+    Route::get('/tasks', [App\Http\Controllers\Web\AppController::class, 'tasks'])->middleware('rbac:project.view')->name('tasks'); // OWN-2026-024 S0.5
     Route::get('/workload', [App\Http\Controllers\Web\WorkloadPageController::class, 'index'])->middleware('rbac:task.view')->name('workload.index');
     Route::get('/my-work', [App\Http\Controllers\Web\WorkloadPageController::class, 'myWork'])->middleware('rbac:task.view')->name('my-work.index');
     // GAP-112: time logging per task (own entries; review / report scope checked in the services).
@@ -439,6 +447,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->gr
     // Web store/update delegate sang Api\TaskController (business logic ở API)
     Route::post('/tasks', [App\Http\Controllers\Web\TaskController::class, 'store'])->middleware('rbac:task.create')->name('tasks.store');
     Route::get('/tasks/{task}', [App\Http\Controllers\Web\TaskController::class, 'show'])->name('tasks.show');
+    // OWN-2026-024 Design Pilot v0.1: assign the task from its page (UAT step 5). Same code as the API assignment.
+    Route::post('/tasks/{task}/assignee', [App\Http\Controllers\Web\TaskAssigneeController::class, 'update'])->middleware('rbac:task.assign')->name('tasks.assignee.update');
     Route::get('/tasks/{task}/edit', [App\Http\Controllers\Web\TaskController::class, 'edit'])->name('tasks.edit');
     Route::put('/tasks/{task}', [App\Http\Controllers\Web\TaskController::class, 'update'])->middleware('rbac:task.update')->name('tasks.update');
     Route::post('/tasks/{task}/block', [App\Http\Controllers\Web\TaskController::class, 'block'])->middleware('rbac:task.update')->name('tasks.block');
@@ -577,7 +587,24 @@ Route::get('/projects/create', function () {
     return redirect('/app/projects/create', 301);
 })->middleware(['auth', 'tenant.isolation'])->name('projects.create.form');
 
-Route::get('/projects/{project}', function (Project $project) {
+// OWN-2026-024 (owner 2026-12-09 "Kiểm tra ngay"; review F1): implicit route-model binding ran before tenant.isolation, so
+// these legacy closures reached other companies' projects. Resolve in the signed-in user's company by exact stored id, else 404.
+$legacyCompanyProject = static function (string $projectId): Project {
+    $user = Auth::user();
+    $project = Project::query()
+        ->where('tenant_id', $user instanceof \App\Models\User ? (string) $user->tenant_id : '')
+        ->whereKey($projectId)
+        ->first();
+    if ($project === null || (string) $project->getKey() !== $projectId) {
+        abort(404);
+    }
+
+    return $project;
+};
+
+Route::get('/projects/{project}', function (string $project) use ($legacyCompanyProject) {
+    $project = $legacyCompanyProject($project);
+
     return response()->json([
         'id' => $project->id,
         'name' => $project->name,
@@ -586,7 +613,8 @@ Route::get('/projects/{project}', function (Project $project) {
     ]);
 })->middleware(['auth', 'tenant.isolation', 'rbac:project.view'])->name('web.projects.show');
 
-Route::put('/projects/{project}', function (Request $request, Project $project) {
+Route::put('/projects/{project}', function (Request $request, string $project) use ($legacyCompanyProject) {
+    $project = $legacyCompanyProject($project);
     $data = $request->only(['name', 'description', 'code', 'status', 'budget_total']);
     $project->update(array_filter($data, fn ($value) => $value !== null));
 
@@ -596,7 +624,8 @@ Route::put('/projects/{project}', function (Request $request, Project $project) 
     ], 200);
 })->middleware(['auth', 'tenant.isolation', 'rbac:project.update'])->name('web.projects.update');
 
-Route::delete('/projects/{project}', function (Project $project) {
+Route::delete('/projects/{project}', function (string $project) use ($legacyCompanyProject) {
+    $project = $legacyCompanyProject($project);
     $project->delete();
 
     return response()->json([

@@ -53,6 +53,7 @@ class OperatorPlatformUiTest extends TestCase
 
         $this->project = Project::factory()->create([
             'tenant_id' => (string) $this->tenant->id,
+            'pm_id' => (string) $this->user->id, // S4b/O-10,O-13 fixture: the schedule operator is the project PM
             'name' => 'Platform Project',
             'code' => 'PRJ-PL-001',
         ]);
@@ -342,7 +343,7 @@ class OperatorPlatformUiTest extends TestCase
     {
         $viewer = $this->createTenantUser($this->tenant, [
             'role' => 'viewer',
-        ], ['viewer'], ['task.view', 'project.read']);
+        ], ['viewer'], ['task.view', 'project.read', 'project.view']); // S0.5: the Tasks page (session priming) needs project.view
 
         // createTenantUser tự gắn project.write mặc định — viewer không được có
         $writePermission = \App\Models\Permission::query()->where('name', 'project.write')->first();

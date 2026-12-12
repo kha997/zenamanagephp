@@ -41,6 +41,8 @@ class InteractionLogApiTest extends TestCase
         parent::setUp();
 
         $this->user = $this->createRbacAdminUser();
+        // OWN-2026-024 O-8 phase 1: the routes are gated by canonical codes, not role names (a PM-equivalent grant set).
+        $this->grantThroughTestRole($this->user, ['interaction_log.read', 'interaction_log.create', 'interaction_log.approve'], 'o8-ilog-writer-fixture');
         $this->tenant = Tenant::findOrFail($this->user->tenant_id);
 
         $this->authHeaders = $this->authHeadersForUser(
@@ -199,6 +201,8 @@ class InteractionLogApiTest extends TestCase
     {
         $otherTenant = Tenant::factory()->create();
         $otherUser = $this->createTenantUser($otherTenant);
+        // Past the code gate, so the 404 proves the tenant boundary and not a permission refusal.
+        $this->grantThroughTestRole($otherUser, ['interaction_log.read'], 'o8-ilog-reader-fixture');
         $otherHeaders = $this->authHeadersForUser(
             $otherUser,
             $this->apiLoginToken($otherUser, $otherTenant)

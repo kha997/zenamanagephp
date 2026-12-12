@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Task;
 use App\Models\User;
+use App\Support\DashboardProjectScope;
+use App\Support\Rbac\RbacProtection;
+use App\Support\VisibleTaskScope;
 use App\Services\OpenWorkReadQuery;
 use App\Support\Work\OpenWorkItem;
 use Illuminate\Support\Collection;
@@ -36,7 +40,7 @@ class WorkloadPageController extends Controller
             ->orderBy('name')
             ->get(['id', 'tenant_id', 'name']);
 
-        $items = $this->openWorkReadQuery->collect($tenantId);
+        $items = $this->limitToVisibleWork($this->openWorkReadQuery->collect($tenantId), $tenantId);
 
         $grouped = $items->groupBy(fn (OpenWorkItem $i) => $i->assignedTo ?? '__unassigned');
 
@@ -62,6 +66,41 @@ class WorkloadPageController extends Controller
             'blocks' => $blocks,
             'unassigned' => $unassigned,
         ]);
+    }
+
+    /**
+     * OWN-2026-024 S0.6, Owner decision "Chọn WL-1": the company Owner and holders of task.assign (Project Managers, who
+     * allocate work) keep the whole-company view, so they can see who is overloaded across projects (accepted residual: they
+     * see task names of projects they are not on). Everyone else sees only work of the projects it leads or takes part in,
+     * plus work really assigned to it (T1). Another company never appears (the query is already tenant-scoped). No grant.
+     *
+     * @param Collection<int, OpenWorkItem> $items
+     *
+     * @return Collection<int, OpenWorkItem>
+     */
+    private function limitToVisibleWork(Collection $items, string $tenantId): Collection
+    {
+        $user = Auth::user();
+        if (!$user instanceof User) {
+            return collect();
+        }
+        if (RbacProtection::hasOwnerAuthority($user) || $user->hasPermission('task.assign')) {
+            return $items;
+        }
+
+        $visibleProjectIds = DashboardProjectScope::ids($user)->pluck('projects.id')->map(fn ($id) => (string) $id)->flip();
+        $visibleTaskIds = VisibleTaskScope::apply(Task::query()->where('tenant_id', $tenantId), $user)
+            ->pluck('tasks.id')->map(fn ($id) => (string) $id)->flip();
+        $userId = (string) $user->id;
+
+        return $items->filter(function (OpenWorkItem $item) use ($visibleProjectIds, $visibleTaskIds, $userId): bool {
+            if ($item->sourceType === 'task') {
+                return $visibleTaskIds->has($item->sourceId);
+            }
+
+            return $item->assignedTo === $userId
+                || ($item->projectId !== null && $visibleProjectIds->has($item->projectId));
+        })->values();
     }
 
     public function myWork(): View

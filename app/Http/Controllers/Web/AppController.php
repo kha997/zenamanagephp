@@ -38,13 +38,17 @@ class AppController extends Controller
 
         return view('app.dashboard', [
             'dashboardStats' => $dashboardStats,
+            // OWN-2026-024 S0.6: only projects this user leads or takes part in; the Owner sees all.
             'recentProjects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::ids($this->viewer()))
                 ->orderByDesc('updated_at')
                 ->limit(5)
                 ->get(['id', 'tenant_id', 'name', 'code', 'status', 'progress']),
+            // OWN-2026-024 S0.6 (Owner OK): activity of this user's projects, or with no project; the Owner sees all.
             'recentEvents' => EventRecord::query()
                 ->where('tenant_id', $tenantId)
+                ->where(fn ($q) => $q->whereNull('project_id')->orWhereIn('project_id', \App\Support\DashboardProjectScope::ids($this->viewer())))
                 ->with('actor:id,name')
                 ->orderByDesc('occurred_at')
                 ->limit(8)
@@ -97,23 +101,12 @@ class AppController extends Controller
         // OWN-2026-024 S0.5 (Owner "Chọn W1"): only tasks of the projects this user leads or takes part in; the Owner sees all.
         // Owner "Chọn T1": plus any task assigned to this user (assigned_to, assignee_id or a task_assignments assignee row), even in a
         // project the user no longer leads or takes part in.
-        $viewer = $this->viewer();
-        $viewerId = (string) $viewer->id;
-        $tasksQuery = Task::query()
-            ->where('tenant_id', $tenantId)
-            ->with(['project:id,tenant_id,name,code', 'assignee:id,name'])
-            ->where(static function (\Illuminate\Database\Eloquent\Builder $visible) use ($viewer, $viewerId): void {
-                $visible->whereIn('project_id', \App\Support\DashboardProjectScope::ids($viewer))
-                    ->orWhere('assigned_to', $viewerId)
-                    ->orWhere('assignee_id', $viewerId)
-                    ->orWhereExists(static function (\Illuminate\Database\Query\Builder $assignment) use ($viewerId): void {
-                        $assignment->select(\Illuminate\Support\Facades\DB::raw('1'))
-                            ->from('task_assignments')
-                            ->whereColumn('task_assignments.task_id', 'tasks.id')
-                            ->where('task_assignments.user_id', $viewerId)
-                            ->where('task_assignments.role', 'assignee'); // "assigned": not reviewer / observer
-                    });
-            })
+        $tasksQuery = \App\Support\VisibleTaskScope::apply(
+            Task::query()
+                ->where('tenant_id', $tenantId)
+                ->with(['project:id,tenant_id,name,code', 'assignee:id,name']),
+            $this->viewer()
+        )
             ->orderByDesc('updated_at')
             ->limit(200);
 
@@ -132,8 +125,8 @@ class AppController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
-        $tasks = Task::query()
-            ->where('tenant_id', $tenantId)
+        // OWN-2026-024 S0.6: tasks of this user's projects plus tasks really assigned to it (T1); the Owner sees all.
+        $tasks = \App\Support\VisibleTaskScope::apply(Task::query()->where('tenant_id', $tenantId), $this->viewer())
             ->whereNotNull('end_date')
             ->whereDate('end_date', '>=', now()->toDateString())
             ->whereDate('end_date', '<=', now()->addDays(30)->toDateString())

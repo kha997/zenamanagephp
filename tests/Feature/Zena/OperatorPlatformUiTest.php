@@ -41,6 +41,7 @@ class OperatorPlatformUiTest extends TestCase
             ['admin'],
             [
                 'task.view',
+                'project.view', // OWN-2026-024 S0.6: the schedule lists only projects the user may see (needs project.view)
                 'task.create',
                 'task.update',
                 'task.delete',

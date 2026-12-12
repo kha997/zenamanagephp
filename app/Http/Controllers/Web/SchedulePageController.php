@@ -25,8 +25,12 @@ class SchedulePageController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.6: only projects this user leads or takes part in (the Owner sees all). A project_id outside this
+        // list is never opened below, because tasks load only for a project found in $projects.
+        $user = Auth::user();
         $projects = Project::query()
             ->where('tenant_id', $tenantId)
+            ->whereIn('id', $user instanceof \App\Models\User ? \App\Support\DashboardProjectScope::ids($user) : [])
             ->orderBy('name')
             ->get(['id', 'tenant_id', 'name', 'code']);
 

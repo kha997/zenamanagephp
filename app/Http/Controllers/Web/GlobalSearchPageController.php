@@ -55,8 +55,29 @@ class GlobalSearchPageController extends Controller
 
         $results = [];
 
+        // OWN-2026-024 S0.6: project-bound results only from projects this user leads or takes part in (the Owner sees
+        // all); records without a project, materials and vendors (company catalogues) are unchanged.
+        $user = Auth::user();
+        $visible = $user instanceof \App\Models\User ? \App\Support\DashboardProjectScope::ids($user) : null;
+        $inScope = static function ($q) use ($visible): void {
+            if ($visible === null) {
+                $q->whereRaw('1 = 0');
+
+                return;
+            }
+            $q->where(static fn ($w) => $w->whereNull('project_id')->orWhereIn('project_id', $visible));
+        };
+
         $results['Dự án'] = Project::query()
             ->where('tenant_id', $tenantId)
+            ->where(static function ($q) use ($visible): void {
+                if ($visible === null) {
+                    $q->whereRaw('1 = 0');
+
+                    return;
+                }
+                $q->whereIn('id', $visible);
+            })
             ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like))
             ->limit(self::RESULT_LIMIT)
             ->get()
@@ -69,6 +90,7 @@ class GlobalSearchPageController extends Controller
 
         $results['RFI'] = Rfi::query()
             ->where('tenant_id', $tenantId)
+            ->where($inScope)
             ->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('rfi_number', 'like', $like)->orWhere('subject', 'like', $like))
             ->limit(self::RESULT_LIMIT)
             ->get()
@@ -81,6 +103,7 @@ class GlobalSearchPageController extends Controller
 
         $results['Submittals'] = Submittal::query()
             ->where('tenant_id', $tenantId)
+            ->where($inScope)
             ->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('submittal_number', 'like', $like))
             ->limit(self::RESULT_LIMIT)
             ->get()
@@ -93,6 +116,7 @@ class GlobalSearchPageController extends Controller
 
         $results['Change Requests'] = ChangeRequest::query()
             ->where('tenant_id', $tenantId)
+            ->where($inScope)
             ->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('change_number', 'like', $like))
             ->limit(self::RESULT_LIMIT)
             ->get()
@@ -105,6 +129,7 @@ class GlobalSearchPageController extends Controller
 
         $results['Hợp đồng'] = Contract::query()
             ->where('tenant_id', $tenantId)
+            ->where($inScope)
             ->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('contract_number', 'like', $like)->orWhere('code', 'like', $like))
             ->limit(self::RESULT_LIMIT)
             ->get()
@@ -141,6 +166,7 @@ class GlobalSearchPageController extends Controller
 
         $results['NCR'] = Ncr::query()
             ->where('tenant_id', $tenantId)
+            ->where($inScope)
             ->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('ncr_number', 'like', $like))
             ->limit(self::RESULT_LIMIT)
             ->get()
@@ -155,6 +181,7 @@ class GlobalSearchPageController extends Controller
 
         $results['Nhật ký công trường'] = SiteDiary::query()
             ->forTenant($tenantId)
+            ->where($inScope)
             ->where(fn ($q) => $q->where('work_performed', 'like', $like)->orWhere('diary_number', 'like', $like))
             ->limit(self::RESULT_LIMIT)
             ->get()

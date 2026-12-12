@@ -398,6 +398,22 @@ Tests updated on purpose:
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
+**Part 7 — S0.6: the same rule on Dashboard, Calendar, Operator schedule, Operator search and Workload (Owner instruction 2026-12-12, verbatim "Làm S0.6"; Workload by Owner decision "Chọn WL-1"; relayed; local only).** Rule as in S0.5: the company Owner (canonical Owner authority) sees every project of its company. Everyone else sees only the projects it leads or takes part in, plus tasks really assigned to it (T1, `task_assignments` role `assignee`). Another company never appears. No grant. Pages:
+- `/app/dashboard`: the "recent projects" list and the activity feed. The feed keeps events with no project; the Owner OK'd limiting it. The plain counts (projects, tasks, team) stay company-wide, as the Owner accepted.
+- `/app/calendar`: tasks follow the S0.5 Tasks-page rule, including T1. The shared helper `App\Support\VisibleTaskScope` is now used by `/app/tasks` and `/app/calendar`.
+- `/operator/schedule`: the project selector lists only visible projects. Asking for another project by `?project_id=` shows none of its tasks.
+- `/operator/search`: results for projects, RFIs, submittals, change requests, contracts, NCRs and site diaries come only from visible projects. Records without a project are unchanged, and materials and vendors (company catalogues) are unchanged. Finance holds no contract permission, so no role needed a wider search.
+- `/app/workload` (Owner decision "Chọn WL-1"): the Owner and holders of `task.assign` (Project Managers, who allocate work) keep the whole-company view, so they can see who is overloaded across projects. **Accepted residual:** PMs see task names from projects they are not on. Member, Finance and site_engineer see only work of their own projects plus work really assigned to them. Design items follow the same rule (own project, or assigned to the user). The people list still names every company user.
+
+Unchanged on purpose: opening a project by its address (`/app/projects/{project}`, O-3); the full activity log page; My Work, which already shows only the user's own assigned work.
+
+Evidence: `UatRecovery17hS06PagesScopeTest`. It was RED before on every page for non-Owner roles. On Workload, the Owner and PM rows already passed, as WL-1 intends. Fixture updated: `OperatorPlatformUiTest` (the schedule user holds `project.view`).
+
+Recorded, not started:
+- backlog S0.8: the search page does not check per-type permissions. For example, someone without `contract.view` can still find contract titles of their projects. This was found during S0.6 and predates it.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

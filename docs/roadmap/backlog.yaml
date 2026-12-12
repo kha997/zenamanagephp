@@ -136,6 +136,29 @@ epics:
         notes:
           - "Found by reading code during the S0.5 independent review (delta at 0c7d3151d); not yet reproduced. Pre-existing, outside S0.5."
 
+      - id: S0.6
+        title: "Dashboard, Calendar, Operator schedule, Operator search and Workload follow the S0.5 rule (Workload: WL-1) (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-12
+        owner_decision: "S0.6 — owner 2026-12-12, verbatim: \"Làm S0.6\"; Workload: \"Chọn WL-1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 7)"
+        start_gate: "Implemented locally on local/own024-s06-pages; independent review and owner push approval pending."
+        acceptance_criteria:
+          - "Each page shows only projects the user leads or takes part in, plus tasks really assigned to it; the Owner sees all; another company never appears; no grant."
+          - "Workload: the Owner and task.assign holders keep the whole-company view (accepted residual); others only their own projects plus own assigned work."
+          - "RED/GREEN tests; full CI-equivalent validation incl. MySQL and Dusk; independent review."
+      - id: S0.8
+        title: "Search page checks per-type permissions (e.g. contract.view for contracts) (OWN-2026-024, found during S0.6)"
+        priority: P2
+        status: proposed
+        updated_at: 2026-12-12
+        start_gate: "Not started; needs the owner's OK."
+        acceptance_criteria:
+          - "/operator/search shows a result type only to holders of that type's view permission (RFI, submittal, change request, contract, NCR, site diary, material, vendor)."
+          - "Any role that would lose a result type it uses today is named first (Owner decision if needed); RED/GREEN; independent review."
+        notes:
+          - "Pre-existing: today anyone signed in can find contract titles etc. of the projects it may see, without the type's permission."
+
   - id: EPIC-1
     name: Process Template Engine (WorkTemplate v2)
     objective: "Templateize workflows for Design / Construction / Inspection."

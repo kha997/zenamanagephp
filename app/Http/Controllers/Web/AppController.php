@@ -95,10 +95,24 @@ class AppController extends Controller
         }
 
         // OWN-2026-024 S0.5 (Owner "Chọn W1"): only tasks of the projects this user leads or takes part in; the Owner sees all.
+        // Owner "Chọn T1": plus any task assigned to this user (assigned_to, assignee_id or a task_assignments row), even in a
+        // project the user no longer leads or takes part in.
+        $viewer = $this->viewer();
+        $viewerId = (string) $viewer->id;
         $tasksQuery = Task::query()
             ->where('tenant_id', $tenantId)
             ->with(['project:id,tenant_id,name,code', 'assignee:id,name'])
-            ->whereIn('project_id', \App\Support\DashboardProjectScope::ids($this->viewer()))
+            ->where(static function (\Illuminate\Database\Eloquent\Builder $visible) use ($viewer, $viewerId): void {
+                $visible->whereIn('project_id', \App\Support\DashboardProjectScope::ids($viewer))
+                    ->orWhere('assigned_to', $viewerId)
+                    ->orWhere('assignee_id', $viewerId)
+                    ->orWhereExists(static function (\Illuminate\Database\Query\Builder $assignment) use ($viewerId): void {
+                        $assignment->select(\Illuminate\Support\Facades\DB::raw('1'))
+                            ->from('task_assignments')
+                            ->whereColumn('task_assignments.task_id', 'tasks.id')
+                            ->where('task_assignments.user_id', $viewerId);
+                    });
+            })
             ->orderByDesc('updated_at')
             ->limit(200);
 

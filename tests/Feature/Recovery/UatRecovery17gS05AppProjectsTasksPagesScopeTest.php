@@ -120,6 +120,42 @@ class UatRecovery17gS05AppProjectsTasksPagesScopeTest extends TestCase
         }
     }
 
+    /**
+     * Owner decision 2026-12-12 "Chọn T1": the Tasks page also lists any task assigned to the user (assigned_to, assignee_id
+     * or a secondary task_assignments row), even in a project the user no longer leads or takes part in. Only that task: the
+     * project's other tasks stay hidden.
+     */
+    public function test_t1_a_task_assigned_to_the_user_stays_on_the_tasks_page_and_nothing_else_of_that_project(): void
+    {
+        $riêng = Project::query()->where('name', 'Dự án Riêng')->firstOrFail();
+        $formerPm = $this->persona($this->a, ['Project Manager']);
+        $byColumn = $this->persona($this->a, ['site_engineer']);
+        $secondary = $this->persona($this->a, ['Project Member']);
+        Task::factory()->create(['tenant_id' => $this->a->id, 'project_id' => $riêng->id, 'name' => 'Việc PM cũ', 'title' => 'Việc PM cũ',
+            'status' => 'pending', 'progress_percent' => 0, 'assigned_to' => (string) $formerPm->id]);
+        Task::factory()->create(['tenant_id' => $this->a->id, 'project_id' => $riêng->id, 'name' => 'Việc giao chính', 'title' => 'Việc giao chính',
+            'status' => 'pending', 'progress_percent' => 0, 'assignee_id' => (string) $byColumn->id]);
+        $sec = Task::factory()->create(['tenant_id' => $this->a->id, 'project_id' => $riêng->id, 'name' => 'Việc giao phụ', 'title' => 'Việc giao phụ',
+            'status' => 'pending', 'progress_percent' => 0]);
+        DB::table('task_assignments')->insert([
+            'id' => (string) Str::ulid(), 'tenant_id' => (string) $this->a->id, 'task_id' => (string) $sec->id,
+            'user_id' => (string) $secondary->id, 'role' => 'assignee', 'split_percent' => 100, 'assigned_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $all = array_merge(self::TASKS, ['Việc PM cũ', 'Việc giao chính', 'Việc giao phụ']);
+
+        $this->assertSame(['Việc PM cũ'], $this->shown($formerPm, '/app/tasks', $all), 'former PM still assigned');
+        $this->assertSame(['Việc giao chính'], $this->shown($byColumn, '/app/tasks', $all), 'assignee_id');
+        $this->assertSame(['Việc giao phụ'], $this->shown($secondary, '/app/tasks', $all), 'secondary assignee in no project');
+        // The Projects page is not widened by T1: none of them leads or takes part in a project.
+        foreach ([$formerPm, $byColumn, $secondary] as $u) {
+            $this->assertSame([], $this->shown($u, '/app/projects', self::PROJECTS));
+        }
+        // The Owner still sees every task.
+        $owner = $this->shown($this->people['super_admin'], '/app/tasks', $all);
+        $this->assertContains('Việc giao phụ', $owner);
+        $this->assertNotContains('Việc của Công ty B', $owner);
+    }
+
     public function test_a_user_in_no_project_sees_empty_pages(): void
     {
         $loner = $this->persona($this->a, ['Project Member']);

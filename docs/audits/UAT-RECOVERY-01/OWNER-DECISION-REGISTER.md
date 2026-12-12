@@ -370,10 +370,10 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - The company Owner (canonical Owner authority: super_admin **and** `admin.company.manage`) still sees every live project of its company and its tasks; tasks of a soft-deleted project no longer appear on `/app/tasks` (review F4). Another company's data never appears.
 - Both pages now need `project.view`; before, they needed only a signed-in user of the company. All five canonical roles hold `project.view` (Finance since B1), so no canonical role loses the pages. A legacy `users.role` value alone no longer opens them (O-8). A refused browser visit is sent back with an error message.
 - No grant.
-- **Known gap (independent review F2, reproduced on MySQL):** some assignees lose their own task from `/app/tasks`, though they can still open it by its link:
-  - a former PM who is still the assignee after a PM hand-over (My Work still shows it);
-  - a user given a secondary assignment through `Api\TaskAssignmentController@store`, which checks only the company; such a user may be in no project.
-  An Owner decision (T1 / T2 / T3) was requested on 2026-12-12 and is pending.
+- **Assigned tasks (Owner decision 2026-12-12, verbatim "Chọn T1", relayed).** The independent review (F2, reproduced on MySQL) found that, with W1 alone, some assignees would lose their own task from `/app/tasks`:
+  - a former PM who is still the assignee after a PM hand-over;
+  - a user given a secondary assignment through `Api\TaskAssignmentController@store`, which checks only the company.
+  With T1, `/app/tasks` also lists any task assigned to the user, by `tasks.assigned_to`, `tasks.assignee_id` or a `task_assignments` row, even in a project the user no longer leads or takes part in. Only that task appears, not the project's other tasks. The Projects page is not widened by T1. Evidence: `UatRecovery17g` T1 test (RED before T1: the former PM's own task was missing).
 - **Not covered by W1 (review F1):** these still show other projects of the company to any user who reaches them. Limiting them would be a separate Owner decision (suggested S0.6):
   - `/app/dashboard` (the 5 most recently updated projects);
   - `/app/workload` (open tasks with project names);

@@ -113,6 +113,29 @@ epics:
           - "Not covered (review F1): /app/dashboard, /app/workload, /operator/schedule, /operator/search and /app/calendar still show other company projects; suggested S0.6 (separate Owner decision)."
           - "Review F2 resolved by Owner \"Chọn T1\" (2026-12-12): tasks assigned to the user stay on /app/tasks."
 
+      - id: S0.5a
+        title: "Test strength: T1 test also covers reviewer/watcher task_assignments rows (OWN-2026-024 S0.5 review D-1)"
+        priority: P3
+        status: proposed
+        updated_at: 2026-12-12
+        start_gate: "Not started; needs the owner's OK (owner instruction 2026-12-12)."
+        acceptance_criteria:
+          - "UatRecovery17g adds a reviewer and a watcher task_assignments row for a user in no project; neither task is listed on /app/tasks."
+          - "Test-only; no behaviour change."
+        notes:
+          - "Independent review of S0.5 (delta at 0c7d3151d): only observer is tested, so a check excluding only observer would still pass."
+      - id: S0.7
+        title: "Bug: Src\\CoreProject\\TaskService::createTaskAssignments writes role null when the request omits it (OWN-2026-024 S0.5 review D-2)"
+        priority: P2
+        status: proposed
+        updated_at: 2026-12-12
+        start_gate: "Not started; needs the owner's OK (owner instruction 2026-12-12)."
+        acceptance_criteria:
+          - "Reproduce first: an assignment request without role through the CoreProject task path fails (task_assignments.role is NOT NULL) instead of saving."
+          - "Default the role to assignee (the column default and every other writer) or validate it; RED/GREEN tests; tenant isolation unchanged."
+        notes:
+          - "Found by reading code during the S0.5 independent review (delta at 0c7d3151d); not yet reproduced. Pre-existing, outside S0.5."
+
   - id: EPIC-1
     name: Process Template Engine (WorkTemplate v2)
     objective: "Templateize workflows for Design / Construction / Inspection."

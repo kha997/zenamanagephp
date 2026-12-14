@@ -407,6 +407,16 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 Unchanged on purpose: opening a project by its address (`/app/projects/{project}`, O-3); the full activity log page; My Work, which already shows only the user's own assigned work.
 
+Not covered, all pre-existing; found by the independent review of S0.6 (F3/F4), recorded as backlog items, not started:
+- S0.9: pages that still show other projects' data to non-Owners:
+  - `/operator/site-diaries`;
+  - `/operator/design-items`;
+  - `/app/documents/create`, which lists every task name in the company;
+  - the project drop-downs on `/app/documents` and `/app/tasks/create`;
+  - for a PM in no project, `/app/documents/approvals` and `/operator/change-requests/create`.
+- S0.10: the schedule's write routes. Deleting needs `task.delete`, held only by `super_admin`, company-wide, so a `super_admin` without Owner authority can still delete tasks in projects it cannot see. Creating does not need `project.view`. The schedule's read side is closed by S0.6.
+Precision (review F5): on MySQL every searched project-bound table requires a project, so "records without a project are unchanged" applies in practice only to activity events.
+
 Evidence: `UatRecovery17hS06PagesScopeTest`. It was RED before on every page for non-Owner roles. On Workload, the Owner and PM rows already passed, as WL-1 intends. Fixture updated: `OperatorPlatformUiTest` (the schedule user holds `project.view`).
 
 Recorded, not started:

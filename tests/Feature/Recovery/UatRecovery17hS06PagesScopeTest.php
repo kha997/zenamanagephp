@@ -27,7 +27,8 @@ use Tests\Traits\RecoveryTenantFixtures;
  * OWN-2026-024 backlog S0.6, Owner instruction 2026-12-12 "Làm S0.6": the S0.5 rule on more pages: Dashboard (recent
  * projects), Calendar, Operator schedule and Operator search. The Owner sees all; everyone else only the projects it leads
  * or takes part in, plus tasks really assigned to it (T1) where tasks are listed. Another company never appears. No grant.
- * Workload is held for a separate Owner decision. Same rule as S0.4/S0.5: DashboardProjectScope (+ T1 for tasks).
+ * Workload by Owner decision "Chọn WL-1" (Owner and task.assign holders keep the company view). Same rule as S0.4/S0.5:
+ * DashboardProjectScope (+ T1 for tasks).
  */
 #[Group('uat-recovery-17')]
 class UatRecovery17hS06PagesScopeTest extends TestCase
@@ -173,6 +174,61 @@ class UatRecovery17hS06PagesScopeTest extends TestCase
         $keys = ['zq.chung.event', 'zq.company.event', 'zq.rieng.event'];
         $this->assertSame($keys, $this->shown($this->people['super_admin'], '/app/dashboard', $keys));
         $this->assertSame(['zq.chung.event', 'zq.company.event'], $this->shown($this->people['Project Member'], '/app/dashboard', $keys));
+    }
+
+    private function revoke(string $role, string $code): void
+    {
+        DB::table('role_permission_revocations')->insert([
+            'id' => (string) Str::ulid(),
+            'role_id' => (string) \Src\RBAC\Models\Role::query()->where('name', $role)->value('id'),
+            'permission_id' => (string) DB::table('permissions')->where('name', $code)->value('id'),
+            'permission_code' => $code, 'tenant_id' => null, 'revoked_by_actor' => 'test',
+            'reason' => 'UAT 17h revocation case', 'revoked_at' => now()->subDay(),
+        ]);
+        Cache::flush();
+    }
+
+    public function test_workload_design_items_and_revocable_manager_view(): void
+    {
+        foreach (['Chung', 'Riêng'] as $key) {
+            DB::table('design_items')->insert([
+                'id' => (string) Str::ulid(), 'tenant_id' => (string) $this->a->id, 'project_id' => (string) $this->projects[$key]->id,
+                'name' => "Hạng mục TK $key", 'created_by' => (string) $this->people['super_admin']->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $names = array_merge(self::CAL_TASKS, ['Hạng mục TK Chung', 'Hạng mục TK Riêng']);
+        // Design items follow the same rule as tasks for a non-manager.
+        $this->assertSame(['Hạng mục TK Chung', 'Việc lịch Chung'], $this->shown($this->people['Project Member'], '/app/workload', $names));
+        // WL-1 is revocable: a PM whose task.assign is revoked gets the limited view.
+        $this->assertContains('Hạng mục TK Riêng', $this->shown($this->people['Project Manager'], '/app/workload', $names));
+        $this->revoke('Project Manager', 'task.assign');
+        $this->assertSame(['Hạng mục TK Chung', 'Việc lịch Chung'], $this->shown($this->people['Project Manager'], '/app/workload', $names), 'PM without task.assign');
+        // The role name super_admin alone (without admin.company.manage) is not the Owner: it gets the limited view (it holds
+        // no task.assign), and here it is in no project.
+        $this->revoke('super_admin', 'admin.company.manage');
+        $this->assertSame([], $this->shown($this->people['super_admin'], '/app/workload', $names), 'super_admin without Owner authority');
+    }
+
+    public function test_operator_search_scopes_site_diaries(): void
+    {
+        foreach ($this->projects as $key => $project) {
+            DB::table('site_diaries')->insert([
+                'id' => (string) Str::ulid(), 'tenant_id' => (string) $project->tenant_id, 'project_id' => (string) $project->id,
+                'diary_number' => 'ZQD-' . strtoupper(substr(md5($key), 0, 6)), 'diary_date' => now()->toDateString(),
+                'work_performed' => "Zq nhật ký $key", 'created_by' => (string) $this->people['super_admin']->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $numbers = [];
+        foreach (array_keys($this->projects) as $key) {
+            $numbers[$key] = 'ZQD-' . strtoupper(substr(md5($key), 0, 6));
+        }
+        $member = $this->shown($this->people['Project Member'], '/operator/search?q=Zq', array_values($numbers));
+        $this->assertSame([$numbers['Chung']], $member, 'Member: own project diary only');
+        $owner = $this->shown($this->people['super_admin'], '/operator/search?q=Zq', array_values($numbers));
+        $this->assertContains($numbers['Riêng'], $owner);
+        $this->assertNotContains($numbers['Công ty B'], $owner);
     }
 
     public function test_operator_search_finds_only_records_of_own_projects(): void

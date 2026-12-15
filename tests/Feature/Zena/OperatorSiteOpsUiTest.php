@@ -42,6 +42,8 @@ class OperatorSiteOpsUiTest extends TestCase
                 'site_diary.create',
                 'site_diary.approve',
                 'event-record.view',
+                // OWN-2026-024 S0.8: the search page lists vendors only to holders of vendor.view (the vendor page's code).
+                'vendor.view',
             ]
         );
 

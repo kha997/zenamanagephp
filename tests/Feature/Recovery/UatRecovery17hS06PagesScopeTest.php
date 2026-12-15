@@ -231,6 +231,23 @@ class UatRecovery17hS06PagesScopeTest extends TestCase
         $this->assertNotContains($numbers['Công ty B'], $owner);
     }
 
+    /** @param list<string> $personas */
+    private function grantAllSearchViews(array $personas): void
+    {
+        $roleId = (string) Str::ulid();
+        DB::table('roles')->insert(['id' => $roleId, 'name' => 'S06 test search viewer', 'scope' => 'system', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        foreach (['project.view', 'rfi.view', 'submittal.view', 'change-request.view', 'contract.view', 'inspection.view'] as $code) {
+            DB::table('role_permissions')->insert([
+                'role_id' => $roleId, 'permission_id' => (string) DB::table('permissions')->where('name', $code)->value('id'),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        foreach ($personas as $persona) {
+            DB::table('user_roles')->insert(['user_id' => (string) $this->people[$persona]->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        Cache::flush();
+    }
+
     public function test_operator_search_finds_only_records_of_own_projects(): void
     {
         foreach ($this->projects as $key => $project) {
@@ -250,6 +267,9 @@ class UatRecovery17hS06PagesScopeTest extends TestCase
         $names = array_merge($names, self::PROJECT_NAMES);
         $own = ['Dự án Chung Zq', 'Zq CR Chung', 'Zq HĐ Chung', 'Zq NCR Chung', 'Zq RFI Chung', 'Zq Submittal Chung'];
         sort($own);
+        // Since S0.8 each result type also needs its page's view code. This test pins the project scope only, so the
+        // personas hold every result type's code through a test-owned role; per-type checks are in UatRecovery17jS08.
+        $this->grantAllSearchViews(['Project Manager', 'Project Member', 'Finance', 'site_engineer']);
         foreach (['Project Manager', 'Project Member', 'Finance', 'site_engineer'] as $role) {
             $this->assertSame($own, $this->shown($this->people[$role], '/operator/search?q=Zq', $names), $role);
         }

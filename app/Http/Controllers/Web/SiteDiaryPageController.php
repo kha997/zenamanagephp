@@ -26,8 +26,10 @@ class SiteDiaryPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: only diaries of projects the user leads or takes part in; the Owner sees all (DashboardProjectScope).
         $query = SiteDiary::query()
             ->forTenant($tenantId)
+            ->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
             ->with('project:id,tenant_id,name,code', 'creator:id,name');
 
         if ($request->filled('project_id')) {
@@ -47,6 +49,7 @@ class SiteDiaryPageController extends Controller
             'siteDiaries' => $siteDiaries,
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
         ]);

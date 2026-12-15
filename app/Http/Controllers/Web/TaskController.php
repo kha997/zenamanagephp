@@ -88,8 +88,10 @@ class TaskController extends Controller
     public function create(Request $request): View
     {
         try {
+            // OWN-2026-024 S0.9: only projects the user leads or takes part in; the Owner sees all.
             $projects = Project::query()
                 ->where('tenant_id', (string) Auth::user()?->tenant_id)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->select('id', 'name')
                 ->get();
             $projectId = $request->get('project_id');

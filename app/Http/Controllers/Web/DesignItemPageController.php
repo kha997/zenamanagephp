@@ -44,8 +44,12 @@ class DesignItemPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: as the Workload rule for design items (S0.6): items of projects the user leads or takes part in,
+        // or assigned to the user; the Owner sees all.
+        $userId = (string) Auth::id();
         $items = DesignItem::query()
             ->forTenant($tenantId)
+            ->where(static fn ($q) => $q->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orWhere('assigned_to', $userId))
             ->with('project:id,tenant_id,name', 'assignee:id,name')
             ->orderByDesc('updated_at')
             ->get();

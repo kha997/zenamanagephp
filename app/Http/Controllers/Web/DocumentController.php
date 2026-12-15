@@ -39,9 +39,13 @@ class DocumentController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: documents of projects the user leads or takes part in, plus documents it uploaded or is the
+        // designated approver of (its own work, as T1 for tasks); the Owner sees all.
+        $userId = (string) Auth::id();
         $query = Document::query()
             ->with(['project:id,tenant_id,name,code', 'uploader:id,name'])
-            ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId));
+            ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId))
+            ->where(static fn ($q) => $q->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orWhere('uploaded_by', $userId)->orWhere('approver_id', $userId));
 
         if ($request->filled('project_id')) {
             $query->where('project_id', (string) $request->input('project_id'));
@@ -55,6 +59,7 @@ class DocumentController extends Controller
             'documents' => $query->orderByDesc('created_at')->paginate(20)->withQueryString(),
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
         ]);
@@ -67,8 +72,10 @@ class DocumentController extends Controller
     {
         try {
             $tenantId = (string) Auth::user()?->tenant_id;
+            // OWN-2026-024 S0.9: only projects the user leads or takes part in (the Owner: all), and only their tasks.
             $projects = Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->select('id', 'name')
                 ->get();
             $projectId = $request->get('project_id');
@@ -261,8 +268,12 @@ class DocumentController extends Controller
         try {
             $tenantId = (string) Auth::user()?->tenant_id;
 
+            // OWN-2026-024 S0.9: documents of projects the user leads or takes part in, plus those it is the designated
+            // approver of (GAP-033 lets the PM pick any document.approve holder); the Owner sees all.
+            $userId = (string) Auth::id();
             $query = Document::with(['project.manager', 'uploader', 'approver'])
-                ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId));
+                ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId))
+                ->where(static fn ($q) => $q->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orWhere('approver_id', $userId));
 
             if ($request->filled('project_id')) {
                 $query->where('project_id', $request->input('project_id'));
@@ -276,7 +287,7 @@ class DocumentController extends Controller
             }
 
             $documents = $query->orderBy('created_at', 'desc')->paginate(15);
-            $projects = Project::query()->where('tenant_id', $tenantId)->select('id', 'name')->get();
+            $projects = Project::query()->where('tenant_id', $tenantId)->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->select('id', 'name')->get();
             $decisionUsers = $this->decisionUsersFor($documents, $tenantId);
             $eligibleApprovers = \App\Models\User::query()
                 ->where('tenant_id', $tenantId)

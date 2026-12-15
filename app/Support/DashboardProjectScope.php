@@ -47,6 +47,14 @@ final class DashboardProjectScope
         });
     }
 
+    /** As ids(), for whatever Auth::user() returned: anything that is not a User sees no project (OWN-2026-024 S0.9). */
+    public static function idsFor(mixed $user): Builder
+    {
+        return $user instanceof User
+            ? self::ids($user)
+            : DB::table('projects')->select('projects.id')->whereRaw('1 = 0');
+    }
+
     public static function allows(User $user, string $projectId): bool
     {
         return self::ids($user)->where('projects.id', $projectId)->exists();

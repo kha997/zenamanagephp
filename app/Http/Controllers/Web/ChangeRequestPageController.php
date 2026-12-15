@@ -48,9 +48,11 @@ class ChangeRequestPageController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: only projects the user leads or takes part in; the Owner sees all.
         return view('change-requests.create', [
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
         ]);

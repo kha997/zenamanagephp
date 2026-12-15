@@ -127,9 +127,10 @@ epics:
       - id: S0.7
         title: "Bug: Src\\CoreProject\\TaskService::createTaskAssignments writes role null when the request omits it (OWN-2026-024 S0.5 review D-2)"
         priority: P2
-        status: proposed
-        updated_at: 2026-12-12
-        start_gate: "Not started; needs the owner's OK (owner instruction 2026-12-12)."
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Implemented locally on local/own024-s07-s09; independent review and owner push approval pending."
         acceptance_criteria:
           - "Reproduce first: an assignment request without role through the CoreProject task path fails (task_assignments.role is NOT NULL) instead of saving."
           - "Default the role to assignee (the column default and every other writer) or validate it; RED/GREEN tests; tenant isolation unchanged."
@@ -150,9 +151,10 @@ epics:
       - id: S0.8
         title: "Search page checks per-type permissions (e.g. contract.view for contracts) (OWN-2026-024, found during S0.6)"
         priority: P2
-        status: proposed
-        updated_at: 2026-12-12
-        start_gate: "Not started; needs the owner's OK."
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Implemented locally on local/own024-s07-s09; independent review and owner push approval pending."
         acceptance_criteria:
           - "/operator/search shows a result type only to holders of that type's view permission (RFI, submittal, change request, contract, NCR, site diary, material, vendor)."
           - "Any role that would lose a result type it uses today is named first (Owner decision if needed); RED/GREEN; independent review."
@@ -162,9 +164,10 @@ epics:
       - id: S0.9
         title: "Remaining pages that show other projects' data to non-Owners follow the S0.5 rule (OWN-2026-024, S0.6 review F3)"
         priority: P2
-        status: proposed
-        updated_at: 2026-12-13
-        start_gate: "Not started; needs the owner's OK (which pages, and whether any role needs a wider view)."
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Implemented locally on local/own024-s07-s09; independent review and owner push approval pending."
         acceptance_criteria:
           - "/operator/site-diaries, /operator/design-items, /app/documents/create (task list), project drop-downs on /app/documents and /app/tasks/create, /app/documents/approvals and /operator/change-requests/create (PM in no project): only projects the user leads or takes part in; Owner sees all."
           - "RED/GREEN; full CI-equivalent validation incl. MySQL and Dusk; independent review."

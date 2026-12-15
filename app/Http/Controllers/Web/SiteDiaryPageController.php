@@ -61,8 +61,11 @@ class SiteDiaryPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.10: projects (and the autofill drawn from their last diary) only of projects the user leads or
+        // takes part in; the Owner sees all.
         $autofillByProject = SiteDiary::query()
             ->forTenant($tenantId)
+            ->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
             ->orderByDesc('diary_date')
             ->orderByDesc('created_at')
             ->get(['project_id', 'weather', 'temperature', 'manpower_count', 'equipment_used'])
@@ -81,6 +84,7 @@ class SiteDiaryPageController extends Controller
         return view('site-diaries.create', [
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
             'autofillByProject' => $autofillByProject,
@@ -120,6 +124,11 @@ class SiteDiaryPageController extends Controller
             'visitors' => ['nullable', 'string'],
             'delays_issues' => ['nullable', 'string'],
         ]);
+
+        // OWN-2026-024 S0.10: only into a project the user may see.
+        if (!\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $validated['project_id'])) {
+            return back()->withInput()->with('error', 'Không tìm thấy dự án.');
+        }
 
         try {
             $response = $apiController->store($this->buildApiRequest($request, $validated));

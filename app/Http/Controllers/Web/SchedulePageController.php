@@ -147,6 +147,10 @@ class SchedulePageController extends Controller
 
         $payload = collect($validated)->except('project_id')->filter(fn ($value) => $value !== null)->all();
 
+        if (!$this->taskIsVisible($id)) {
+            return back()->with('error', 'Không tìm thấy công việc.');
+        }
+
         try {
             $response = $apiController->update($this->buildApiRequest($request, $payload), $id);
         } catch (AuthorizationException) {
@@ -164,6 +168,10 @@ class SchedulePageController extends Controller
 
     public function destroyTask(Request $request, string $id, ApiTaskController $apiController): RedirectResponse
     {
+        if (!$this->taskIsVisible($id)) {
+            return back()->with('error', 'Không tìm thấy công việc.');
+        }
+
         try {
             $response = $apiController->destroy($this->buildApiRequest($request), $id);
         } catch (AuthorizationException) {
@@ -177,5 +185,22 @@ class SchedulePageController extends Controller
             route('operator.schedule.index', ['project_id' => (string) $request->input('project_id')]),
             'Đã xóa công việc'
         );
+    }
+
+    /**
+     * OWN-2026-024 S0.10: the schedule edits or deletes only a task the user may see: a task of a project it leads or takes
+     * part in, or a task assigned to it (VisibleTaskScope, as /app/tasks); the Owner sees the whole company. A hidden task
+     * answers like a missing one.
+     */
+    private function taskIsVisible(string $id): bool
+    {
+        $user = Auth::user();
+        if (!$user instanceof \App\Models\User) {
+            return false;
+        }
+
+        return \App\Support\VisibleTaskScope::apply(Task::query()->where('tasks.tenant_id', (string) $user->tenant_id), $user)
+            ->whereKey($id)
+            ->exists();
     }
 }

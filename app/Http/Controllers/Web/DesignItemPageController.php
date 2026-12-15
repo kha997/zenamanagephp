@@ -72,8 +72,9 @@ class DesignItemPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.10: only projects the user leads or takes part in; the Owner sees all.
         return view('design-items.create', [
-            'projects' => Project::query()->where('tenant_id', $tenantId)->orderBy('name')->get(['id', 'name']),
+            'projects' => Project::query()->where('tenant_id', $tenantId)->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -143,6 +144,11 @@ class DesignItemPageController extends Controller
             'assigned_to' => ['nullable', 'string'],
             'due_to_client_at' => ['nullable', 'date'],
         ]);
+
+        // OWN-2026-024 S0.10: only into a project the user may see.
+        if (!\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $validated['project_id'])) {
+            return back()->withInput()->with('error', 'Không tìm thấy dự án.');
+        }
 
         try {
             $response = $apiController->store($this->buildApiRequest(

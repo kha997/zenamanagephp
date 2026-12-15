@@ -130,7 +130,7 @@ epics:
         status: accepted
         updated_at: 2026-12-15
         owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
-        start_gate: "Implemented locally on local/own024-s07-s09; independent review and owner push approval pending."
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
         acceptance_criteria:
           - "Reproduce first: an assignment request without role through the CoreProject task path fails (task_assignments.role is NOT NULL) instead of saving."
           - "Default the role to assignee (the column default and every other writer) or validate it; RED/GREEN tests; tenant isolation unchanged."
@@ -154,7 +154,7 @@ epics:
         status: accepted
         updated_at: 2026-12-15
         owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
-        start_gate: "Implemented locally on local/own024-s07-s09; independent review and owner push approval pending."
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
         acceptance_criteria:
           - "/operator/search shows a result type only to holders of that type's view permission (RFI, submittal, change request, contract, NCR, site diary, material, vendor)."
           - "Any role that would lose a result type it uses today is named first (Owner decision if needed); RED/GREEN; independent review."
@@ -167,18 +167,21 @@ epics:
         status: accepted
         updated_at: 2026-12-15
         owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
-        start_gate: "Implemented locally on local/own024-s07-s09; independent review and owner push approval pending."
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
         acceptance_criteria:
           - "/operator/site-diaries, /operator/design-items, /app/documents/create (task list), project drop-downs on /app/documents and /app/tasks/create, /app/documents/approvals and /operator/change-requests/create (PM in no project): only projects the user leads or takes part in; Owner sees all."
           - "RED/GREEN; full CI-equivalent validation incl. MySQL and Dusk; independent review."
       - id: S0.10
         title: "Operator schedule write routes act only on projects the user may see (OWN-2026-024, S0.6 review F4)"
         priority: P2
-        status: proposed
-        updated_at: 2026-12-13
-        start_gate: "Not started; needs the owner's OK."
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.10 — owner 2026-12-15, verbatim: \"Làm S0.10\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 9)"
+        start_gate: "Implemented locally on local/own024-s10; independent review and owner push approval pending."
         acceptance_criteria:
           - "store/update/destroy on /operator/schedule/tasks refuse a project the user may not see (DashboardProjectScope); creating needs project.view; super_admin without Owner authority cannot delete in hidden projects."
+        notes:
+          - "Scope per the owner instruction also covers the site-diary and design-item create forms (list and save). Creating on the schedule keeps the O-17 rule; project.view was not added there (consistency with the other creation routes; register Part 9)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

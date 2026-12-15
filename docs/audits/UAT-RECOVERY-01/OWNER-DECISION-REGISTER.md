@@ -450,7 +450,14 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 Evidence: `UatRecovery17lS10ScheduleWritesAndCreateFormsTest` (RED 3/6 before: the hidden-project delete, and both create forms; the other 3 are guards that pass before and after: the Owner deletes in its company only, edits including the assignee path, creation limited by O-17). The full run then showed two older test files whose user was an `admin` with `design-item.manage` or `site_diary.create` but outside the project (`OperatorDesignItemUiTest`, `OperatorSiteOpsUiTest`, 5 tests); their fixtures now make that user the project's PM and grant `project.view`, the same fixture change as S0.9's `FieldPagesMobileLayoutTest`. No assertion changed.
 
-Still open, recorded, not started: opening a site diary, design item or document by its address (as O-3).
+Independent review of `479f5efa7`: changes_requested, no code defect; fixed in the next commit.
+- F1: the backlog's acceptance criterion was rewritten to what was built. Edit and delete use the `/app/tasks` rule, so a user who holds `task.delete` without Owner authority may still delete a task that is really assigned to it in a project it does not see (it already sees that task on `/app/tasks`). Creating keeps O-17 (above).
+- F2: in `OperatorSiteOpsUiTest` the "project without a diary" is now the user's own project, so its absence from the autofill proves it has no diary, not that it is hidden.
+- F3: the visibility check on edit is a second layer behind `TaskPolicy::update`, which already refuses these edits; no test can isolate it. The edit test is a guard and is now named so.
+- F4: on the schedule the Owner can no longer edit or delete a task of a soft-deleted project or a task with no project. The schedule never shows such tasks.
+- R-2 wording also corrected in a code comment (`Web\DocumentController::approvals`).
+
+Still open, recorded, not started: opening a site diary, design item or document by its address (as O-3). Also (review F5): `DELETE api/zena/tasks/{id}` and `DELETE api/tasks/{task}` still let a `task.delete` holder without Owner authority delete tasks of projects it cannot see, and answer 403 (hidden) vs 404 (missing); `POST api/zena/site-diaries` and `POST api/zena/design-items` still accept any project of the company.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

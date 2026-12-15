@@ -177,9 +177,11 @@ epics:
         status: accepted
         updated_at: 2026-12-15
         owner_decision: "S0.10 — owner 2026-12-15, verbatim: \"Làm S0.10\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 9)"
-        start_gate: "Implemented locally on local/own024-s10; independent review and owner push approval pending."
+        start_gate: "Implemented locally on local/own024-s10; independent review changes_requested (F1-F4 fixed), re-review and owner push approval pending."
         acceptance_criteria:
-          - "store/update/destroy on /operator/schedule/tasks refuse a project the user may not see (DashboardProjectScope); creating needs project.view; super_admin without Owner authority cannot delete in hidden projects."
+          - "update/destroy on /operator/schedule/tasks act only on a task the user may see (VisibleTaskScope, the /app/tasks rule: a task of a project it leads or takes part in, or a task assigned to it); a super_admin without Owner authority cannot delete a task of a hidden project unless the task is assigned to it."
+          - "store keeps the O-17 rule (PM or active participant holding task.create); project.view is not added (amended 2026-12-15 after the S0.10 review F1; register Part 9)."
+          - "The site-diary and design-item create forms list, autofill and save only for projects the user may see (DashboardProjectScope)."
         notes:
           - "Scope per the owner instruction also covers the site-diary and design-item create forms (list and save). Creating on the schedule keeps the O-17 rule; project.view was not added there (consistency with the other creation routes; register Part 9)."
       - id: S0.11

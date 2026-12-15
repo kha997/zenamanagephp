@@ -125,8 +125,10 @@ class UatRecovery17lS10ScheduleWritesAndCreateFormsTest extends TestCase
         $this->assertTrue($this->taskExists('Công ty B'));
     }
 
-    public function test_edits_follow_the_visible_task_rule_and_keep_the_assignee_path(): void
+    public function test_edits_stay_limited_to_the_project_pm_and_the_assignee(): void
     {
+        // Guard. TaskPolicy::update already refuses these edits; the S0.10 visibility check on edit is a second layer
+        // that no test can isolate (removing it keeps this test green). What is pinned: no edit is widened or lost.
         $payload = fn (string $key) => ['project_id' => (string) $this->projects[$key]->id, 'name' => "Zs sửa $key"];
 
         // The PM edits its own project's task; not a task of a project it cannot see.

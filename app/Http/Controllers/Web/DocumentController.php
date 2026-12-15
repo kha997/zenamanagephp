@@ -269,7 +269,7 @@ class DocumentController extends Controller
             $tenantId = (string) Auth::user()?->tenant_id;
 
             // OWN-2026-024 S0.9: documents of projects the user leads or takes part in, plus those it is the designated
-            // approver of (GAP-033 lets the PM pick any document.approve holder); the Owner sees all.
+            // approver of (GAP-033 lets the PM pick a document.approve holder on the project's team); the Owner sees all.
             $userId = (string) Auth::id();
             $query = Document::with(['project.manager', 'uploader', 'approver'])
                 ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId))

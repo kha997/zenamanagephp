@@ -143,6 +143,8 @@ class OperatorSiteOpsUiTest extends TestCase
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Project Without Diary',
             'code' => 'PRJ-ND-001',
+            // Visible to the user, so the assertion below holds because the project has no diary, not because it is hidden.
+            'pm_id' => (string) $this->user->id,
         ]);
 
         $foreignTenant = Tenant::factory()->create();

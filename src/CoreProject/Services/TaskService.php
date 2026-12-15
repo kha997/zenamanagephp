@@ -428,7 +428,8 @@ class TaskService
             $users[$userId] = true;
             $percentage = round((float) ($assignment['split_percent'] ?? \App\Services\TaskAssignmentShares::DEFAULT_PERCENT), 2);
             $totalPercentage += $percentage;
-            $rows[] = ['user_id' => $userId, 'split_percent' => $percentage, 'role' => $assignment['role'] ?? null];
+            // OWN-2026-024 S0.7: an omitted or null role is 'assignee', the column default (NOT NULL) and every other writer's default.
+            $rows[] = ['user_id' => $userId, 'split_percent' => $percentage, 'role' => $assignment['role'] ?? 'assignee'];
         }
 
         $existing = \App\Services\TaskAssignmentShares::allocated((string) $task->id);

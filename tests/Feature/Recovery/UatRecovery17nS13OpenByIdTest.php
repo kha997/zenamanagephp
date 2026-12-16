@@ -218,7 +218,8 @@ class UatRecovery17nS13OpenByIdTest extends TestCase
 
     public function test_deleting_a_task_assignment_acts_only_on_a_task_the_user_may_see(): void
     {
-        foreach (['/api/dashboard/assignments/', '/api/v1/dashboard/assignments/', '/api/task-assignments/', '/api/v1/task-assignments/'] as $route) {
+        foreach (['/api/dashboard/assignments/{id}', '/api/v1/dashboard/assignments/{id}', '/api/task-assignments/{id}', '/api/v1/task-assignments/{id}'] as $route) {
+            $url = static fn (string $id): string => str_replace('{id}', $id, $route);
             $rows = [];
             foreach (['Chung', 'Riêng'] as $key) {
                 $rows[$key] = (string) TaskAssignment::factory()->create([
@@ -228,13 +229,13 @@ class UatRecovery17nS13OpenByIdTest extends TestCase
             }
             $missing = (string) Str::ulid();
             $this->assertSame(
-                $this->shape($this->api($this->pm)->deleteJson($route . $missing), $missing),
-                $this->shape($this->api($this->pm)->deleteJson($route . $rows['Riêng']), $rows['Riêng']),
+                $this->shape($this->api($this->pm)->deleteJson($url($missing)), $missing),
+                $this->shape($this->api($this->pm)->deleteJson($url($rows['Riêng'])), $rows['Riêng']),
                 "$route: hidden task's assignment answered like a missing one"
             );
             $this->assertTrue(DB::table('task_assignments')->where('id', $rows['Riêng'])->exists(), "$route: it survives");
-            $this->api($this->pm)->deleteJson($route . $rows['Chung'])->assertSuccessful();
-            $this->assertFalse(DB::table('task_assignments')->where('id', $rows['Chung'])->whereNull('deleted_at')->exists(), "$route: control, own project");
+            $this->api($this->pm)->deleteJson($url($rows['Chung']))->assertSuccessful();
+            $this->assertFalse(DB::table('task_assignments')->where('id', $rows['Chung'])->exists(), "$route: control, own project");
         }
     }
 

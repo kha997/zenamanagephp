@@ -26,6 +26,8 @@ class SiteDiaryApiTest extends TestCase
 
     private User $userB;
 
+    // OWN-2026-024 S0.12: creating a diary through the API needs a project the user can see, so each company's user is the PM
+    // of that company's projects and holds project.view.
     protected function setUp(): void
     {
         parent::setUp();
@@ -35,8 +37,8 @@ class SiteDiaryApiTest extends TestCase
         $this->tenantA = Tenant::factory()->create();
         $this->tenantB = Tenant::factory()->create();
 
-        $this->userA = $this->createTenantUser($this->tenantA, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve']);
-        $this->userB = $this->createTenantUser($this->tenantB, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve']);
+        $this->userA = $this->createTenantUser($this->tenantA, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve', 'project.view']);
+        $this->userB = $this->createTenantUser($this->tenantB, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve', 'project.view']);
     }
 
     public function test_index_is_tenant_scoped(): void
@@ -182,6 +184,7 @@ class SiteDiaryApiTest extends TestCase
     {
         return Project::factory()->create([
             'tenant_id' => (string) $tenant->id,
+            'pm_id' => (string) ((string) $tenant->id === (string) $this->tenantA->id ? $this->userA->id : $this->userB->id),
         ]);
     }
 

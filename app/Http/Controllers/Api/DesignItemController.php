@@ -150,6 +150,11 @@ class DesignItemController extends BaseApiController
             return $this->validationError($validator->errors());
         }
 
+        // OWN-2026-024 S0.12: a project the user may not see is answered exactly like one that does not exist.
+        if (!\App\Support\DashboardProjectScope::allowsFor($user, (string) $request->input('project_id'))) {
+            return $this->validationError(['project_id' => [__('validation.exists', ['attribute' => 'project id'])]]);
+        }
+
         $item = DesignItem::query()->create([
             'tenant_id' => $tenantId,
             'project_id' => (string) $request->input('project_id'),

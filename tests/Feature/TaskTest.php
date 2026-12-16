@@ -38,7 +38,8 @@ class TaskTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['task.view', 'task.create', 'task.edit', 'task.delete']
+            // OWN-2026-024 S0.12: deleting through the API needs a task the user can see (its project, with project.view).
+            ['task.view', 'task.create', 'task.edit', 'task.delete', 'project.view']
         );
         $this->project = Project::factory()->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // O-17 fixture (UAT-RECOVERY 06)
         $this->apiAs($this->user, $this->tenant);

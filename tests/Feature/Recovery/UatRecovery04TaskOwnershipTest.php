@@ -267,6 +267,9 @@ class UatRecovery04TaskOwnershipTest extends TestCase
         $this->assertSame(403, $this->api($this->memberB, 'PUT', "/api/zena/tasks/{$t->id}", ['name' => $t->name, 'status' => 'completed'])->getStatusCode());
         $legacyMember = $this->actor('Project Member', 'team_member'); // passes the parameterless gate, not the task policy
         $this->assertSame(403, $this->api($legacyMember, 'PUT', "/api/tasks/{$t->id}", ['name' => $t->name])->getStatusCode());
+        // OWN-2026-024 S0.12: a task the user cannot see now answers 404 like a missing one. To reach the delete policy's denial
+        // this pins, the legacy member is made an assignee (it sees the task, T1), and holds no task.delete and is not PM.
+        $this->assignRow($t, $legacyMember, 'assignee');
         $this->assertSame(403, $this->api($legacyMember, 'DELETE', "/api/tasks/{$t->id}")->getStatusCode());
         $this->assertSame(403, $this->web($this->memberB, 'POST', "/app/tasks/{$t->id}/block", ['blocker_note' => 'x'])->getStatusCode());
         $this->assertSame(403, $this->web($this->memberB, 'POST', "/app/tasks/{$t->id}/unblock")->getStatusCode());

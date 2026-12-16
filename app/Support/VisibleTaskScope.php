@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\Task;
 use App\Models\User;
+use App\Support\Rbac\RbacProtection;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -42,5 +44,19 @@ final class VisibleTaskScope
                         ->where('task_assignments.role', 'assignee');
                 });
         });
+    }
+
+    /**
+     * OWN-2026-024 S0.12 — whether $user may act on task $taskId of its own company: the Owner (canonical Owner authority) on
+     * any task of the company, everyone else only on a task apply() would list. Anything that is not a User may act on none.
+     */
+    public static function allowsFor(mixed $user, string $taskId): bool
+    {
+        if (!$user instanceof User || (string) $user->tenant_id === '') {
+            return false;
+        }
+        $task = Task::query()->where('tasks.tenant_id', (string) $user->tenant_id)->whereKey($taskId);
+
+        return RbacProtection::hasOwnerAuthority($user) ? $task->exists() : self::apply($task, $user)->exists();
     }
 }

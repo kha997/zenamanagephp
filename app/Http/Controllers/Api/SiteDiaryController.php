@@ -168,6 +168,11 @@ class SiteDiaryController extends BaseApiController
             return $this->validationError($validator->errors());
         }
 
+        // OWN-2026-024 S0.12: a project the user may not see is answered exactly like one that does not exist.
+        if (!\App\Support\DashboardProjectScope::allowsFor($user, (string) $request->input('project_id'))) {
+            return $this->validationError(['project_id' => [__('validation.exists', ['attribute' => 'project id'])]]);
+        }
+
         $duplicateExists = SiteDiary::query()
             ->where('project_id', (string) $request->input('project_id'))
             ->whereDate('diary_date', (string) $request->input('diary_date'))

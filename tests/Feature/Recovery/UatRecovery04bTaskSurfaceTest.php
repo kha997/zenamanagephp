@@ -168,6 +168,17 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
     #[Group('uat-recovery-04b-guard')]
     public function test_O10_independent_delete_authority_is_preserved(): void
     {
+        // OWN-2026-024 S0.12 (Owner choice 2026-12-16 "API xóa/tạo") narrows O-10's "it still deletes": a task.delete holder
+        // without Owner authority deletes only a task it may see (VisibleTaskScope). Delete stays independent of task.update and
+        // of being PM or assignee: taking part in the project is enough. A task it cannot see is answered like a missing one.
+        $hidden = $this->makeTask($this->memberA);
+        $this->assertSame(404, $this->api($this->admin, 'DELETE', "/api/zena/tasks/{$hidden->id}")->getStatusCode());
+        $this->assertNotNull(DB::table('tasks')->where('id', $hidden->id)->first(), 'S0.12: not on the project, the task survives');
+
+        DB::table('project_user_roles')->insert([
+            'id' => (string) Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $this->admin->id,
+            'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $t = $this->makeTask($this->memberA);
         $this->api($this->admin, 'DELETE', "/api/zena/tasks/{$t->id}");
         $this->assertNull(DB::table('tasks')->where('id', $t->id)->first(), 'task.delete holder may still delete (independent operation)');

@@ -655,7 +655,8 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.12: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 

@@ -262,6 +262,11 @@ class TaskController
                 ->where('id', $task)
                 ->firstOrFail();
 
+            // OWN-2026-024 S0.12: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            if (!\App\Support\VisibleTaskScope::allowsFor(Auth::guard('api')->user() ?? Auth::user(), (string) $task->id)) {
+                throw new ModelNotFoundException();
+            }
+
             if (!$this->actorCan('delete', (string) $task->id)) {
                 return JSendResponse::error('Forbidden', 403);
             }

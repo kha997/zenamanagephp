@@ -190,12 +190,24 @@ epics:
         status: accepted
         updated_at: 2026-12-16
         owner_decision: "S0.12 — owner 2026-12-16, typed: \"Làm tiếp việc còn mở\", then chose only \"API xóa/tạo\" of four open items (OWNER-DECISION-REGISTER.md, O-8 Part 10)"
-        start_gate: "Implemented locally on local/own024-s12; independent review and owner push approval pending."
+        start_gate: "Done: independent review approved at a461cd6f7; pushed 2026-12-16 (owner \"Đồng ý đẩy lên\"), CI 37/37."
         acceptance_criteria:
           - "DELETE api/zena/tasks/{id}, api/tasks/{task}, api/v1/tasks/{task} act only on a task the user may see (VisibleTaskScope); the Owner deletes any task of its company; a hidden task answers 404 exactly like a missing one."
           - "POST api/zena/site-diaries and api/zena/design-items accept only a project the user may see (DashboardProjectScope); a hidden project answers like a missing one (422 on project_id); the Owner creates in any project of its company."
         notes:
           - "Narrows O-10's 'a task.delete holder still deletes' to tasks it may see; canonically only the Owner holds task.delete (register Part 10)."
+      - id: S0.13
+        title: "Opening a site diary, design item or document by its address follows its list-page rule; deleting task assignments and dependencies acts only on visible tasks (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-16
+        owner_decision: "S0.13 — owner 2026-12-16, verbatim: \"Làm tiếp\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 11)"
+        start_gate: "Implemented locally on local/own024-s13; independent review and owner push approval pending."
+        acceptance_criteria:
+          - "Web and API show/download/versions of site diaries, design items and documents open only what the record's list page lists (VisibleRecordScope); the Owner opens any record of its company; a hidden record answers exactly like a missing one."
+          - "Deleting a task assignment (4 routes) or a task dependency acts only on a task the user may see (VisibleTaskScope); a hidden task answers like a missing one."
+        notes:
+          - "Writes by id on these records, task-assignment show, the API lists and the client portal stay open (register Part 11)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

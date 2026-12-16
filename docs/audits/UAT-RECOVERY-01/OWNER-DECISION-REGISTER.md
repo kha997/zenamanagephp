@@ -479,6 +479,24 @@ Independent review of `c2ed970d5`: changes_requested, fixed in the next commit.
 
 Still open, recorded, not started: opening a site diary, design item or document by its address (as O-3); S0.5a; S0.11.
 
+Pushed 2026-12-16 as `a461cd6f7` (fast-forward from `5e16788df`, Owner "Đồng ý đẩy lên", relayed); CI 37/37; PR still Draft, auto-merge off.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 11 — S0.13: opening a record by its address, and deleting task assignments and dependencies (Owner instruction 2026-12-16, verbatim "Làm tiếp", relayed, answering the proposal to close the recorded open items; local only).** No grant; nobody gains a view. No new business decision: each record opens under the rule its list page already has (S0.9).
+- **Opening one record** by its address follows its list page, and a record the user may not open is answered exactly like a missing one (404, same body):
+  - a site diary (`/operator/site-diaries/{id}`, `GET api/zena/site-diaries/{id}`): its project is one the user leads or takes part in;
+  - a design item (`/operator/design-items/{id}`, `GET api/zena/design-items/{id}` and `/documents`): as a site diary, or it is assigned to the user;
+  - a document (`GET` of `api/documents/{id}`, `api/v1/documents/{id}`, `api/zena/documents/{id}`, `api/documents-simple/{id}`; `/download` on `api/documents` and `api/v1/documents`; `/versions` on all three): as a site diary, or the user uploaded it or is its designated approver (so an approver outside the project still opens what it must decide, as on the approvals list).
+  - The Owner (canonical Owner authority) opens any record of its company, including one of a soft-deleted project. The check comes before the permission check, so a hidden record is never answered 403 (which told that it exists).
+- **Deleting a task assignment** (`DELETE api/dashboard/assignments/{id}`, `api/v1/dashboard/assignments/{id}`, `api/task-assignments/{id}`, `api/v1/task-assignments/{id}`) and **a task dependency** (`DELETE api/zena/tasks/{id}/dependencies/{dependencyId}`) act only on a task the user may see (`VisibleTaskScope`, as S0.10/S0.12); a hidden task is answered like a missing one (before: 403).
+
+Evidence: `UatRecovery17nS13OpenByIdTest` (RED 5/5 before, GREEN 5/5: every route above, hidden vs missing compared on status and body, the list-page exceptions, the Owner, another company). Fixture changes, no assertion changed: `DocumentApiTest` (user is PM with `project.view`), `Api\DocumentManagementTest` (the view-only user takes part in the project, `project.view`), `UatRecovery03DocumentPolicyAlignmentTest` (the seeded System Admin takes part in the document's project), `Zena\BlockerUiTest` (the viewer takes part, `project.view`), `UatRecovery08SplitPercentTest` (the legacy seeded "Project Manager" lacks `project.view`, which the canonical PM holds; a test-owned role adds only that code).
+
+Found, not changed (recorded): the parameterless legacy gate on `api/documents/*` admits only legacy role names (`project_manager`, `viewer`, …), so the canonical "Project Manager" cannot use those routes at all; `api/zena/documents/*` is not affected.
+
+Still open, recorded, not started: editing or acting on a site diary, design item or document by id (update, submit, approve, status, link, archive, delete …) still checks only the permission; `GET api/task-assignments/{id}` and `api/v1/task-assignments/{id}` (show) are not scoped; the API lists of documents, site diaries and design items are not scoped as their web pages are; the client portal's design items; S0.5a; S0.11.
+
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 ## Integration note (PR)

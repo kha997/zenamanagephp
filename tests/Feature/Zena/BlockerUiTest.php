@@ -101,8 +101,13 @@ class BlockerUiTest extends TestCase
             $this->tenant,
             [],
             ['viewer'],
-            ['task.view', 'design-item.view']  // no manage/update permissions
+            ['task.view', 'design-item.view', 'project.view']  // no manage/update permissions
         );
+        // OWN-2026-024 S0.13: opening a design item by id needs its project to be one the viewer can see; it takes part.
+        \Illuminate\Support\Facades\DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $viewer->id,
+            'role_id' => (string) \Illuminate\Support\Facades\DB::table('user_roles')->where('user_id', $viewer->id)->value('role_id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         $this->item->forceFill([
             'blocked_at' => now(),

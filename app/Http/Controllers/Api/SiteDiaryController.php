@@ -119,7 +119,8 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 

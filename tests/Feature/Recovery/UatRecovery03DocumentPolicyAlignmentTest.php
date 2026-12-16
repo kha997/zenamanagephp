@@ -222,6 +222,12 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     {
         $admin = $this->actor('System Admin');
         $doc = $this->doc();
+        // OWN-2026-024 S0.13: opening a document by id needs its project to be one the reader can see (the seeded System
+        // Admin holds project.view); it takes part in the project. What this pins, the seeded role's permission, is unchanged.
+        DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $doc->project_id, 'user_id' => (string) $admin->id,
+            'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $headers = $this->api($admin);
 
         $this->assertSame(200, $this->withHeaders($headers)->getJson("/api/zena/documents/{$doc->id}")->getStatusCode());

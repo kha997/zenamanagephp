@@ -188,7 +188,8 @@ class DesignItemController extends BaseApiController
 
         $item = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$item instanceof DesignItem) {
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        if (!$item instanceof DesignItem || !\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
             return $this->notFound('Design item not found');
         }
 
@@ -394,7 +395,8 @@ class DesignItemController extends BaseApiController
 
         $item = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$item instanceof DesignItem) {
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        if (!$item instanceof DesignItem || !\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
             return $this->notFound('Design item not found');
         }
 

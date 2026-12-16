@@ -100,6 +100,9 @@ class SiteDiaryPageController extends Controller
             ->with('project:id,tenant_id,name,code', 'creator:id,name', 'approver:id,name')
             ->findOrFail($id);
 
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        abort_unless(\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary), 404);
+
         $this->authorize('view', $siteDiary);
 
         return view('site-diaries.show', [

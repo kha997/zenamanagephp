@@ -227,7 +227,8 @@ class TaskAssignmentController extends BaseApiController
 
         $assignment = TaskAssignment::find($assignmentId);
 
-        if (!$assignment) {
+        // OWN-2026-024 S0.13: an assignment of a task the user may not see is answered exactly like a missing one.
+        if (!$assignment || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $assignment->task_id)) {
             return $this->errorResponse('Assignment not found', 404);
         }
 

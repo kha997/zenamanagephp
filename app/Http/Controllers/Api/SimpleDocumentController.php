@@ -263,7 +263,8 @@ class SimpleDocumentController extends Controller
     {
         $document = $this->findDocument($id);
 
-        if (!$document) {
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        if (!$document || !\App\Support\VisibleRecordScope::document(Auth::user(), $document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 
@@ -547,7 +548,8 @@ class SimpleDocumentController extends Controller
     {
         $document = $this->findDocument($id);
 
-        if (!$document) {
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        if (!$document || !\App\Support\VisibleRecordScope::document(Auth::user(), $document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 
@@ -692,7 +694,8 @@ class SimpleDocumentController extends Controller
     {
         $document = $this->findDocument($id);
 
-        if (!$document) {
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        if (!$document || !\App\Support\VisibleRecordScope::document(Auth::user(), $document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 

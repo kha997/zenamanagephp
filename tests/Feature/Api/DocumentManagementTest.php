@@ -1607,6 +1607,12 @@ class DocumentManagementTest extends TestCase
 
         $viewOnlyUser = $this->createTenantUser($this->tenant, [], ['engineer'], [
             'document.view',
+            // OWN-2026-024 S0.13: opening a document by id needs its project to be one the user can see; it takes part.
+            'project.view',
+        ]);
+        \Illuminate\Support\Facades\DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $viewOnlyUser->id,
+            'role_id' => (string) \Illuminate\Support\Facades\DB::table('user_roles')->where('user_id', $viewOnlyUser->id)->value('role_id'), 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->apiAs($viewOnlyUser, $this->tenant);
 

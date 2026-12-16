@@ -179,6 +179,9 @@ class DesignItemPageController extends Controller
             ->with('project:id,tenant_id,name', 'assignee:id,name', 'revisions.requester:id,name')
             ->findOrFail($id);
 
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        abort_unless(\App\Support\VisibleRecordScope::designItem(Auth::user(), $item), 404);
+
         $this->authorize('view', $item);
 
         $document = Document::query()

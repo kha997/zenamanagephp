@@ -65,6 +65,12 @@ class UatRecovery08SplitPercentTest extends TestCase
         // Legacy users.role values let the actors pass the unchanged parameterless `rbac` gate (O-8) on the dashboard routes,
         // exactly as UatRecovery04bTaskSurfaceTest::gated(); authority itself is decided by the seeded role + TaskPolicy.
         $this->pm = $this->actor('Project Manager', $this->tenantA, 'project_manager');
+        // OWN-2026-024 S0.13: unassigning needs a task the PM can see, i.e. project.view, which the canonical PM holds and the
+        // legacy seeded "Project Manager" lacks; a test-owned role adds only that code.
+        $viewRole = (string) \Illuminate\Support\Str::ulid();
+        DB::table('roles')->insert(['id' => $viewRole, 'name' => 'S13 project viewer', 'scope' => 'system', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('role_permissions')->insert(['role_id' => $viewRole, 'permission_id' => (string) DB::table('permissions')->where('name', 'project.view')->value('id'), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('user_roles')->insert(['user_id' => (string) $this->pm->id, 'role_id' => $viewRole, 'created_at' => now(), 'updated_at' => now()]);
         $this->otherPm = $this->actor('Project Manager', $this->tenantA, 'project_manager');
         $this->memberA = $this->actor('Project Member', $this->tenantA, 'team_member');
         $this->memberB = $this->actor('Project Member', $this->tenantA, 'team_member');

@@ -221,6 +221,11 @@ class TaskAssignmentController
         try {
             $assignment = $this->findAssignmentOrFail($taskAssignment);
 
+            // OWN-2026-024 S0.13: an assignment of a task the user may not see is answered exactly like a missing one.
+            if (!\App\Support\VisibleTaskScope::allowsFor(Auth::guard('api')->user() ?? Auth::user(), (string) $assignment->task_id)) {
+                throw new ModelNotFoundException();
+            }
+
             // UAT-RECOVERY-04b (O-13): unassignment uses the same boundary.
             if (!$this->actorCanAssign((string) $assignment->task_id)) {
                 return JSendResponse::error('Forbidden', 403);

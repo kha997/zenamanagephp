@@ -177,13 +177,25 @@ epics:
         status: accepted
         updated_at: 2026-12-15
         owner_decision: "S0.10 — owner 2026-12-15, verbatim: \"Làm S0.10\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 9)"
-        start_gate: "Implemented locally on local/own024-s10; independent review changes_requested (F1-F4 fixed), re-review and owner push approval pending."
+        start_gate: "Done: independent review approved at 5e16788df; pushed 2026-12-16 (owner \"Đồng ý đẩy lên\"), CI 37/37."
         acceptance_criteria:
           - "update/destroy on /operator/schedule/tasks act only on a task the user may see (VisibleTaskScope, the /app/tasks rule: a task of a project it leads or takes part in, or a task assigned to it); a super_admin without Owner authority cannot delete a task of a hidden project unless the task is assigned to it."
           - "store keeps the O-17 rule (PM or active participant holding task.create); project.view is not added (amended 2026-12-15 after the S0.10 review F1; register Part 9)."
           - "The site-diary and design-item create forms list, autofill and save only for projects the user may see (DashboardProjectScope)."
         notes:
           - "Scope per the owner instruction also covers the site-diary and design-item create forms (list and save). Creating on the schedule keeps the O-17 rule; project.view was not added there (consistency with the other creation routes; register Part 9)."
+      - id: S0.12
+        title: "API write routes act only on projects the user may see: task delete (api/zena, api, api/v1) and site-diary / design-item create (OWN-2026-024, S0.10 review F5)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-16
+        owner_decision: "S0.12 — owner 2026-12-16, typed: \"Làm tiếp việc còn mở\", then chose only \"API xóa/tạo\" of four open items (OWNER-DECISION-REGISTER.md, O-8 Part 10)"
+        start_gate: "Implemented locally on local/own024-s12; independent review and owner push approval pending."
+        acceptance_criteria:
+          - "DELETE api/zena/tasks/{id}, api/tasks/{task}, api/v1/tasks/{task} act only on a task the user may see (VisibleTaskScope); the Owner deletes any task of its company; a hidden task answers 404 exactly like a missing one."
+          - "POST api/zena/site-diaries and api/zena/design-items accept only a project the user may see (DashboardProjectScope); a hidden project answers like a missing one (422 on project_id); the Owner creates in any project of its company."
+        notes:
+          - "Narrows O-10's 'a task.delete holder still deletes' to tasks it may see; canonically only the Owner holds task.delete (register Part 10)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

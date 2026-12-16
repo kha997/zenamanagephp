@@ -459,6 +459,20 @@ Independent review of `479f5efa7`: changes_requested, no code defect; fixed in t
 
 Still open, recorded, not started: opening a site diary, design item or document by its address (as O-3). Also (review F5): `DELETE api/zena/tasks/{id}` and `DELETE api/tasks/{task}` still let a `task.delete` holder without Owner authority delete tasks of projects it cannot see, and answer 403 (hidden) vs 404 (missing); `POST api/zena/site-diaries` and `POST api/zena/design-items` still accept any project of the company.
 
+Pushed 2026-12-16 as `5e16788df` (fast-forward from `d7e7bb93b`, Owner "Đồng ý đẩy lên", relayed); CI 37/37; PR still Draft, auto-merge off.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 10 — S0.12: the API write routes left open by S0.10 (Owner choice 2026-12-16, typed in the side session: "Làm tiếp việc còn mở", then, of four open items offered, only "API xóa/tạo"; local only).** No grant; nobody gains a view.
+- **Deleting a task** through `DELETE api/zena/tasks/{id}`, `DELETE api/tasks/{task}` and `DELETE api/v1/tasks/{task}` now acts only on a task the user may see (`VisibleTaskScope`, the `/app/tasks` and schedule rule: a task of a project it leads or takes part in, or a task really assigned to it). The Owner (canonical Owner authority) still deletes any task of its company, including one with no project or of a soft-deleted project. A task the user may not see is answered exactly like a missing one (404), so the answer no longer reveals that it exists (before: 403 for hidden, 404 for missing).
+- **Creating a site diary or design item** through `POST api/zena/site-diaries` and `POST api/zena/design-items` accepts only a project the user may see; a hidden project is answered exactly like one that does not exist (422 on `project_id`, same message) and nothing is stored. The Owner still creates in any project of its company.
+- **O-10 narrowed.** The 04b report recorded under O-10 that a holder of `task.delete` without a relation "still deletes". That is now limited to tasks it may see; taking part in the project is enough (no need to be PM or assignee, or to hold `task.update`). With the canonical grants only the Owner holds `task.delete`, so no canonical role loses anything; the change matters for custom roles and the legacy seeded "System Admin". The O-10 guard test was rewritten to this contract (it also pins the hidden case), as the 04b round did for the S4 tests.
+- `api/v1/tasks/{task}` was not named in the S0.10 review (F5) but had the same gap, so it is included.
+
+Evidence: `UatRecovery17mS12ApiWritesTest` (RED 3/6 before: hidden delete on the three routes with the 404-like-missing check, and both API creates; the other 3 are guards that pass before and after: T1 assigned task stays deletable, the Owner deletes in its company only, the Owner creates anywhere in its company). Fixture changes, no assertion weakened: `TaskTest` (user gets `project.view`), `Api\SiteDiaryApiTest` and `Api\DesignItemApiTest` (each company's user is PM of its projects and holds `project.view`), `UatRecovery04TaskOwnershipTest` (to keep pinning the delete policy's clean 403, the legacy member is made an assignee just before the delete call, after the update call it must still be refused).
+
+Still open, recorded, not started: opening a site diary, design item or document by its address (as O-3); S0.5a; S0.11.
+
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 ## Integration note (PR)

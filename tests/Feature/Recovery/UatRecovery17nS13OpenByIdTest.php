@@ -223,7 +223,9 @@ class UatRecovery17nS13OpenByIdTest extends TestCase
     {
         // The Owner branch of VisibleRecordScope is the only path to these records: a soft-deleted project is not a live
         // project, so the project rule no longer admits it (review F2).
-        [$diary, $item, $document] = [$this->diary('Riêng'), $this->designItem('Riêng'), $this->document('Riêng')];
+        // The document is uploaded by a third user of the company, so the Owner reaches it only through the Owner rule (re-review R1).
+        $uploader = $this->persona($this->a, ['Project Member']);
+        [$diary, $item, $document] = [$this->diary('Riêng'), $this->designItem('Riêng'), $this->document('Riêng', ['uploaded_by' => (string) $uploader->id])];
         $this->projects['Riêng']->delete();
         $this->assertSoftDeleted('projects', ['id' => (string) $this->projects['Riêng']->id]);
         $routes = [

@@ -471,6 +471,12 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 Evidence: `UatRecovery17mS12ApiWritesTest` (RED 3/6 before: hidden delete on the three routes with the 404-like-missing check, and both API creates; the other 3 are guards that pass before and after: T1 assigned task stays deletable, the Owner deletes in its company only, the Owner creates anywhere in its company). Fixture changes, no assertion weakened: `TaskTest` (user gets `project.view`), `Api\SiteDiaryApiTest` and `Api\DesignItemApiTest` (each company's user is PM of its projects and holds `project.view`), `UatRecovery04TaskOwnershipTest` (to keep pinning the delete policy's clean 403, the legacy member is made an assignee just before the delete call, after the update call it must still be refused).
 
+Independent review of `c2ed970d5`: changes_requested, fixed in the next commit.
+- F1: the create check ran after the other field checks, so with a second invalid field a missing project got one more error than a hidden one, and the answer still told them apart. The visibility test now sits inside the single `project_id` exists rule, so both answers are the same error set in every case.
+- F2: the test compared a key this API does not use (errors are under `error.details.data`), so "hidden answered like missing" checked nothing; it now compares the real errors, with and without a second invalid field.
+- F3: a new guard pins the Owner's delete of a task of a soft-deleted project (7 tests in all).
+- Out of scope, not checked or recorded only: deleting task assignments and dependencies, bulk status change, site-diary and design-item actions by id (as above); a second, unregistered site-diary store/destroy in `routes/api_zena.php`.
+
 Still open, recorded, not started: opening a site diary, design item or document by its address (as O-3); S0.5a; S0.11.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.

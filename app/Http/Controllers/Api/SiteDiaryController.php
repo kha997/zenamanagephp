@@ -150,7 +150,10 @@ class SiteDiaryController extends BaseApiController
             'project_id' => [
                 'required',
                 'string',
-                Rule::exists('projects', 'id')->where('tenant_id', $tenantId),
+                // OWN-2026-024 S0.12: inside the one exists rule, so a project the user may not see fails exactly like a
+                // missing one, alongside any other field's error.
+                Rule::exists('projects', 'id')->where('tenant_id', $tenantId)
+                    ->where(static fn ($q) => $q->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user))),
             ],
             'diary_date' => ['required', 'date'],
             'weather' => ['nullable', 'string', 'max:100'],
@@ -166,11 +169,6 @@ class SiteDiaryController extends BaseApiController
 
         if ($validator->fails()) {
             return $this->validationError($validator->errors());
-        }
-
-        // OWN-2026-024 S0.12: a project the user may not see is answered exactly like one that does not exist.
-        if (!\App\Support\DashboardProjectScope::allowsFor($user, (string) $request->input('project_id'))) {
-            return $this->validationError(['project_id' => [__('validation.exists', ['attribute' => 'project id'])]]);
         }
 
         $duplicateExists = SiteDiary::query()

@@ -166,6 +166,21 @@ class UatRecovery17mS12ApiWritesTest extends TestCase
         }
     }
 
+    public function test_the_owner_also_deletes_a_task_of_a_soft_deleted_project(): void
+    {
+        // The Owner branch of VisibleTaskScope::allowsFor: such a task is outside apply() (DashboardProjectScope skips deleted
+        // projects), yet the Owner keeps the delete it had before S0.12.
+        $tasks = [];
+        foreach (self::DELETE_ROUTES as $route) {
+            $tasks[$route] = $this->task('Riêng');
+        }
+        DB::table('projects')->where('id', (string) $this->projects['Riêng']->id)->update(['deleted_at' => now()]);
+        foreach ($tasks as $route => $taskId) {
+            $this->api($this->owner)->deleteJson($route . $taskId)->assertSuccessful();
+            $this->assertFalse($this->exists($taskId), "$route: Owner, task of a soft-deleted project");
+        }
+    }
+
     /** @return array{0: TestResponse, 1: TestResponse} [hidden project, no such project] */
     private function createTwice(string $uri, array $body): array
     {
@@ -175,15 +190,32 @@ class UatRecovery17mS12ApiWritesTest extends TestCase
         return [$hidden, $missing];
     }
 
+    /** The validation errors this API returns (under error.details.data; there is no top-level "errors"). */
+    private function errors(TestResponse $res): array
+    {
+        $errors = $res->json('error.details.data');
+        $this->assertIsArray($errors, 'errors present: ' . substr((string) $res->getContent(), 0, 300));
+        $this->assertArrayHasKey('project_id', $errors);
+
+        return $errors;
+    }
+
+    /** Hidden and missing must also match when another field is invalid too (one error set, not one more for "missing"). */
+    private function assertHiddenLikeMissing(string $uri, array $body, array $alsoInvalid): void
+    {
+        foreach ([$body, $alsoInvalid + $body] as $case) {
+            [$hidden, $missing] = $this->createTwice($uri, $case);
+            $this->assertSame(422, $hidden->getStatusCode(), substr((string) $hidden->getContent(), 0, 300));
+            $this->assertSame($this->errors($missing), $this->errors($hidden), 'hidden answered like missing');
+        }
+    }
+
     public function test_api_site_diary_create_refuses_a_hidden_project_like_a_missing_one(): void
     {
         $this->grantCreate($this->pm);
         $body = ['diary_date' => now()->toDateString(), 'work_performed' => 'Zm ghi lén'];
-        [$hidden, $missing] = $this->createTwice('/api/zena/site-diaries', $body);
-
+        $this->assertHiddenLikeMissing('/api/zena/site-diaries', $body, ['diary_date' => 'not-a-date']);
         $this->assertFalse(DB::table('site_diaries')->where('work_performed', 'Zm ghi lén')->exists(), 'hidden project: nothing saved');
-        $this->assertSame(422, $hidden->getStatusCode(), substr((string) $hidden->getContent(), 0, 300));
-        $this->assertSame($missing->json('errors'), $hidden->json('errors'), 'hidden answered like missing');
 
         $this->api($this->pm)->postJson('/api/zena/site-diaries', [
             'project_id' => (string) $this->projects['Chung']->id, 'diary_date' => now()->toDateString(), 'work_performed' => 'Zm ghi đúng',
@@ -194,11 +226,8 @@ class UatRecovery17mS12ApiWritesTest extends TestCase
     public function test_api_design_item_create_refuses_a_hidden_project_like_a_missing_one(): void
     {
         $this->grantCreate($this->pm);
-        [$hidden, $missing] = $this->createTwice('/api/zena/design-items', ['name' => 'Zm hạng mục lén']);
-
+        $this->assertHiddenLikeMissing('/api/zena/design-items', ['name' => 'Zm hạng mục lén'], ['item_type' => 'not-a-type']);
         $this->assertFalse(DB::table('design_items')->where('name', 'Zm hạng mục lén')->exists(), 'hidden project: nothing saved');
-        $this->assertSame(422, $hidden->getStatusCode(), substr((string) $hidden->getContent(), 0, 300));
-        $this->assertSame($missing->json('errors'), $hidden->json('errors'), 'hidden answered like missing');
 
         $this->api($this->pm)->postJson('/api/zena/design-items', ['project_id' => (string) $this->projects['Chung']->id, 'name' => 'Zm hạng mục đúng'])
             ->assertStatus(201);

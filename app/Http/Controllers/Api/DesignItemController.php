@@ -144,15 +144,15 @@ class DesignItemController extends BaseApiController
 
         $this->authorize('create', DesignItem::class);
 
-        $validator = Validator::make($request->all(), $this->rules($tenantId));
+        $rules = $this->rules($tenantId);
+        // OWN-2026-024 S0.12: the one exists rule also requires a project the user may see, so a hidden project fails exactly
+        // like a missing one, alongside any other field's error.
+        $rules['project_id'][2] = Rule::exists('projects', 'id')->where('tenant_id', $tenantId)
+            ->where(static fn ($q) => $q->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)));
+        $validator = Validator::make($request->all(), $rules);
 
         if ($validator->fails()) {
             return $this->validationError($validator->errors());
-        }
-
-        // OWN-2026-024 S0.12: a project the user may not see is answered exactly like one that does not exist.
-        if (!\App\Support\DashboardProjectScope::allowsFor($user, (string) $request->input('project_id'))) {
-            return $this->validationError(['project_id' => [__('validation.exists', ['attribute' => 'project id'])]]);
         }
 
         $item = DesignItem::query()->create([

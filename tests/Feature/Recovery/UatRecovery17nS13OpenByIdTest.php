@@ -176,6 +176,8 @@ class UatRecovery17nS13OpenByIdTest extends TestCase
     {
         [$visible, $hidden, $foreign] = [$this->diary('Chung'), $this->diary('Riêng'), $this->diary('Công ty B')];
         $this->assertOpens('web', fn (User $u, string $id) => $this->actingAs($u)->get("/operator/site-diaries/$id"), $visible, $hidden, $foreign);
+        // The web page asked for JSON must not tell hidden from missing either (review F1).
+        $this->assertOpens('web json', fn (User $u, string $id) => $this->actingAs($u)->getJson("/operator/site-diaries/$id"), $visible, $hidden, $foreign);
         $this->assertOpens('api', fn (User $u, string $id) => $this->api($u)->getJson("/api/zena/site-diaries/$id"), $visible, $hidden, $foreign);
     }
 
@@ -184,6 +186,7 @@ class UatRecovery17nS13OpenByIdTest extends TestCase
         [$visible, $hidden, $foreign] = [$this->designItem('Chung'), $this->designItem('Riêng'), $this->designItem('Công ty B')];
         $routes = [
             'web' => fn (User $u, string $id) => $this->actingAs($u)->get("/operator/design-items/$id"),
+            'web json' => fn (User $u, string $id) => $this->actingAs($u)->getJson("/operator/design-items/$id"),
             'api' => fn (User $u, string $id) => $this->api($u)->getJson("/api/zena/design-items/$id"),
             'api documents' => fn (User $u, string $id) => $this->api($u)->getJson("/api/zena/design-items/$id/documents"),
         ];
@@ -213,6 +216,27 @@ class UatRecovery17nS13OpenByIdTest extends TestCase
             $this->assertOpens($label, $open, $visible, $hidden, $foreign);
             $this->assertTrue($open($this->pm, $uploaded)->isSuccessful(), "$label: uploaded by the PM, as on the list page");
             $this->assertTrue($open($this->pm, $approver)->isSuccessful(), "$label: the PM is its approver, as on the list page");
+        }
+    }
+
+    public function test_the_owner_still_opens_records_of_a_soft_deleted_project(): void
+    {
+        // The Owner branch of VisibleRecordScope is the only path to these records: a soft-deleted project is not a live
+        // project, so the project rule no longer admits it (review F2).
+        [$diary, $item, $document] = [$this->diary('Riêng'), $this->designItem('Riêng'), $this->document('Riêng')];
+        $this->projects['Riêng']->delete();
+        $this->assertSoftDeleted('projects', ['id' => (string) $this->projects['Riêng']->id]);
+        $routes = [
+            'web diary' => fn (User $u) => $this->actingAs($u)->get("/operator/site-diaries/$diary"),
+            'api diary' => fn (User $u) => $this->api($u)->getJson("/api/zena/site-diaries/$diary"),
+            'web design item' => fn (User $u) => $this->actingAs($u)->get("/operator/design-items/$item"),
+            'api design item' => fn (User $u) => $this->api($u)->getJson("/api/zena/design-items/$item"),
+            'api document' => fn (User $u) => $this->api($u)->getJson("/api/v1/documents/$document"),
+        ];
+        foreach ($routes as $label => $open) {
+            $res = $open($this->owner);
+            $this->assertTrue($res->isSuccessful(), "$label: the Owner opens it: " . $res->getStatusCode());
+            $this->assertSame(404, $open($this->pm)->getStatusCode(), "$label: nobody else does");
         }
     }
 

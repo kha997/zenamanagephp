@@ -179,8 +179,11 @@ class DesignItemPageController extends Controller
             ->with('project:id,tenant_id,name', 'assignee:id,name', 'revisions.requester:id,name')
             ->findOrFail($id);
 
-        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
-        abort_unless(\App\Support\VisibleRecordScope::designItem(Auth::user(), $item), 404);
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one, in HTML and JSON alike
+        // (the same ModelNotFoundException findOrFail throws; VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(DesignItem::class, [$id]);
+        }
 
         $this->authorize('view', $item);
 

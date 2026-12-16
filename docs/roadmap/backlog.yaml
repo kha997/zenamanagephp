@@ -204,10 +204,10 @@ epics:
         owner_decision: "S0.13 — owner 2026-12-16, verbatim: \"Làm tiếp\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 11)"
         start_gate: "Implemented locally on local/own024-s13; independent review and owner push approval pending."
         acceptance_criteria:
-          - "Web and API show/download/versions of site diaries, design items and documents open only what the record's list page lists (VisibleRecordScope); the Owner opens any record of its company; a hidden record answers exactly like a missing one."
+          - "Web and API show/download/versions of site diaries, design items and documents open only what the record's list page lists (VisibleRecordScope); the Owner opens any record of its company; a hidden record answers exactly like a missing one, also when a web page is asked for JSON."
           - "Deleting a task assignment (4 routes) or a task dependency acts only on a task the user may see (VisibleTaskScope); a hidden task answers like a missing one."
         notes:
-          - "Writes by id on these records, task-assignment show, the API lists and the client portal stay open (register Part 11)."
+          - "Writes by id on these records, task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 11)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

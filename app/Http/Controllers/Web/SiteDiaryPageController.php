@@ -100,8 +100,11 @@ class SiteDiaryPageController extends Controller
             ->with('project:id,tenant_id,name,code', 'creator:id,name', 'approver:id,name')
             ->findOrFail($id);
 
-        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
-        abort_unless(\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary), 404);
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one, in HTML and JSON alike
+        // (the same ModelNotFoundException findOrFail throws; VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(SiteDiary::class, [$id]);
+        }
 
         $this->authorize('view', $siteDiary);
 

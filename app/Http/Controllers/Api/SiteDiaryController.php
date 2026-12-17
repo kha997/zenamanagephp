@@ -233,7 +233,9 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 
@@ -293,7 +295,9 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 
@@ -329,7 +333,9 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 

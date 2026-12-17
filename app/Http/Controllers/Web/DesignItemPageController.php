@@ -212,6 +212,10 @@ class DesignItemPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
         $item = DesignItem::query()->forTenant($tenantId)->findOrFail($id);
+        // OWN-2026-024 S0.14: an item the user may not see is answered like a missing one and is not changed (VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(DesignItem::class, [$id]);
+        }
 
         $item->forceFill([
             'blocked_at' => now(),
@@ -226,6 +230,10 @@ class DesignItemPageController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
         $item = DesignItem::query()->forTenant($tenantId)->findOrFail($id);
+        // OWN-2026-024 S0.14: an item the user may not see is answered like a missing one and is not changed (VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(DesignItem::class, [$id]);
+        }
 
         $item->forceFill(['blocked_at' => null, 'blocker_note' => null, 'blocked_by' => null])->save();
 

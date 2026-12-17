@@ -211,13 +211,19 @@ class DesignItemController extends BaseApiController
 
         $item = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$item instanceof DesignItem) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$item instanceof DesignItem || !\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
             return $this->notFound('Design item not found');
         }
 
         $this->authorize('update', $item);
 
         $rules = $this->rules($tenantId);
+        // OWN-2026-024 S0.14: as on create (S0.12), a target project the user may not see fails exactly like a missing one.
+        $user = Auth::user();
+        $rules['project_id'][2] = Rule::exists('projects', 'id')->where('tenant_id', $tenantId)
+            ->where(static fn ($q) => $q->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)));
         $rules['project_id'] = ['sometimes'] + $rules['project_id'];
         $rules['name'] = ['sometimes', 'required', 'string', 'max:255'];
 
@@ -251,7 +257,9 @@ class DesignItemController extends BaseApiController
 
         $item = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$item instanceof DesignItem) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$item instanceof DesignItem || !\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
             return $this->notFound('Design item not found');
         }
 
@@ -300,7 +308,9 @@ class DesignItemController extends BaseApiController
 
         $item = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$item instanceof DesignItem) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$item instanceof DesignItem || !\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
             return $this->notFound('Design item not found');
         }
 

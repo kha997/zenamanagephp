@@ -214,13 +214,14 @@ epics:
         status: accepted
         updated_at: 2026-12-17
         owner_decision: "S0.14 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 12)"
-        start_gate: "Implemented locally on local/own024-s14; independent review and owner push approval pending."
+        start_gate: "Independent review approved (base 1644e4e23 plus file hashes, committed as ae06c60a7); owner push approval pending."
         acceptance_criteria:
           - "PUT api/zena/site-diaries/{id}, POST .../submit and .../approve, and the web /operator/site-diaries/{id}/submit and /approve act only on a diary the user may open (VisibleRecordScope); a hidden diary answers exactly like a missing one and is not changed; the Owner acts on any diary of its company."
           - "PUT api/zena/design-items/{id}, POST .../status and .../documents, and the web /operator/design-items/{id}/status, /documents, /block and /unblock act only on an item the user may open (its project, or assigned to the user); a hidden item answers exactly like a missing one and is not changed; the Owner acts on any item of its company."
           - "PUT api/zena/design-items/{id} accepts a new project_id only if the user may see that project (as create, S0.12); a hidden project answers like a missing one (422)."
         notes:
           - "No grant and no new business decision: every role that may act already opens and lists these records under the same rule (S0.9, S0.13). Documents by id, task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 12)."
+          - "Review F1 (Low): assert the JSON answer of web block/unblock for a hidden vs missing item. I3: TodayPerformanceTest query-count test fails on 2026-12-17 at base too (found, not changed)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

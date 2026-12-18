@@ -561,6 +561,8 @@ Found, not changed: a task the user may see can depend on a task it may not see 
 
 Still open, recorded, not started: the dependencies above that point at a hidden task, the assignment stats count, the remove-dependency answers and the web assignee form; the API lists of documents, site diaries and design items are not scoped as their web pages are; the client portal's design items; the canonical PM's access to the legacy document APIs (Part 11); S0.14 review F1 (a test gap); S0.5a; S0.11.
 
+INDEPENDENT_REVIEW (2026-12-18/19, a separate agent session): round 1 **changes requested**, records only (F1 the remove-dependency answers, F2 the web assignee form, F3 reviewers and observers under "Chọn T1"; all three now recorded above); round 2 **approved**, bound to base `bb9abecdd` plus the 11 file hashes, committed unchanged as `ec0cfdf2b`. The code and tests were the same in both rounds. The reviewer confirmed RED 5/6 and GREEN 6/6 with APP_DEBUG off and on, re-ran four mutations, found no existence leak on the S0.16 routes (invalid body, no permission, list filters) and no write before a refusal, agreed that no new Owner decision is needed, and ran the whole Recovery folder (678 tests). Info, not changed: the company filter inside `VisibleTaskScope::constrain()` is not pinned by its own test; "PHPStan clean" covers the configured paths (app, routes, database), not tests or src.
+
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 ## Integration note (PR)

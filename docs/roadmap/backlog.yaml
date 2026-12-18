@@ -245,7 +245,7 @@ epics:
         status: accepted
         updated_at: 2026-12-18
         owner_decision: "S0.16 — owner 2026-12-18, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item, preferring writes; OWNER-DECISION-REGISTER.md, O-8 Part 14)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK."
+        start_gate: "Independent review approved (round 2; base bb9abecdd plus file hashes, committed as ec0cfdf2b); local only, no push without the owner's OK."
         acceptance_criteria:
           - "Opening one assignment (api and v1 task-assignments), a task's assignees (dashboard and v1 dashboard) and a task's dependencies (api/zena) answers a task the user may not see (VisibleTaskScope) exactly like a missing one (404)."
           - "The assignment lists (api/task-assignments with or without filters, v1 ?task_id, dashboard and v1 dashboard users/{id}/assignments) list only assignments of tasks the user may see."

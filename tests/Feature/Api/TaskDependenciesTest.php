@@ -278,6 +278,9 @@ class TaskDependenciesTest extends TestCase
         ]);
 
         $task3 = Task::factory()->create([
+            // OWN-2026-024 S0.16: a task's dependency list is now read only by someone who may see the task (VisibleTaskScope);
+            // the acting user is the task's assignee, the same ownership relation the other tests here use.
+            'assignee_id' => $this->user->id,
             'project_id' => $this->project->id,
             'created_by' => $this->user->id,
             'tenant_id' => $this->project->tenant_id,
@@ -308,6 +311,8 @@ class TaskDependenciesTest extends TestCase
     public function test_dependency_validation()
     {
         $task = Task::factory()->create([
+            // OWN-2026-024 S0.16: the task is checked before the body, so the acting user must be able to see it (its assignee).
+            'assignee_id' => $this->user->id,
             'project_id' => $this->project->id,
             'created_by' => $this->user->id,
             'tenant_id' => $this->project->tenant_id,

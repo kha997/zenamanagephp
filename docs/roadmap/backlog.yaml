@@ -228,7 +228,7 @@ epics:
         status: accepted
         updated_at: 2026-12-18
         owner_decision: "S0.15 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 13)"
-        start_gate: "Pushed 2026-12-18 (e6d859086..14f1cbd37); CI red on a test-only comparison with APP_DEBUG=true; fix reviewed (round 3 approved) and committed as 80674b06f; owner push approval pending."
+        start_gate: "Pushed 2026-12-18 (e6d859086..14f1cbd37); CI red on a test-only comparison with APP_DEBUG=true; fix reviewed (round 3 approved) and committed as 80674b06f; pushed 2026-12-18 on owner \"Đồng ý đẩy lên\" (relayed) as 14f1cbd37..bb9abecdd; CI 37/37 green."
         acceptance_criteria:
           - "Every write by id in Api\\SimpleDocumentController (update, destroy, attachLink, detachLink, submit, decision, publish, archive, reopen, reactivate, assignApprover, createVersion) on api/zena/documents, api/documents, api/v1/documents and api/documents-simple acts only on a document the user may open (VisibleRecordScope::document); a hidden document answers exactly like a missing one and is not changed (row, versions, approval events, files)."
           - "The web /app/documents/{id}/submit, approve, reject, publish, archive, reopen, reactivate and approver act only on a document the user may open; a hidden document gets the same 404 as a missing one, as HTML and JSON."
@@ -239,6 +239,22 @@ epics:
           - "Independent review round 1 (2026-12-18): changes requested on tests only. Three guard tests (H4 documents-simple delete, Recovery03 state-machine guards and documents-simple member update) passed for a new reason, visibility; their actors now take part in the document's project and the tests assert the actor may open the document first. The production code is unchanged."
           - "Review Info F5: no test pins hidden vs missing under invalid input or without the permission; the uploader outside the project is untested. F6 (existed before): createVersion records the acting user as uploaded_by, which then lets it open the document."
           - "CI on 14f1cbd37 (2026-12-18): with APP_DEBUG=true the web JSON error answer carries a stack trace naming the test line, and missing and hidden were requested from different lines. The test now requests all three from one line and compares the whole answer with debug off and on (register Part 13)."
+      - id: S0.16
+        title: "A task's assignments and dependencies (open, list, create, change, add a dependency) follow the rule for seeing the task (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-18
+        owner_decision: "S0.16 — owner 2026-12-18, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item, preferring writes; OWNER-DECISION-REGISTER.md, O-8 Part 14)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK."
+        acceptance_criteria:
+          - "Opening one assignment (api and v1 task-assignments), a task's assignees (dashboard and v1 dashboard) and a task's dependencies (api/zena) answers a task the user may not see (VisibleTaskScope) exactly like a missing one (404)."
+          - "The assignment lists (api/task-assignments with or without filters, v1 ?task_id, dashboard and v1 dashboard users/{id}/assignments) list only assignments of tasks the user may see."
+          - "Creating an assignment (dashboard, v1 dashboard, v1 task-assignments) and changing one (four PUT routes) answers a missing, hidden or another company's task alike (404); nothing is written."
+          - "Adding a dependency acts only on a task the user may see (404) and only to a task the user may see (hidden or foreign fails like missing, 422); another company's task stays 404; no link is written."
+          - "The Owner keeps every task of its company; a task really assigned to the user keeps opening; seeing a task does not give the authority to assign or link (403, pinned by a test)."
+        notes:
+          - "No grant and no new business decision: follows VisibleTaskScope (W1, T1, S0.6; S0.12/S0.13). Finance or site_engineer outside a project no longer read its tasks' assignees, as on the task list."
+          - "Found, not changed: dependency lists still show a hidden dependency task; users/{id}/assignments/stats counts hidden tasks; POST api/task-assignments fails 500 for everyone (existed before); removing a dependency checks the dependency id against every company (missing 422, other company 404, hidden 400; review F1); the web form POST /app/tasks/{task}/assignee answers a hidden task with a redirect and a missing one 404 (review F2). A reviewer or observer outside the project no longer sees its own assignment there, per T1 (review F3)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

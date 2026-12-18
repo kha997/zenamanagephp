@@ -109,6 +109,15 @@ class UatRecovery17bO8Phase1DashboardAssignmentGatesTest extends TestCase
 
     public function test_every_canonical_role_holding_task_view_reads_and_nobody_who_could_read_before_loses_it(): void
     {
+        // OWN-2026-024 S0.16: a task's assignees follow the rule for seeing the task (VisibleTaskScope), so this gate test puts
+        // the staff roles that do not lead the project on it, and checks first that each may see the task. Who may not see a
+        // task is covered by UatRecovery17qS16TaskAssignmentsDependenciesTest.
+        foreach (['Finance', 'site_engineer'] as $role) {
+            $this->addParticipant($this->project, $this->people[$role]);
+        }
+        foreach (['super_admin', 'Project Manager', 'Project Member', 'Finance', 'site_engineer'] as $role) {
+            $this->assertTrue(\App\Support\VisibleTaskScope::allowsFor($this->people[$role], (string) $this->task->id), "$role may see the task");
+        }
         foreach (['dashboard', 'v1/dashboard'] as $prefix) {
             foreach ($this->readUris($prefix) as $label => $uri) {
                 foreach (['super_admin', 'Project Manager', 'Project Member', 'Finance', 'site_engineer'] as $role) {

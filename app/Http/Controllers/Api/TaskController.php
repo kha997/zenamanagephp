@@ -744,7 +744,8 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
@@ -1137,17 +1138,20 @@ class TaskController extends BaseApiController
                 return $this->error('Tenant context missing', 400);
             }
 
-            $request->validate([
-                'dependency_id' => ['required', 'string', 'exists:tasks,id'],
-            ]);
-
             $task = Task::query()
                 ->where('tenant_id', $tenantId)
                 ->whereKey($id)
                 ->first();
-            if (!$task) {
+            // OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            // Checked before the body, so another company's task stays 404 whatever the body names.
+            if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
                 return $this->error('Task not found', 404);
             }
+
+            $request->validate([
+                // OWN-2026-024 S0.16: a dependency the user may not see fails this rule exactly like a missing one.
+                'dependency_id' => ['required', 'string', \App\Support\VisibleTaskScope::existsRule($user)],
+            ]);
 
             // UAT-RECOVERY-04b (O-13): same object-level boundary as every other task mutation.
             if (!$user->can('update', $task)) {

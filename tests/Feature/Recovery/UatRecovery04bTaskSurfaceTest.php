@@ -136,6 +136,25 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
      * Legacy-valued copies so the actor also passes the parameterless gate on routes still behind it. Since O-8 phase 1b
      * `api/tasks` (including `POST api/tasks`) is gated by permission codes instead, so the legacy value does not matter there.
      */
+    /**
+     * OWN-2026-024 S0.16: the development seed's "Project Manager" lacks project.view, which the production role set
+     * (production:rbac) gives it; without it the owning PM may not see its own project's tasks (VisibleTaskScope). A test-owned
+     * role adds only that code, as the production PM holds it.
+     */
+    private function withProjectView(User $u): User
+    {
+        $roleId = (string) Str::ulid();
+        DB::table('roles')->insert(['id' => $roleId, 'name' => 's16 project view ' . $roleId, 'scope' => 'system', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId, 'permission_id' => (string) DB::table('permissions')->where('name', 'project.view')->value('id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('user_roles')->insert(['user_id' => (string) $u->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\Cache::flush();
+
+        return $u;
+    }
+
     private function gated(string $seededRole, string $legacy, ?Tenant $tenant = null, ?Project $pmOf = null): User
     {
         $u = $this->actor($seededRole, $legacy, $tenant);
@@ -261,8 +280,9 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
     public function test_owning_project_pm_is_authorised_on_the_assignment_surfaces(): void
     {
         $t = $this->makeTask(null);
-        $pm = $this->gated('Project Manager', 'project_manager', null, $this->project);
+        $pm = $this->withProjectView($this->gated('Project Manager', 'project_manager', null, $this->project));
         $this->project->forceFill(['pm_id' => $pm->id])->save();
+        $this->assertTrue(\App\Support\VisibleTaskScope::allowsFor($pm, (string) $t->id), 'the owning PM may see the task');
 
         $res = $this->api($pm, 'POST', "/api/dashboard/tasks/{$t->id}/assignments", ['user_id' => $this->memberB->id, 'role' => 'assignee', 'split_percent' => 100]);
 
@@ -301,8 +321,9 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
     public function test_coreproject_assignment_accepts_ulid_identifiers(): void
     {
         $t = $this->makeTask(null);
-        $pm = $this->gated('Project Manager', 'project_manager', null, $this->project);
+        $pm = $this->withProjectView($this->gated('Project Manager', 'project_manager', null, $this->project));
         $this->project->forceFill(['pm_id' => $pm->id])->save();
+        $this->assertTrue(\App\Support\VisibleTaskScope::allowsFor($pm, (string) $t->id), 'the owning PM may see the task');
 
         $res = $this->api($pm, 'POST', '/api/v1/task-assignments', ['task_id' => $t->id, 'user_id' => $this->memberB->id, 'role' => 'assignee', 'split_percent' => 50]);
 

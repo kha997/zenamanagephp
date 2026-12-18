@@ -61,6 +61,8 @@ class TaskAssignmentController
 
             $assignments = $this->taskAssignmentQuery()
                 ->where('task_id', $taskId)
+                // OWN-2026-024 S0.16: a task the user may not see lists like a missing one (nothing).
+                ->where(static fn (Builder $visible) => \App\Support\VisibleTaskScope::constrain($visible, 'task_id', Auth::guard('api')->user() ?? Auth::user()))
                 ->with(['task'])
                 ->get();
             $assignments->each(fn (TaskAssignment $assignment): TaskAssignment => $this->normalizeAssignmentForResource($assignment));
@@ -82,6 +84,10 @@ class TaskAssignmentController
             $assignmentData = $request->validated();
             $taskId = (string) $assignmentData['task_id'];
             $task = $this->findTaskOrFail($taskId);
+            // OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one.
+            if (!\App\Support\VisibleTaskScope::allowsFor(Auth::guard('api')->user() ?? Auth::user(), (string) $task->id)) {
+                throw new ModelNotFoundException();
+            }
 
             // UAT-RECOVERY-04b (O-13): owning-project PM only; assignee must belong to the task's tenant.
             if (!$this->actorCanAssign((string) $task->id)) {
@@ -146,7 +152,7 @@ class TaskAssignmentController
     public function show(string $taskAssignment): JsonResponse
     {
         try {
-            $assignment = $this->findAssignmentOrFail($taskAssignment);
+            $assignment = $this->findVisibleAssignmentOrFail($taskAssignment);
             $this->normalizeAssignmentForResource($assignment);
 
             return JSendResponse::success([
@@ -165,7 +171,7 @@ class TaskAssignmentController
     public function update(UpdateTaskAssignmentRequest $request, string $taskAssignment): JsonResponse
     {
         try {
-            $assignment = $this->findAssignmentOrFail($taskAssignment);
+            $assignment = $this->findVisibleAssignmentOrFail($taskAssignment);
 
             // UAT-RECOVERY-04b (O-13): reassignment uses the same boundary.
             if (!$this->actorCanAssign((string) $assignment->task_id)) {
@@ -254,6 +260,20 @@ class TaskAssignmentController
             ->whereKey($assignmentId)
             ->with(['task'])
             ->firstOrFail();
+    }
+
+    /**
+     * OWN-2026-024 S0.16: as on delete (S0.13), an assignment of a task the user may not see is answered exactly like a
+     * missing one.
+     */
+    private function findVisibleAssignmentOrFail(string $assignmentId): TaskAssignment
+    {
+        $assignment = $this->findAssignmentOrFail($assignmentId);
+        if (!\App\Support\VisibleTaskScope::allowsFor(Auth::guard('api')->user() ?? Auth::user(), (string) $assignment->task_id)) {
+            throw new ModelNotFoundException();
+        }
+
+        return $assignment;
     }
 
     private function findTaskOrFail(string $taskId): Task

@@ -22,10 +22,11 @@ class StoreTaskAssignmentRequest extends BaseApiRequest
     {
         return [
             // UAT-RECOVERY-04b: primary keys are ULID strings (the former `integer` rule rejected every real id).
+            // OWN-2026-024 S0.16: a missing, hidden or other company's task is answered by the controller (404, "Task không
+            // tồn tại."), all three alike. Before, a missing task failed an exists rule here (422) and a hidden one got 403.
             'task_id' => [
                 'required',
-                'string',
-                'exists:tasks,id'
+                'string'
             ],
             'user_id' => [
                 'required',

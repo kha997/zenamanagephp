@@ -25,6 +25,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $query = TaskAssignment::with(['task', 'user']);
+        // OWN-2026-024 S0.16: only assignments of tasks the user may see (VisibleTaskScope), as on the task list.
+        \App\Support\VisibleTaskScope::constrain($query, 'task_id', $user);
 
         // Apply filters
         if ($request->has('task_id')) {
@@ -66,7 +68,9 @@ class TaskAssignmentController extends BaseApiController
         $request->merge(['task_id' => $taskId]);
 
         $validator = Validator::make($request->all(), [
-            'task_id' => 'required|exists:tasks,id',
+            // OWN-2026-024 S0.16: the task comes from the address; a missing, hidden or other company's task is answered below
+            // (404), as on every other route by id. Before, a missing task failed an exists rule here (422).
+            'task_id' => 'required|string',
             'user_id' => 'required|exists:users,id',
             'role' => 'required|in:assignee,reviewer,observer',
             'split_percent' => 'nullable|numeric|min:0|max:100',
@@ -77,9 +81,9 @@ class TaskAssignmentController extends BaseApiController
             return $this->errorResponse('Validation failed', 422, $validator->errors());
         }
 
-        // Check if task exists
+        // Check if task exists. OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one.
         $task = Task::find($taskId);
-        if (!$task) {
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->errorResponse('Task not found', 404);
         }
 
@@ -142,7 +146,8 @@ class TaskAssignmentController extends BaseApiController
         $assignment = TaskAssignment::with(['task', 'user'])
             ->find($id);
 
-        if (!$assignment) {
+        // OWN-2026-024 S0.16: an assignment of a task the user may not see is answered exactly like a missing one.
+        if (!$assignment || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $assignment->getAttribute('task_id'))) {
             return $this->errorResponse('Assignment not found', 404);
         }
 
@@ -163,7 +168,8 @@ class TaskAssignmentController extends BaseApiController
 
         $assignment = TaskAssignment::find($assignmentId);
 
-        if (!$assignment) {
+        // OWN-2026-024 S0.16: as on delete (S0.13), an assignment of a task the user may not see is answered like a missing one.
+        if (!$assignment || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $assignment->task_id)) {
             return $this->errorResponse('Assignment not found', 404);
         }
 
@@ -259,7 +265,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $task = Task::find($taskId);
-        if (!$task) {
+        // OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one.
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->errorResponse('Task not found', 404);
         }
 
@@ -283,6 +290,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $assignments = TaskAssignment::with(['task.project'])
+            // OWN-2026-024 S0.16: only assignments of tasks the user may see (VisibleTaskScope), as on the task list.
+            ->where(static fn ($visible) => \App\Support\VisibleTaskScope::constrain($visible, 'task_id', $user))
             ->where('user_id', $userId)
             ->orderBy('created_at', 'desc')
             ->get();

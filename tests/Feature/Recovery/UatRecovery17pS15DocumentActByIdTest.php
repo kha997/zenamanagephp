@@ -197,18 +197,28 @@ class UatRecovery17pS15DocumentActByIdTest extends TestCase
     {
         $missing = (string) Str::ulid();
         $hidden = $this->document('Riêng', $state);
-        $before = $this->row($hidden);
-
-        $missingShape = $this->shape($act($this->pm, $missing), $missing);
-        $res = $act($this->pm, $hidden);
-        $this->assertSame($missingShape, $this->shape($res, $hidden), "$label: hidden answered like missing");
-        $this->assertSame($before, $this->row($hidden), "$label: the hidden document is not changed");
-
         $foreign = (string) Document::factory()->create([
             'tenant_id' => (string) $this->projects['Công ty B']->tenant_id, 'project_id' => (string) $this->projects['Công ty B']->id,
             'uploaded_by' => null, 'approver_id' => null, 'name' => 'Zp tài liệu Công ty B',
         ])->id;
-        $this->assertSame($missingShape, $this->shape($act($this->pm, $foreign), $foreign), "$label: another company's document answered like missing");
+        $before = $this->row($hidden);
+
+        // The whole answer is compared, with debug off and on. With debug on, an error answer carries a stack trace, which names
+        // the test line that made the request: all three requests are made from the one line below, so their traces can match
+        // in full only if the hidden and foreign documents take the same path as the missing one.
+        $debug = config('app.debug');
+        foreach ([false, true] as $on) {
+            config(['app.debug' => $on]);
+            $shapes = [];
+            foreach (['missing' => $missing, 'hidden' => $hidden, 'foreign' => $foreign] as $which => $id) {
+                $shapes[$which] = $this->shape($act($this->pm, $id), $id);
+            }
+            $mode = $on ? 'debug on' : 'debug off';
+            $this->assertSame($shapes['missing'], $shapes['hidden'], "$label ($mode): hidden answered like missing");
+            $this->assertSame($shapes['missing'], $shapes['foreign'], "$label ($mode): another company's document answered like missing");
+        }
+        config(['app.debug' => $debug]);
+        $this->assertSame($before, $this->row($hidden), "$label: the hidden document is not changed");
 
         if ($pmControl) {
             $visible = $this->document('Chung', $state);

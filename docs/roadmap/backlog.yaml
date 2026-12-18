@@ -228,7 +228,7 @@ epics:
         status: accepted
         updated_at: 2026-12-18
         owner_decision: "S0.15 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 13)"
-        start_gate: "Pushed 2026-12-18 (e6d859086..14f1cbd37); CI red on a test-only comparison with APP_DEBUG=true, fixed locally; independent review and owner push approval pending."
+        start_gate: "Pushed 2026-12-18 (e6d859086..14f1cbd37); CI red on a test-only comparison with APP_DEBUG=true; fix reviewed (round 3 approved) and committed as 80674b06f; owner push approval pending."
         acceptance_criteria:
           - "Every write by id in Api\\SimpleDocumentController (update, destroy, attachLink, detachLink, submit, decision, publish, archive, reopen, reactivate, assignApprover, createVersion) on api/zena/documents, api/documents, api/v1/documents and api/documents-simple acts only on a document the user may open (VisibleRecordScope::document); a hidden document answers exactly like a missing one and is not changed (row, versions, approval events, files)."
           - "The web /app/documents/{id}/submit, approve, reject, publish, archive, reopen, reactivate and approver act only on a document the user may open; a hidden document gets the same 404 as a missing one, as HTML and JSON."

@@ -228,7 +228,7 @@ epics:
         status: accepted
         updated_at: 2026-12-18
         owner_decision: "S0.15 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 13)"
-        start_gate: "Implemented locally on local/own024-s15; independent review and owner push approval pending."
+        start_gate: "Independent review approved in round 2 (base e6d859086 plus file hashes, committed as 56745dcb1); owner push approval pending."
         acceptance_criteria:
           - "Every write by id in Api\\SimpleDocumentController (update, destroy, attachLink, detachLink, submit, decision, publish, archive, reopen, reactivate, assignApprover, createVersion) on api/zena/documents, api/documents, api/v1/documents and api/documents-simple acts only on a document the user may open (VisibleRecordScope::document); a hidden document answers exactly like a missing one and is not changed (row, versions, approval events, files)."
           - "The web /app/documents/{id}/submit, approve, reject, publish, archive, reopen, reactivate and approver act only on a document the user may open; a hidden document gets the same 404 as a missing one, as HTML and JSON."
@@ -237,6 +237,7 @@ epics:
           - "No grant and no new business decision: acting follows opening (S0.13), which follows the list page (S0.9). Task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 13)."
           - "Found, not changed: DatabaseSeeder gives the Project Manager no project.view (production:rbac does)."
           - "Independent review round 1 (2026-12-18): changes requested on tests only. Three guard tests (H4 documents-simple delete, Recovery03 state-machine guards and documents-simple member update) passed for a new reason, visibility; their actors now take part in the document's project and the tests assert the actor may open the document first. The production code is unchanged."
+          - "Review Info F5: no test pins hidden vs missing under invalid input or without the permission; the uploader outside the project is untested. F6 (existed before): createVersion records the acting user as uploaded_by, which then lets it open the document."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

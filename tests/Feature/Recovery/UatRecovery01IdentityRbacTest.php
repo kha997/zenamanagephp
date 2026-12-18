@@ -71,6 +71,21 @@ class UatRecovery01IdentityRbacTest extends TestCase
         return $user;
     }
 
+    /**
+     * OWN-2026-024 S0.15: acting on a document follows the rule for opening it (VisibleRecordScope): the user must see its
+     * project (`project.view` and leading or taking part in it). The seeded Project Manager of DatabaseSeeder lacks
+     * `project.view` (production:rbac grants it), so a test-owned role adds only that code. What is pinned is unchanged.
+     */
+    private function withProjectView(User $user): void
+    {
+        $roleId = (string) \Illuminate\Support\Str::ulid();
+        DB::table('roles')->insert(['id' => $roleId, 'name' => 'S15 project viewer ' . $roleId, 'scope' => 'system', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId, 'permission_id' => (string) DB::table('permissions')->where('name', 'project.view')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('user_roles')->insert(['user_id' => (string) $user->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
     private function project(?Tenant $tenant = null, array $attrs = []): Project
     {
         return Project::factory()->create(array_merge(['tenant_id' => ($tenant ?? $this->tenantA)->id], $attrs));
@@ -165,6 +180,7 @@ class UatRecovery01IdentityRbacTest extends TestCase
     {
         $pm = $this->staff('Project Manager');
         $project = $this->project(null, ['pm_id' => $pm->id]);
+        $this->withProjectView($pm); // OWN-2026-024 S0.15, see withProjectView()
         $member = $this->staff('Project Member');
 
         $this->web($member, 'POST', '/app/documents', [
@@ -273,6 +289,7 @@ class UatRecovery01IdentityRbacTest extends TestCase
 
         $pm2 = $this->staff('Project Manager', null, ['role' => 'pm']);
         $project = $this->project(null, ['pm_id' => $pm2->id]);
+        $this->withProjectView($pm2); // OWN-2026-024 S0.15, see withProjectView()
         $member = $this->staff('Project Member');
         $this->web($member, 'POST', '/app/documents', [
             'title' => 'UAT-R01 control', 'project_id' => $project->id, 'document_type' => 'drawing',

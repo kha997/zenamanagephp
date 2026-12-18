@@ -286,7 +286,9 @@ class SimpleDocumentController extends Controller
 
         $document = $this->findDocument($id);
 
-        if (!$document) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$document || !$this->mayOpen($document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 
@@ -326,7 +328,9 @@ class SimpleDocumentController extends Controller
     {
         $document = $this->findDocument($id);
 
-        if (!$document) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$document || !$this->mayOpen($document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 
@@ -357,7 +361,9 @@ class SimpleDocumentController extends Controller
         $tenantId = $this->resolveTenantId();
 
         $documentForAuth = app(DocumentWorkflowService::class)->findForTenant($tenantId, $id);
-        if ($documentForAuth === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($documentForAuth === null || !$this->mayOpen($documentForAuth)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
         $this->authorize('update', $documentForAuth);
@@ -393,7 +399,9 @@ class SimpleDocumentController extends Controller
         $tenantId = $this->resolveTenantId();
 
         $documentForAuth = app(DocumentWorkflowService::class)->findForTenant($tenantId, $id);
-        if ($documentForAuth === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($documentForAuth === null || !$this->mayOpen($documentForAuth)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
         $this->authorize('approve', $documentForAuth);
@@ -417,7 +425,9 @@ class SimpleDocumentController extends Controller
         $tenantId = $this->resolveTenantId();
 
         $documentForAuth = app(DocumentLifecycleService::class)->findForTenant($tenantId, $id);
-        if ($documentForAuth === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($documentForAuth === null || !$this->mayOpen($documentForAuth)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
         $this->authorize('update', $documentForAuth);
@@ -441,7 +451,9 @@ class SimpleDocumentController extends Controller
         $tenantId = $this->resolveTenantId();
 
         $documentForAuth = app(DocumentLifecycleService::class)->findForTenant($tenantId, $id);
-        if ($documentForAuth === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($documentForAuth === null || !$this->mayOpen($documentForAuth)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
         $this->authorize('update', $documentForAuth);
@@ -465,7 +477,9 @@ class SimpleDocumentController extends Controller
         $tenantId = $this->resolveTenantId();
 
         $documentForAuth = app(DocumentLifecycleService::class)->findForTenant($tenantId, $id);
-        if ($documentForAuth === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($documentForAuth === null || !$this->mayOpen($documentForAuth)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
         $this->authorize('update', $documentForAuth);
@@ -489,7 +503,9 @@ class SimpleDocumentController extends Controller
         $tenantId = $this->resolveTenantId();
 
         $documentForAuth = app(DocumentLifecycleService::class)->findForTenant($tenantId, $id);
-        if ($documentForAuth === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($documentForAuth === null || !$this->mayOpen($documentForAuth)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
         $this->authorize('update', $documentForAuth);
@@ -520,7 +536,9 @@ class SimpleDocumentController extends Controller
         $tenantId = $this->resolveTenantId();
 
         $documentForAuth = app(\App\Services\DocumentApproverAssignmentService::class)->findForTenant($tenantId, $id);
-        if ($documentForAuth === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($documentForAuth === null || !$this->mayOpen($documentForAuth)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
         $this->authorize('assignApprover', $documentForAuth);
@@ -589,7 +607,9 @@ class SimpleDocumentController extends Controller
         }
 
         $document = $this->findDocument($id);
-        if (!$document) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$document || !$this->mayOpen($document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 
@@ -712,7 +732,9 @@ class SimpleDocumentController extends Controller
     {
         $document = $this->findDocument($id);
 
-        if (!$document) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$document || !$this->mayOpen($document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 
@@ -821,7 +843,9 @@ class SimpleDocumentController extends Controller
     {
         $document = $this->findDocument($id);
 
-        if (!$document) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$document || !$this->mayOpen($document)) {
             return ErrorEnvelopeService::notFoundError('Document');
         }
 
@@ -846,6 +870,11 @@ class SimpleDocumentController extends Controller
         $document->delete();
 
         return $this->zenaSuccessResponse(null, 'Document deleted successfully');
+    }
+
+    private function mayOpen(Document $document): bool
+    {
+        return \App\Support\VisibleRecordScope::document(Auth::user(), $document);
     }
 
     private function resolveTenantId(): string

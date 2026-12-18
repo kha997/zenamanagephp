@@ -115,6 +115,10 @@ class UatRecovery07eO17hH4Test extends TestCase
         $legacyAdmin = $this->userWith($this->a, [Role::query()->where('name', 'site_engineer')->firstOrFail()], 'admin');
 
         foreach (['site_engineer role' => $siteEngineer, 'Project Manager role' => $pm, 'users.role admin' => $legacyAdmin] as $label => $actor) {
+            // OWN-2026-024 S0.15: a document the actor may not open is answered 404 before the delete policy is asked. The actor
+            // takes part in the document's project, so the refusal below is the delete policy's.
+            $this->onDocumentProject($actor, $doc);
+            $this->assertTrue(\App\Support\VisibleRecordScope::document($actor, $doc), "{$label}: may open the document");
             Sanctum::actingAs($actor, ['*']);
             $status = $this->withHeaders(['X-Tenant-ID' => (string) $this->a->id])->deleteJson("/api/documents-simple/{$doc->id}")->status();
             $this->assertNotContains($status, [200, 202, 204], "{$label}: HTTP {$status}");
@@ -322,6 +326,18 @@ class UatRecovery07eO17hH4Test extends TestCase
         }
 
         return $user->fresh();
+    }
+
+    private function onDocumentProject(User $user, Document $doc): void
+    {
+        DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(),
+            'project_id' => (string) $doc->project_id,
+            'user_id' => (string) $user->id,
+            'role_id' => (string) UserRole::query()->where('user_id', (string) $user->id)->value('role_id'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function document(Tenant $tenant): Document

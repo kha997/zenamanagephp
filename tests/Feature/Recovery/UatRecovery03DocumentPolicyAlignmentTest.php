@@ -84,6 +84,28 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
         return Document::withoutGlobalScopes()->where('uploaded_by', $creator->id)->latest('created_at')->firstOrFail();
     }
 
+    /**
+     * OWN-2026-024 S0.15: acting on a document follows the rule for opening it (VisibleRecordScope): its project must be one the
+     * user can see, i.e. `project.view` and taking part in it. The seeded Project Manager of DatabaseSeeder lacks `project.view`
+     * (production:rbac grants it), so a test-owned role adds only that code; the actor takes part in the document's project.
+     * What these tests pin, the seeded roles' document permissions and the policy, is unchanged.
+     */
+    private function onProject(User $user): User
+    {
+        $roleId = (string) \Illuminate\Support\Str::ulid();
+        DB::table('roles')->insert(['id' => $roleId, 'name' => 'S15 project viewer ' . $roleId, 'scope' => 'system', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId, 'permission_id' => (string) DB::table('permissions')->where('name', 'project.view')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('user_roles')->insert(['user_id' => (string) $user->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $user->id,
+            'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $user;
+    }
+
     /** Arrange helper: moves the document through the REAL service (not HTTP) so tests can start from a state. */
     private function submitted(Document $d, User $by): Document
     {
@@ -181,8 +203,8 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     #[Group('uat-recovery-03-red')]
     public function test_project_manager_with_only_the_seeded_role_can_submit_publish_and_reopen(): void
     {
-        $pm = $this->actor('Project Manager');
-        $approver = $this->actor('Project Manager');
+        $pm = $this->onProject($this->actor('Project Manager'));
+        $approver = $this->onProject($this->actor('Project Manager'));
         $doc = $this->doc();
 
         $this->web($pm, 'POST', "/app/documents/{$doc->id}/submit");
@@ -196,7 +218,7 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     #[Group('uat-recovery-03-red')]
     public function test_project_manager_can_reopen_a_rejected_document(): void
     {
-        $pm = $this->actor('Project Manager');
+        $pm = $this->onProject($this->actor('Project Manager'));
         $doc = $this->submitted($this->doc(), $pm);
         $this->web($pm, 'POST', "/app/documents/{$doc->id}/reject", ['decision_note' => 'thiếu thông gió']);
         $this->assertSame('rejected', $this->state($doc)[2]);
@@ -209,7 +231,7 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     #[Group('uat-recovery-03-red')]
     public function test_system_admin_with_only_the_seeded_role_can_submit(): void
     {
-        $admin = $this->actor('System Admin');
+        $admin = $this->onProject($this->actor('System Admin'));
         $doc = $this->doc();
 
         $this->web($admin, 'POST', "/app/documents/{$doc->id}/submit");
@@ -277,8 +299,10 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     #[Group('uat-recovery-03-guard')]
     public function test_state_machine_guards_remain_mandatory_for_authorized_actors(): void
     {
-        $approver = $this->actor('Project Manager', 'pm'); // passes both old and new policy: isolates the state machine
+        $approver = $this->onProject($this->actor('Project Manager', 'pm')); // passes both old and new policy: isolates the state machine
         $doc = $this->doc();
+        // OWN-2026-024 S0.15: the approver may open the document, so a refusal below is the state machine's, not visibility's.
+        $this->assertTrue(\App\Support\VisibleRecordScope::document($approver, $doc), 'the approver may open the document');
         $draft = $this->state($doc);
 
         $this->web($approver, 'POST', "/app/documents/{$doc->id}/approve", ['decision_note' => 'too early']);   // not submitted
@@ -303,7 +327,9 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
         $doc = $this->doc();
         $titleBefore = Document::withoutGlobalScopes()->find($doc->id)->title;
 
-        $member = $this->actor('Project Member', 'team_member');
+        $member = $this->onProject($this->actor('Project Member', 'team_member'));
+        // OWN-2026-024 S0.15: the member may open the document, so the refusal below is the update policy's, not visibility's.
+        $this->assertTrue(\App\Support\VisibleRecordScope::document($member, $doc), 'the member may open the document');
         $h = $this->api($member);
         $res = $this->withHeaders($h)->putJson("/api/documents-simple/{$doc->id}", ['title' => 'HACKED BY MEMBER']);
 
@@ -315,7 +341,7 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     public function test_documents_simple_update_reaches_permission_holders_only(): void
     {
         $doc = $this->doc();
-        $pm = $this->actor('Project Manager', 'project_manager'); // passes legacy gate + holds document.update
+        $pm = $this->onProject($this->actor('Project Manager', 'project_manager')); // passes legacy gate + holds document.update
         $h = $this->api($pm);
 
         $res = $this->withHeaders($h)->putJson("/api/documents-simple/{$doc->id}", ['title' => 'Renamed by PM']);
@@ -327,7 +353,7 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     #[Group('uat-recovery-03-owner')]
     public function test_OWNER_DECISION_publish_does_not_require_prior_approval_today(): void
     {
-        $actor = $this->actor('Project Manager', 'pm'); // legacy value only so this characterization is independent of the S3 fix
+        $actor = $this->onProject($this->actor('Project Manager', 'pm')); // legacy value only so this characterization is independent of the S3 fix
         $doc = $this->doc();
 
         $this->web($actor, 'POST', "/app/documents/{$doc->id}/publish");
@@ -338,7 +364,7 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     #[Group('uat-recovery-03-guard')]
     public function test_decision_history_is_recorded_and_unchanged_by_denied_attempts(): void
     {
-        $pm = $this->actor('Project Manager');
+        $pm = $this->onProject($this->actor('Project Manager'));
         $doc = $this->submitted($this->doc(), $pm);
         $this->web($pm, 'POST', "/app/documents/{$doc->id}/reject", ['decision_note' => 'sửa']);
         $after = $this->events($doc);
@@ -400,8 +426,8 @@ class UatRecovery03DocumentPolicyAlignmentTest extends TestCase
     #[Group('uat-recovery-03-owner')]
     public function test_OWNER_DECISION_self_approval_and_designated_approver_are_not_enforced(): void
     {
-        $pm = $this->actor('Project Manager');
-        $designated = $this->actor('Project Manager');
+        $pm = $this->onProject($this->actor('Project Manager'));
+        $designated = $this->onProject($this->actor('Project Manager'));
         $doc = $this->doc();
         $this->web($pm, 'POST', "/app/documents/{$doc->id}/submit");
         $this->assertSame('awaiting-approval', $this->state($doc)[2]);

@@ -30,7 +30,9 @@ class DocumentWorkflowController extends Controller
         $tenantId = (string) $user?->tenant_id;
 
         $document = $this->workflow->findForTenant($tenantId, $documentId);
-        if ($document === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($document === null || !\App\Support\VisibleRecordScope::document($user, $document)) {
             abort(404);
         }
 
@@ -59,7 +61,9 @@ class DocumentWorkflowController extends Controller
         $tenantId = (string) $user?->tenant_id;
 
         $document = $this->lifecycle->findForTenant($tenantId, $documentId);
-        if ($document === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($document === null || !\App\Support\VisibleRecordScope::document($user, $document)) {
             abort(404);
         }
 
@@ -88,7 +92,9 @@ class DocumentWorkflowController extends Controller
         $tenantId = (string) $user?->tenant_id;
 
         $document = $this->lifecycle->findForTenant($tenantId, $documentId);
-        if ($document === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($document === null || !\App\Support\VisibleRecordScope::document($user, $document)) {
             abort(404);
         }
 
@@ -117,7 +123,9 @@ class DocumentWorkflowController extends Controller
         $tenantId = (string) $user?->tenant_id;
 
         $document = $this->lifecycle->findForTenant($tenantId, $documentId);
-        if ($document === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($document === null || !\App\Support\VisibleRecordScope::document($user, $document)) {
             abort(404);
         }
 
@@ -146,7 +154,9 @@ class DocumentWorkflowController extends Controller
         $tenantId = (string) $user?->tenant_id;
 
         $document = $this->lifecycle->findForTenant($tenantId, $documentId);
-        if ($document === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($document === null || !\App\Support\VisibleRecordScope::document($user, $document)) {
             abort(404);
         }
 
@@ -194,7 +204,9 @@ class DocumentWorkflowController extends Controller
         $tenantId = (string) $user?->tenant_id;
 
         $document = $this->workflow->findForTenant($tenantId, $documentId);
-        if ($document === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($document === null || !\App\Support\VisibleRecordScope::document($user, $document)) {
             abort(404);
         }
 
@@ -225,7 +237,9 @@ class DocumentWorkflowController extends Controller
         $tenantId = (string) $user?->tenant_id;
 
         $document = $this->approverAssignment->findForTenant($tenantId, $documentId);
-        if ($document === null) {
+        // OWN-2026-024 S0.15: acting on a document follows the rule for opening it (S0.13); a document the user may not open is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if ($document === null || !\App\Support\VisibleRecordScope::document($user, $document)) {
             abort(404);
         }
 

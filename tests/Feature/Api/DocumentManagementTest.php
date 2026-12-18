@@ -1423,13 +1423,32 @@ class DocumentManagementTest extends TestCase
         ]);
     }
 
+    /**
+     * OWN-2026-024 S0.15: acting on a document follows the rule for opening it (VisibleRecordScope): its project must be one
+     * the user can see (`project.view` and taking part in it). The approver here takes part in the document's project.
+     */
+    private function onProject(User $user): User
+    {
+        $this->assignApiRoles($user, ['s15 project participant'], ['project.view']);
+        DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(),
+            'project_id' => (string) $this->project->id,
+            'user_id' => (string) $user->id,
+            'role_id' => (string) \App\Models\Role::query()->where('name', 's15 project participant')->value('id'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $user;
+    }
+
     public function test_canonical_decision_can_approve_submitted_document(): void
     {
-        $approver = $this->createTenantUser($this->tenant, [], ['admin'], [
+        $approver = $this->onProject($this->createTenantUser($this->tenant, [], ['admin'], [
             'document.view',
             'document.update',
             'document.approve',
-        ]);
+        ]));
         $document = $this->createCanonicallySubmittedDocument();
         $this->apiAs($approver, $this->tenant);
 
@@ -1451,11 +1470,11 @@ class DocumentManagementTest extends TestCase
 
     public function test_canonical_decision_can_reject_submitted_document(): void
     {
-        $approver = $this->createTenantUser($this->tenant, [], ['admin'], [
+        $approver = $this->onProject($this->createTenantUser($this->tenant, [], ['admin'], [
             'document.view',
             'document.update',
             'document.approve',
-        ]);
+        ]));
         $document = $this->createCanonicallySubmittedDocument();
         $this->apiAs($approver, $this->tenant);
 

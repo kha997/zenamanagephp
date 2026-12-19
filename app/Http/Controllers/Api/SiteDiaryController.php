@@ -79,6 +79,8 @@ class SiteDiaryController extends BaseApiController
         $this->authorize('viewAny', SiteDiary::class);
 
         $query = $this->scopedQuery($tenantId);
+        // OWN-2026-024 S0.17: the list holds only the records the user may open (VisibleRecordScope, as the web page).
+        \App\Support\VisibleRecordScope::listSiteDiaries($query, Auth::user());
 
         if ($request->filled('project_id')) {
             $query->where('project_id', (string) $request->input('project_id'));

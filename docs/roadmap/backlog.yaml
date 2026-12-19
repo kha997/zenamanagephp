@@ -245,7 +245,7 @@ epics:
         status: accepted
         updated_at: 2026-12-18
         owner_decision: "S0.16 — owner 2026-12-18, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item, preferring writes; OWNER-DECISION-REGISTER.md, O-8 Part 14)"
-        start_gate: "Independent review approved (round 2; base bb9abecdd plus file hashes, committed as ec0cfdf2b); local only, no push without the owner's OK."
+        start_gate: "Independent review approved (round 2; base bb9abecdd plus file hashes, committed as ec0cfdf2b); pushed 2026-12-19 on owner \"Đồng ý đẩy lên\" (relayed) as bb9abecdd..657e8a90d; CI 37/37 green."
         acceptance_criteria:
           - "Opening one assignment (api and v1 task-assignments), a task's assignees (dashboard and v1 dashboard) and a task's dependencies (api/zena) answers a task the user may not see (VisibleTaskScope) exactly like a missing one (404)."
           - "The assignment lists (api/task-assignments with or without filters, v1 ?task_id, dashboard and v1 dashboard users/{id}/assignments) list only assignments of tasks the user may see."
@@ -255,6 +255,20 @@ epics:
         notes:
           - "No grant and no new business decision: follows VisibleTaskScope (W1, T1, S0.6; S0.12/S0.13). Finance or site_engineer outside a project no longer read its tasks' assignees, as on the task list."
           - "Found, not changed: dependency lists still show a hidden dependency task; users/{id}/assignments/stats counts hidden tasks; POST api/task-assignments fails 500 for everyone (existed before); removing a dependency checks the dependency id against every company (missing 422, other company 404, hidden 400; review F1); the web form POST /app/tasks/{task}/assignee answers a hidden task with a redirect and a missing one 404 (review F2). A reviewer or observer outside the project no longer sees its own assignment there, per T1 (review F3)."
+      - id: S0.17
+        title: "The API lists of documents, site diaries and design items hold only the records the user may open (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-19
+        owner_decision: "S0.17 — owner 2026-12-19, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 15)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK."
+        acceptance_criteria:
+          - "GET api/zena/site-diaries and api/zena/design-items list only records of projects the user leads or takes part in, plus design items assigned to the user."
+          - "GET api/documents, api/v1/documents, api/zena/documents and api/documents-simple list only documents of those projects, plus documents the user uploaded or is the designated approver of; totals and pages count only these."
+          - "Filters and search cannot bring a hidden record back; the Owner lists every record of its company, including a soft-deleted project's; never another company's."
+        notes:
+          - "No grant and no new business decision: as the web pages (S0.9) and opening one record (S0.13). Project Manager and Project Member outside a project no longer list its diaries and design items."
+          - "Found, not changed: the API task lists and opening a task (api/tasks, api/zena/tasks, api/projects/{id}/tasks, api/v1/tasks) are not limited to visible tasks; recommended next. GET api/projects/{project} and api/zena/projects/{id} return the project's documents to any team member (also a removed one) without document.view, and api/zena/change-requests/{id} and api/zena/submittals/{id} return linked documents of projects the user takes no part in (review F1). The client portal shows design items not yet sent to the client; needs an Owner decision."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

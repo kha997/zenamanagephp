@@ -78,6 +78,8 @@ class SimpleDocumentController extends Controller
         $statusService = app(DocumentStatusService::class);
         $paginator = Document::query()
             ->with('currentVersion')
+            // OWN-2026-024 S0.17: the list holds only the documents the user may open (VisibleRecordScope, as the web page).
+            ->tap(static fn (Builder $query) => \App\Support\VisibleRecordScope::listDocuments($query, Auth::user()))
             ->when($request->filled('project_id'), fn (Builder $query) => $query->where('project_id', $request->string('project_id')))
             ->when($request->filled('document_type'), fn (Builder $query) => $query->where('document_type', $request->string('document_type')))
             ->when($request->filled('discipline'), fn (Builder $query) => $query->where('discipline', $request->string('discipline')))

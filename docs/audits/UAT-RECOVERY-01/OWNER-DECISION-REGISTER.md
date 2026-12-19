@@ -589,6 +589,8 @@ Found, not changed:
 
 Still open, recorded, not started: the API task lists and opening a task (above); documents shown through a project, change request or submittal (above); the S0.16 items (dependencies that point at a hidden task, the assignment stats count, the remove-dependency answers, the web assignee form); the client portal's design items (needs an Owner decision); the canonical PM's access to the legacy document APIs (Part 11); S0.14 review F1 (a test gap); S0.5a; S0.11.
 
+INDEPENDENT_REVIEW (2026-12-19, a separate agent session): round 1 **changes requested**, records only (F1 above), with an optional test gap (F2) that was closed as well; round 2 **approved**, bound to base `657e8a90d` plus the 7 file hashes, committed unchanged as `c09655839`. The production code was the same in both rounds. The reviewer found the lists equal to opening by id (850 user and record pairs on SQLite, 1120 on MySQL, only F3 differing), no hidden record in 212 filter, search and page requests, and agreed that no new Owner decision is needed for this slice. It read the logs of the full validation and did not run it again.
+
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 ## Integration note (PR)

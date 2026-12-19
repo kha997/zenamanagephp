@@ -261,7 +261,7 @@ epics:
         status: accepted
         updated_at: 2026-12-19
         owner_decision: "S0.17 — owner 2026-12-19, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 15)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK."
+        start_gate: "Independent review approved (round 2; base 657e8a90d plus file hashes, committed as c09655839); local only, no push without the owner's OK."
         acceptance_criteria:
           - "GET api/zena/site-diaries and api/zena/design-items list only records of projects the user leads or takes part in, plus design items assigned to the user."
           - "GET api/documents, api/v1/documents, api/zena/documents and api/documents-simple list only documents of those projects, plus documents the user uploaded or is the designated approver of; totals and pages count only these."

@@ -44,8 +44,12 @@ class DesignItemPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: as the Workload rule for design items (S0.6): items of projects the user leads or takes part in,
+        // or assigned to the user; the Owner sees all.
+        $userId = (string) Auth::id();
         $items = DesignItem::query()
             ->forTenant($tenantId)
+            ->where(static fn ($q) => $q->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orWhere('assigned_to', $userId))
             ->with('project:id,tenant_id,name', 'assignee:id,name')
             ->orderByDesc('updated_at')
             ->get();
@@ -68,8 +72,9 @@ class DesignItemPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.10: only projects the user leads or takes part in; the Owner sees all.
         return view('design-items.create', [
-            'projects' => Project::query()->where('tenant_id', $tenantId)->orderBy('name')->get(['id', 'name']),
+            'projects' => Project::query()->where('tenant_id', $tenantId)->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -140,6 +145,11 @@ class DesignItemPageController extends Controller
             'due_to_client_at' => ['nullable', 'date'],
         ]);
 
+        // OWN-2026-024 S0.10: only into a project the user may see.
+        if (!\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $validated['project_id'])) {
+            return back()->withInput()->with('error', 'Không tìm thấy dự án.');
+        }
+
         try {
             $response = $apiController->store($this->buildApiRequest(
                 $request,
@@ -169,6 +179,12 @@ class DesignItemPageController extends Controller
             ->with('project:id,tenant_id,name', 'assignee:id,name', 'revisions.requester:id,name')
             ->findOrFail($id);
 
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one, in HTML and JSON alike
+        // (the same ModelNotFoundException findOrFail throws; VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(DesignItem::class, [$id]);
+        }
+
         $this->authorize('view', $item);
 
         $document = Document::query()
@@ -196,6 +212,10 @@ class DesignItemPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
         $item = DesignItem::query()->forTenant($tenantId)->findOrFail($id);
+        // OWN-2026-024 S0.14: an item the user may not see is answered like a missing one and is not changed (VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(DesignItem::class, [$id]);
+        }
 
         $item->forceFill([
             'blocked_at' => now(),
@@ -210,6 +230,10 @@ class DesignItemPageController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
         $item = DesignItem::query()->forTenant($tenantId)->findOrFail($id);
+        // OWN-2026-024 S0.14: an item the user may not see is answered like a missing one and is not changed (VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::designItem(Auth::user(), $item)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(DesignItem::class, [$id]);
+        }
 
         $item->forceFill(['blocked_at' => null, 'blocker_note' => null, 'blocked_by' => null])->save();
 

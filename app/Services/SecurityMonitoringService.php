@@ -217,8 +217,13 @@ class SecurityMonitoringService
     /**
      * Generate security report.
      */
-    public function generateSecurityReport(int $days = 7): array
+    public function generateSecurityReport(int $days, string $tenantId): array
     {
+        // OWN-2026-024 SEC-Q1: a report covers exactly one company; there is no unscoped variant.
+        if (trim($tenantId) === '') {
+            throw new \InvalidArgumentException('OWN-2026-024 SEC-Q1: a security report needs the reader\'s company.');
+        }
+        $events = static fn () => DB::table('audit_logs')->where('tenant_id', $tenantId);
         $startDate = Carbon::now()->subDays($days);
 
         $report = [
@@ -233,7 +238,7 @@ class SecurityMonitoringService
         ];
 
         // Failed logins
-        $failedLogins = DB::table('audit_logs')
+        $failedLogins = $events()
             ->where('action', 'login_failed')
             ->where('created_at', '>=', $startDate)
             ->count();
@@ -241,7 +246,7 @@ class SecurityMonitoringService
         $report['summary']['failed_logins'] = $failedLogins;
 
         // Suspicious requests
-        $suspiciousRequests = DB::table('audit_logs')
+        $suspiciousRequests = $events()
             ->where('action', 'suspicious_request')
             ->where('created_at', '>=', $startDate)
             ->count();
@@ -249,7 +254,7 @@ class SecurityMonitoringService
         $report['summary']['suspicious_requests'] = $suspiciousRequests;
 
         // File uploads
-        $fileUploads = DB::table('audit_logs')
+        $fileUploads = $events()
             ->whereIn('action', ['file_upload_success', 'file_upload_failed'])
             ->where('created_at', '>=', $startDate)
             ->count();
@@ -257,7 +262,7 @@ class SecurityMonitoringService
         $report['summary']['file_upload_attempts'] = $fileUploads;
 
         // Admin actions
-        $adminActions = DB::table('audit_logs')
+        $adminActions = $events()
             ->where('action', 'like', 'admin_%')
             ->where('created_at', '>=', $startDate)
             ->count();

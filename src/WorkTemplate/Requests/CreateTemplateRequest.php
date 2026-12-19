@@ -32,7 +32,11 @@ class CreateTemplateRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
-                'unique:templates,name' // Tên template phải unique
+                // OWN-2026-024 TPL-1: unique inside the creator's company only (the column is `template_name`; a global rule
+                // would tell one company the names of another's templates).
+                Rule::unique('templates', 'template_name')
+                    ->where('tenant_id', (string) ($this->user()->tenant_id ?? ''))
+                    ->whereNull('deleted_at'),
             ],
             'description' => [
                 'nullable',

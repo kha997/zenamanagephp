@@ -42,8 +42,12 @@ class FieldPagesMobileLayoutTest extends TestCase
         $this->tenant = Tenant::factory()->create();
         $this->engineer = $this->createTenantUser($this->tenant, ['name' => 'Kỹ sư Bình'], ['field_engineer'], [
             'site_diary.view', 'site_diary.create', 'site_diary.approve', 'inspection.view', 'inspection.create', 'inspection.edit',
+            // OWN-2026-024 S0.9: the site-diary list shows only diaries of projects the user leads or takes part in.
+            'project.view',
         ]);
-        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Quận 7', 'code' => 'PRJ-Q7']);
+        $this->project = Project::factory()->create([
+            'tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Quận 7', 'code' => 'PRJ-Q7', 'pm_id' => (string) $this->engineer->id,
+        ]);
     }
 
     public function test_site_diary_list_renders_cards_with_details_and_the_right_action(): void

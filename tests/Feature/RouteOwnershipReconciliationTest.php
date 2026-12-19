@@ -10,10 +10,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Traits\TenantUserFactoryTrait;
 
 class RouteOwnershipReconciliationTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantUserFactoryTrait;
 
     public function test_app_project_show_is_html_owned(): void
     {
@@ -73,6 +75,8 @@ class RouteOwnershipReconciliationTest extends TestCase
         $user = User::factory()->create([
             'tenant_id' => $tenant->id,
         ]);
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): /app/projects and /app/tasks need project.view and list only the user's projects.
+        $this->grantThroughTestRole($user, ['project.view'], 's05-page-reader-fixture');
 
         $this->actingAs($user)
             ->get('/app/tasks')

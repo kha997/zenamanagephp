@@ -33,8 +33,16 @@ class OperatorDesignItemUiTest extends TestCase
         $this->app['router']->aliasMiddleware('rbac', RoleBasedAccessControlMiddleware::class);
 
         $this->tenant = Tenant::factory()->create();
-        $this->user = $this->createTenantUser($this->tenant, [], ['admin'], ['design-item.view', 'design-item.manage']);
-        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id]);
+        $this->user = $this->createTenantUser($this->tenant, [], ['admin'], [
+            'design-item.view',
+            'design-item.manage',
+            // OWN-2026-024 S0.10: the create form and store only accept projects the user can see.
+            'project.view',
+        ]);
+        $this->project = Project::factory()->create([
+            'tenant_id' => (string) $this->tenant->id,
+            'pm_id' => (string) $this->user->id,
+        ]);
     }
 
     public function test_design_item_ui_full_flow(): void

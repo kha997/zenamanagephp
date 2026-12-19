@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use App\Models\DesignItem;
+use App\Models\Document;
+use App\Models\SiteDiary;
+use App\Models\User;
+use App\Support\Rbac\RbacProtection;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * OWN-2026-024 S0.13 — whether a user may open one record by its address. The same rule as the record's list page (S0.9):
+ * - a site diary: its project is one the user leads or takes part in (DashboardProjectScope);
+ * - a design item: as a site diary, or it is assigned to the user;
+ * - a document: as a site diary, or the user uploaded it or is its designated approver.
+ * The company Owner (canonical Owner authority) opens any record of its own company. Anything that is not a User opens none.
+ * The caller answers a record that fails this exactly like a missing one.
+ *
+ * S0.17 — the list*() methods narrow a list query to exactly the records the method of the same record would open.
+ */
+final class VisibleRecordScope
+{
+    public static function siteDiary(mixed $user, SiteDiary $diary): bool
+    {
+        return self::owner($user, (string) $diary->getAttribute('tenant_id')) || self::project($user, $diary->getAttribute('project_id'));
+    }
+
+    public static function designItem(mixed $user, DesignItem $item): bool
+    {
+        return self::owner($user, (string) $item->getAttribute('tenant_id'))
+            || self::project($user, $item->getAttribute('project_id'))
+            || self::is($user, $item->getAttribute('assigned_to'));
+    }
+
+    public static function document(mixed $user, Document $document): bool
+    {
+        return self::owner($user, (string) $document->getAttribute('tenant_id'))
+            || self::project($user, $document->getAttribute('project_id'))
+            || self::is($user, $document->getAttribute('uploaded_by'))
+            || self::is($user, $document->getAttribute('approver_id'));
+    }
+
+    /** @param Builder<SiteDiary> $query */
+    public static function listSiteDiaries(Builder $query, mixed $user): void
+    {
+        self::narrow($query, $user, []);
+    }
+
+    /** @param Builder<DesignItem> $query */
+    public static function listDesignItems(Builder $query, mixed $user): void
+    {
+        self::narrow($query, $user, ['assigned_to']);
+    }
+
+    /** @param Builder<Document> $query */
+    public static function listDocuments(Builder $query, mixed $user): void
+    {
+        self::narrow($query, $user, ['uploaded_by', 'approver_id']);
+    }
+
+    /**
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param Builder<TModel> $query
+     * @param list<string> $ownColumns columns that make the record the user's own, whatever its project
+     */
+    private static function narrow(Builder $query, mixed $user, array $ownColumns): void
+    {
+        if (!$user instanceof User || (string) $user->tenant_id === '') {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+        $query->where($query->qualifyColumn('tenant_id'), (string) $user->tenant_id);
+        if (RbacProtection::hasOwnerAuthority($user)) {
+            return;
+        }
+        // One nested group, so the OR conditions cannot widen the caller's other filters.
+        $query->where(static function (Builder $visible) use ($user, $ownColumns): void {
+            $visible->whereIn($visible->qualifyColumn('project_id'), DashboardProjectScope::ids($user));
+            foreach ($ownColumns as $column) {
+                $visible->orWhere($visible->qualifyColumn($column), (string) $user->id);
+            }
+        });
+    }
+
+    private static function owner(mixed $user, string $tenantId): bool
+    {
+        return $user instanceof User
+            && $tenantId !== ''
+            && (string) $user->tenant_id === $tenantId
+            && RbacProtection::hasOwnerAuthority($user);
+    }
+
+    private static function project(mixed $user, mixed $projectId): bool
+    {
+        return $user instanceof User && $projectId !== null && $projectId !== '' && DashboardProjectScope::allows($user, (string) $projectId);
+    }
+
+    private static function is(mixed $user, mixed $userId): bool
+    {
+        return $user instanceof User && $userId !== null && $userId !== '' && (string) $userId === (string) $user->id;
+    }
+}

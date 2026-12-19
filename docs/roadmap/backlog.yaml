@@ -81,6 +81,204 @@ epics:
           - "Notification only created when assignee_id is present; unassigned task creation writes audit + event record only."
           - "Pipeline runs synchronously post-commit; errors are caught and logged without failing the HTTP response."
           - "Proven event path: POST /api/zena/tasks → audit_log + event_record + inapp notification (5 tests, all canonical /api/zena/* paths)."
+      - id: S0.4
+        title: "Project list API (GET api/projects, api/zena/projects) shows only the projects a user belongs to; the Owner still sees all (OWN-2026-024 O-8 F5 follow-up)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-12
+        owner_decision: "QĐ-O8-F5 — owner 2026-12-11, verbatim: \"Chọn C1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 4a); scope \"Chọn S0.4-A\" 2026-12-12 (Part 5)"
+        start_gate: "Owner approved S0.4-A on 2026-12-12 (relayed). Implemented locally on local/own024-s04-project-list; independent review and owner push approval pending."
+        acceptance_criteria:
+          - "GET api/projects (and its alias GET api/zena/projects) lists only projects the user is a team member or the PM of; the Owner (super_admin) still sees every project of its company."
+          - "Scope is the API list only; the app pages /app/projects and /app/tasks are covered by S0.5 (Owner \"Chọn W1\")."
+          - "Applies to every role; the list's task names follow the same rule; another company sees nothing."
+          - "No new permission and no new grant; project.view stays the route gate."
+          - "Any role that would lose projects it sees in the list today is named before the change (business-language decision if needed)."
+          - "RED/GREEN tests incl. tenant isolation and revoked permissions; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Interim exposure accepted by the owner (C1): since B1, Project Manager and Project Member see the names of all same-company projects (with task names) in the list; opening one still needs team membership. Finance, site_engineer and the Owner already saw the full list."
+
+      - id: S0.5
+        title: "App Projects page and Tasks page show only the user's projects; the Owner still sees all (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-12
+        owner_decision: "S0.5 — owner 2026-12-12, verbatim: \"Chọn W1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 6)"
+        start_gate: "Implemented locally on local/own024-s05-app-pages (on top of S0.4); independent review and owner push approval pending."
+        acceptance_criteria:
+          - "/app/projects lists only projects the user leads or takes part in; /app/tasks lists only tasks of those projects, plus any task assigned to the user (Owner \"Chọn T1\"); the Owner sees every project and task of its company."
+          - "Both pages need project.view; no new grant; a legacy users.role value alone opens nothing."
+          - "RED/GREEN tests incl. tenant isolation; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Not covered (review F1): /app/dashboard, /app/workload, /operator/schedule, /operator/search and /app/calendar still show other company projects; suggested S0.6 (separate Owner decision)."
+          - "Review F2 resolved by Owner \"Chọn T1\" (2026-12-12): tasks assigned to the user stay on /app/tasks."
+
+      - id: S0.5a
+        title: "Test strength: T1 test also covers reviewer/watcher task_assignments rows (OWN-2026-024 S0.5 review D-1)"
+        priority: P3
+        status: proposed
+        updated_at: 2026-12-12
+        start_gate: "Not started; needs the owner's OK (owner instruction 2026-12-12)."
+        acceptance_criteria:
+          - "UatRecovery17g adds a reviewer and a watcher task_assignments row for a user in no project; neither task is listed on /app/tasks."
+          - "Test-only; no behaviour change."
+        notes:
+          - "Independent review of S0.5 (delta at 0c7d3151d): only observer is tested, so a check excluding only observer would still pass."
+      - id: S0.7
+        title: "Bug: Src\\CoreProject\\TaskService::createTaskAssignments writes role null when the request omits it (OWN-2026-024 S0.5 review D-2)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
+        acceptance_criteria:
+          - "Reproduce first: an assignment request without role through the CoreProject task path fails (task_assignments.role is NOT NULL) instead of saving."
+          - "Default the role to assignee (the column default and every other writer) or validate it; RED/GREEN tests; tenant isolation unchanged."
+        notes:
+          - "Found by reading code during the S0.5 independent review (delta at 0c7d3151d); not yet reproduced. Pre-existing, outside S0.5."
+
+      - id: S0.6
+        title: "Dashboard, Calendar, Operator schedule, Operator search and Workload follow the S0.5 rule (Workload: WL-1) (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-12
+        owner_decision: "S0.6 — owner 2026-12-12, verbatim: \"Làm S0.6\"; Workload: \"Chọn WL-1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 7)"
+        start_gate: "Implemented locally on local/own024-s06-pages; independent review and owner push approval pending."
+        acceptance_criteria:
+          - "Each page shows only projects the user leads or takes part in, plus tasks really assigned to it; the Owner sees all; another company never appears; no grant."
+          - "Workload: the Owner and task.assign holders keep the whole-company view (accepted residual); others only their own projects plus own assigned work."
+          - "RED/GREEN tests; full CI-equivalent validation incl. MySQL and Dusk; independent review."
+      - id: S0.8
+        title: "Search page checks per-type permissions (e.g. contract.view for contracts) (OWN-2026-024, found during S0.6)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
+        acceptance_criteria:
+          - "/operator/search shows a result type only to holders of that type's view permission (RFI, submittal, change request, contract, NCR, site diary, material, vendor)."
+          - "Any role that would lose a result type it uses today is named first (Owner decision if needed); RED/GREEN; independent review."
+        notes:
+          - "Pre-existing: today anyone signed in can find contract titles etc. of the projects it may see, without the type's permission."
+
+      - id: S0.9
+        title: "Remaining pages that show other projects' data to non-Owners follow the S0.5 rule (OWN-2026-024, S0.6 review F3)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
+        acceptance_criteria:
+          - "/operator/site-diaries, /operator/design-items, /app/documents/create (task list), project drop-downs on /app/documents and /app/tasks/create, /app/documents/approvals and /operator/change-requests/create (PM in no project): only projects the user leads or takes part in; Owner sees all."
+          - "RED/GREEN; full CI-equivalent validation incl. MySQL and Dusk; independent review."
+      - id: S0.10
+        title: "Operator schedule write routes act only on projects the user may see (OWN-2026-024, S0.6 review F4)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-15
+        owner_decision: "S0.10 — owner 2026-12-15, verbatim: \"Làm S0.10\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 9)"
+        start_gate: "Done: independent review approved at 5e16788df; pushed 2026-12-16 (owner \"Đồng ý đẩy lên\"), CI 37/37."
+        acceptance_criteria:
+          - "update/destroy on /operator/schedule/tasks act only on a task the user may see (VisibleTaskScope, the /app/tasks rule: a task of a project it leads or takes part in, or a task assigned to it); a super_admin without Owner authority cannot delete a task of a hidden project unless the task is assigned to it."
+          - "store keeps the O-17 rule (PM or active participant holding task.create); project.view is not added (amended 2026-12-15 after the S0.10 review F1; register Part 9)."
+          - "The site-diary and design-item create forms list, autofill and save only for projects the user may see (DashboardProjectScope)."
+        notes:
+          - "Scope per the owner instruction also covers the site-diary and design-item create forms (list and save). Creating on the schedule keeps the O-17 rule; project.view was not added there (consistency with the other creation routes; register Part 9)."
+      - id: S0.12
+        title: "API write routes act only on projects the user may see: task delete (api/zena, api, api/v1) and site-diary / design-item create (OWN-2026-024, S0.10 review F5)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-16
+        owner_decision: "S0.12 — owner 2026-12-16, typed: \"Làm tiếp việc còn mở\", then chose only \"API xóa/tạo\" of four open items (OWNER-DECISION-REGISTER.md, O-8 Part 10)"
+        start_gate: "Done: independent review approved at a461cd6f7; pushed 2026-12-16 (owner \"Đồng ý đẩy lên\"), CI 37/37."
+        acceptance_criteria:
+          - "DELETE api/zena/tasks/{id}, api/tasks/{task}, api/v1/tasks/{task} act only on a task the user may see (VisibleTaskScope); the Owner deletes any task of its company; a hidden task answers 404 exactly like a missing one."
+          - "POST api/zena/site-diaries and api/zena/design-items accept only a project the user may see (DashboardProjectScope); a hidden project answers like a missing one (422 on project_id); the Owner creates in any project of its company."
+        notes:
+          - "Narrows O-10's 'a task.delete holder still deletes' to tasks it may see; canonically only the Owner holds task.delete (register Part 10)."
+      - id: S0.13
+        title: "Opening a site diary, design item or document by its address follows its list-page rule; deleting task assignments and dependencies acts only on visible tasks (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-16
+        owner_decision: "S0.13 — owner 2026-12-16, verbatim: \"Làm tiếp\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 11)"
+        start_gate: "Independent review approved at f3f4a978c; pushed 2026-12-16 on owner \"Đồng ý đẩy lên\" (relayed)."
+        acceptance_criteria:
+          - "Web and API show/download/versions of site diaries, design items and documents open only what the record's list page lists (VisibleRecordScope); the Owner opens any record of its company; a hidden record answers exactly like a missing one, also when a web page is asked for JSON."
+          - "Deleting a task assignment (4 routes) or a task dependency acts only on a task the user may see (VisibleTaskScope); a hidden task answers like a missing one."
+        notes:
+          - "Writes by id on these records, task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 11)."
+      - id: S0.14
+        title: "Acting on a site diary or design item by its address (update, submit, approve, status, upload, block, unblock) follows the rule for opening it; a design item cannot be moved into a hidden project (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-17
+        owner_decision: "S0.14 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 12)"
+        start_gate: "Independent review approved (base 1644e4e23 plus file hashes, committed as ae06c60a7); pushed 2026-12-17 on owner \"Đồng ý đẩy lên\" (relayed)."
+        acceptance_criteria:
+          - "PUT api/zena/site-diaries/{id}, POST .../submit and .../approve, and the web /operator/site-diaries/{id}/submit and /approve act only on a diary the user may open (VisibleRecordScope); a hidden diary answers exactly like a missing one and is not changed; the Owner acts on any diary of its company."
+          - "PUT api/zena/design-items/{id}, POST .../status and .../documents, and the web /operator/design-items/{id}/status, /documents, /block and /unblock act only on an item the user may open (its project, or assigned to the user); a hidden item answers exactly like a missing one and is not changed; the Owner acts on any item of its company."
+          - "PUT api/zena/design-items/{id} accepts a new project_id only if the user may see that project (as create, S0.12); a hidden project answers like a missing one (422)."
+        notes:
+          - "No grant and no new business decision: every role that may act already opens and lists these records under the same rule (S0.9, S0.13). Documents by id, task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 12)."
+          - "Review F1 (Low): assert the JSON answer of web block/unblock for a hidden vs missing item. I3: TodayPerformanceTest query-count test fails on 2026-12-17 at base too (found, not changed)."
+      - id: S0.15
+        title: "Acting on a document by its address (edit, delete, link, submit, approve or reject, publish, archive, reopen, reactivate, approver, versions) follows the rule for opening it (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-18
+        owner_decision: "S0.15 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 13)"
+        start_gate: "Pushed 2026-12-18 (e6d859086..14f1cbd37); CI red on a test-only comparison with APP_DEBUG=true; fix reviewed (round 3 approved) and committed as 80674b06f; pushed 2026-12-18 on owner \"Đồng ý đẩy lên\" (relayed) as 14f1cbd37..bb9abecdd; CI 37/37 green."
+        acceptance_criteria:
+          - "Every write by id in Api\\SimpleDocumentController (update, destroy, attachLink, detachLink, submit, decision, publish, archive, reopen, reactivate, assignApprover, createVersion) on api/zena/documents, api/documents, api/v1/documents and api/documents-simple acts only on a document the user may open (VisibleRecordScope::document); a hidden document answers exactly like a missing one and is not changed (row, versions, approval events, files)."
+          - "The web /app/documents/{id}/submit, approve, reject, publish, archive, reopen, reactivate and approver act only on a document the user may open; a hidden document gets the same 404 as a missing one, as HTML and JSON."
+          - "The Owner acts on any document of its company; the designated approver outside the project still decides."
+        notes:
+          - "No grant and no new business decision: acting follows opening (S0.13), which follows the list page (S0.9). Task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 13)."
+          - "Found, not changed: DatabaseSeeder gives the Project Manager no project.view (production:rbac does)."
+          - "Independent review round 1 (2026-12-18): changes requested on tests only. Three guard tests (H4 documents-simple delete, Recovery03 state-machine guards and documents-simple member update) passed for a new reason, visibility; their actors now take part in the document's project and the tests assert the actor may open the document first. The production code is unchanged."
+          - "Review Info F5: no test pins hidden vs missing under invalid input or without the permission; the uploader outside the project is untested. F6 (existed before): createVersion records the acting user as uploaded_by, which then lets it open the document."
+          - "CI on 14f1cbd37 (2026-12-18): with APP_DEBUG=true the web JSON error answer carries a stack trace naming the test line, and missing and hidden were requested from different lines. The test now requests all three from one line and compares the whole answer with debug off and on (register Part 13)."
+      - id: S0.16
+        title: "A task's assignments and dependencies (open, list, create, change, add a dependency) follow the rule for seeing the task (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-18
+        owner_decision: "S0.16 — owner 2026-12-18, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item, preferring writes; OWNER-DECISION-REGISTER.md, O-8 Part 14)"
+        start_gate: "Independent review approved (round 2; base bb9abecdd plus file hashes, committed as ec0cfdf2b); pushed 2026-12-19 on owner \"Đồng ý đẩy lên\" (relayed) as bb9abecdd..657e8a90d; CI 37/37 green."
+        acceptance_criteria:
+          - "Opening one assignment (api and v1 task-assignments), a task's assignees (dashboard and v1 dashboard) and a task's dependencies (api/zena) answers a task the user may not see (VisibleTaskScope) exactly like a missing one (404)."
+          - "The assignment lists (api/task-assignments with or without filters, v1 ?task_id, dashboard and v1 dashboard users/{id}/assignments) list only assignments of tasks the user may see."
+          - "Creating an assignment (dashboard, v1 dashboard, v1 task-assignments) and changing one (four PUT routes) answers a missing, hidden or another company's task alike (404); nothing is written."
+          - "Adding a dependency acts only on a task the user may see (404) and only to a task the user may see (hidden or foreign fails like missing, 422); another company's task stays 404; no link is written."
+          - "The Owner keeps every task of its company; a task really assigned to the user keeps opening; seeing a task does not give the authority to assign or link (403, pinned by a test)."
+        notes:
+          - "No grant and no new business decision: follows VisibleTaskScope (W1, T1, S0.6; S0.12/S0.13). Finance or site_engineer outside a project no longer read its tasks' assignees, as on the task list."
+          - "Found, not changed: dependency lists still show a hidden dependency task; users/{id}/assignments/stats counts hidden tasks; POST api/task-assignments fails 500 for everyone (existed before); removing a dependency checks the dependency id against every company (missing 422, other company 404, hidden 400; review F1); the web form POST /app/tasks/{task}/assignee answers a hidden task with a redirect and a missing one 404 (review F2). A reviewer or observer outside the project no longer sees its own assignment there, per T1 (review F3)."
+      - id: S0.17
+        title: "The API lists of documents, site diaries and design items hold only the records the user may open (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: accepted
+        updated_at: 2026-12-19
+        owner_decision: "S0.17 — owner 2026-12-19, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 15)"
+        start_gate: "Independent review approved (round 2; base 657e8a90d plus file hashes, committed as c09655839); local only, no push without the owner's OK."
+        acceptance_criteria:
+          - "GET api/zena/site-diaries and api/zena/design-items list only records of projects the user leads or takes part in, plus design items assigned to the user."
+          - "GET api/documents, api/v1/documents, api/zena/documents and api/documents-simple list only documents of those projects, plus documents the user uploaded or is the designated approver of; totals and pages count only these."
+          - "Filters and search cannot bring a hidden record back; the Owner lists every record of its company, including a soft-deleted project's; never another company's."
+        notes:
+          - "No grant and no new business decision: as the web pages (S0.9) and opening one record (S0.13). Project Manager and Project Member outside a project no longer list its diaries and design items."
+          - "Found, not changed: the API task lists and opening a task (api/tasks, api/zena/tasks, api/projects/{id}/tasks, api/v1/tasks) are not limited to visible tasks; recommended next. GET api/projects/{project} and api/zena/projects/{id} return the project's documents to any team member (also a removed one) without document.view, and api/zena/change-requests/{id} and api/zena/submittals/{id} return linked documents of projects the user takes no part in (review F1). The client portal shows design items not yet sent to the client; needs an Owner decision."
+      - id: S0.11
+        title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
+        priority: P3
+        status: proposed
+        updated_at: 2026-12-13
+        start_gate: "Not started; needs the owner's OK."
+        acceptance_criteria:
+          - "down() drops the tenant_id / created_by foreign keys only when they exist (the try/catch inside the Blueprint closure never catches, because the drop runs later); reproduce on MySQL with a non-default collation first."
+        notes:
+          - "Found while setting up local Dusk (2026-12-13); CI (server-default collation) is not affected."
 
   - id: EPIC-1
     name: Process Template Engine (WorkTemplate v2)
@@ -231,6 +429,21 @@ epics:
         notes:
           - "Search supports q plus filters for document_type, discipline, package, status, revision, and project_id."
           - "Cross-tenant leakage is blocked by tenant-scoped document queries and route middleware."
+      - id: S2.5
+        title: "Web: attach a document to a task; the task page lists its documents (OWN-2026-024 DOC-TASK-1)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-08
+        owner_decision: "DOC-TASK-1 — owner 2026-12-08, verbatim: \"Đồng ý đề xuất\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md)"
+        start_gate: "After ZENA Design Pilot v0.1 is complete (owner proposal). Gate status is recorded in the DOC-TASK-1 decision record."
+        acceptance_criteria:
+          - "The web document form can link a new document to one task of the chosen project (optional), reusing the S2.2 link contract (documents.linked_entity_type = task, linked_entity_id = the task's exact stored id)."
+          - "The task must belong to the same company and the same project; a foreign, other-project or case-changed task id is refused and nothing is stored."
+          - "The task page lists the documents linked to that task. Default rule (owner): whoever can see the task can see its documents; nobody else gains access."
+          - "No new permission and no new grant; linking needs the existing document.create; the link is audited."
+          - "RED/GREEN tests incl. tenant isolation and revoked permissions; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Separate from the open-items work and from PR #422 content until the owner approves a push."
 
   - id: EPIC-3
     name: Change Order (ChangeRequest v2)

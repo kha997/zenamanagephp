@@ -74,6 +74,7 @@ class ProjectApiTest extends TestCase
         // Tạo permissions
         $permissions = [
             'project.create',
+            'project.view', // O-8 B1 (QĐ-O8-1c): GET api/projects and api/projects/{project} need it
             'project.read',
             'project.write',
             'project.update',

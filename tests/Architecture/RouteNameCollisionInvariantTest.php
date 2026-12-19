@@ -75,11 +75,19 @@ final class RouteNameCollisionInvariantTest extends TestCase
      * @var array<string, list<string>>
      */
     private const EXPECTED_MIDDLEWARE = [
-        'projects.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac'],
-        'projects.show' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac'],
-        'projects.update' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac'],
-        'projects.destroy' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac'],
-        'tasks.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac'],
+        // O-9 (UAT-RECOVERY-03b): parameterless gate excluded via withoutMiddleware('rbac') and replaced by the permission
+        // the controller already enforces; gatherMiddleware() still lists the raw group entry.
+        'projects.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.create'],
+        'projects.show' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.view'], // O-8 B1 (QĐ-O8-1c)
+        // O-9 (UAT-RECOVERY-03b): parameterless gate excluded via withoutMiddleware('rbac') and replaced by the permission
+        // the controller already enforces; gatherMiddleware() still lists the raw group entry.
+        'projects.update' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.update'],
+        // O-9 (UAT-RECOVERY-03b): parameterless gate excluded via withoutMiddleware('rbac') and replaced by the permission
+        // the controller already enforces; gatherMiddleware() still lists the raw group entry.
+        'projects.destroy' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:project.delete'],
+        // OWN-2026-024 O-8 phase 1b: + rbac:task.create; the group's bare `rbac` is listed by gatherMiddleware() but excluded by
+        // withoutMiddleware(['rbac']) at dispatch (pinned with gatherRouteMiddleware in UatRecovery17d).
+        'tasks.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'rbac:task.create'],
         'web.projects.store' => ['web', 'auth', 'tenant.isolation'],
         'web.projects.show' => ['web', 'auth', 'tenant.isolation', 'rbac:project.view'],
         'web.projects.update' => ['web', 'auth', 'tenant.isolation', 'rbac:project.update'],
@@ -91,12 +99,14 @@ final class RouteNameCollisionInvariantTest extends TestCase
         'api.v1.dashboard.users-v2.show' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'production.security', 'simple.jwt.auth'],
         'api.v1.dashboard.users-v2.update' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'production.security', 'simple.jwt.auth'],
         'api.v1.dashboard.users-v2.destroy' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'production.security', 'simple.jwt.auth'],
-        'api.v1.dashboard.tasks.assignments.index' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope'],
-        'api.v1.dashboard.tasks.assignments.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope'],
-        'api.v1.dashboard.assignments.update' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope'],
-        'api.v1.dashboard.assignments.destroy' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope'],
-        'api.v1.dashboard.users.assignments.index' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope'],
-        'api.v1.dashboard.users.assignments.stats' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope'],
+        // OWN-2026-024 O-8 phase 1: the parameterless gate is excluded (withoutMiddleware) and replaced by a canonical code;
+        // gatherMiddleware() still lists the raw group entry, as for projects.store above.
+        'api.v1.dashboard.tasks.assignments.index' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'rbac:task.view'],
+        'api.v1.dashboard.tasks.assignments.store' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'rbac:task.assign'],
+        'api.v1.dashboard.assignments.update' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'rbac:task.assign'],
+        'api.v1.dashboard.assignments.destroy' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'rbac:task.assign'],
+        'api.v1.dashboard.users.assignments.index' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'rbac:task.view'],
+        'api.v1.dashboard.users.assignments.stats' => ['api', 'auth:sanctum', 'tenant.isolation', 'rbac', 'input.sanitization', 'error.envelope', 'rbac:task.view'],
         'api.zena.debug.simple-test' => ['api', 'auth:sanctum', 'tenant.isolation', 'input.sanitization', 'error.envelope', 'rbac:auth.test.simple'],
         'api.zena.debug.minimal-auth-test' => ['api', 'auth:sanctum', 'tenant.isolation', 'input.sanitization', 'error.envelope', 'rbac:auth.test.minimal'],
         'api.zena.debug.sanctum-auth-test' => ['api', 'auth:sanctum', 'tenant.isolation', 'input.sanitization', 'error.envelope', 'rbac:auth.test.sanctum'],

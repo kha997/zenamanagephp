@@ -103,6 +103,8 @@
         @endif
     </x-ui.card>
 
+    @include('projects._members')
+
     @include('projects._apply-work-template', ['project' => $project])
 
     <x-ui.card title="Công việc ({{ $sectionTasks->count() }})">

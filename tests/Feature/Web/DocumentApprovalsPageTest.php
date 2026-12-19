@@ -31,6 +31,23 @@ class DocumentApprovalsPageTest extends TestCase
         $this->project = Project::factory()->create(['tenant_id' => $this->tenant->id]);
     }
 
+    /**
+     * OWN-2026-024 S0.9: the approvals list shows documents of projects the user leads or takes part in (plus those it is
+     * the designated approver of); the approver therefore takes part in this project (an active participant, not its
+     * PM, as before) and holds project.view.
+     */
+    private function approver(): User
+    {
+        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve', 'project.view']);
+        \Illuminate\Support\Facades\DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $actor->id,
+            'role_id' => (string) \Illuminate\Support\Facades\DB::table('user_roles')->where('user_id', $actor->id)->value('role_id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $actor;
+    }
+
     private function makeDocument(array $overrides = []): Document
     {
         $uploader = User::factory()->create(['tenant_id' => $this->tenant->id]);
@@ -80,7 +97,7 @@ class DocumentApprovalsPageTest extends TestCase
     public function test_approvals_page_loads_without_is_active_error(): void
     {
         $this->makeDocument();
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
 
         $response = $this->actingAs($actor)
             ->withHeaders(['X-Tenant-ID' => (string) $this->tenant->id])
@@ -102,7 +119,7 @@ class DocumentApprovalsPageTest extends TestCase
 
     public function test_approvals_page_does_not_leak_exception_message(): void
     {
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
         $this->partialMock(\App\Http\Controllers\Web\DocumentController::class, function ($mock) {
             $mock->shouldReceive('decisionUsersFor')->andThrow(new \RuntimeException('secret-internal-db-detail-should-never-leak'));
         });
@@ -128,7 +145,7 @@ class DocumentApprovalsPageTest extends TestCase
                 'decision_note' => 'Đạt yêu cầu kỹ thuật',
             ],
         ]);
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
 
         $response = $this->actingAs($actor)
             ->withHeaders(['X-Tenant-ID' => (string) $this->tenant->id])
@@ -142,7 +159,7 @@ class DocumentApprovalsPageTest extends TestCase
     public function test_submitted_document_shows_approve_and_reject_actions(): void
     {
         $document = $this->makeMaterializedSubmittedDocument();
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
 
         $response = $this->actingAs($actor)
             ->withHeaders(['X-Tenant-ID' => (string) $this->tenant->id])
@@ -156,7 +173,7 @@ class DocumentApprovalsPageTest extends TestCase
     public function test_web_buttons_use_canonical_dimensions_for_action_visibility(): void
     {
         $unresolvedLegacy = $this->makeDocument(['status' => 'submitted', 'metadata' => ['status' => 'submitted']]);
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
 
         $response = $this->actingAs($actor)
             ->withHeaders(['X-Tenant-ID' => (string) $this->tenant->id])
@@ -170,7 +187,7 @@ class DocumentApprovalsPageTest extends TestCase
     public function test_web_waiting_filter_uses_pending_alias_without_persisting_pending(): void
     {
         $document = $this->makeDocument(['status' => 'submitted', 'metadata' => ['status' => 'submitted']]);
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
 
         $response = $this->actingAs($actor)
             ->withHeaders(['X-Tenant-ID' => (string) $this->tenant->id])
@@ -184,7 +201,7 @@ class DocumentApprovalsPageTest extends TestCase
     public function test_draft_document_shows_no_decision_actions(): void
     {
         $this->makeDocument(['status' => 'draft', 'metadata' => ['status' => 'draft']]);
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
 
         $response = $this->actingAs($actor)
             ->withHeaders(['X-Tenant-ID' => (string) $this->tenant->id])
@@ -203,7 +220,7 @@ class DocumentApprovalsPageTest extends TestCase
                 'metadata' => ['status' => 'approved', 'decision_by' => (string) $approver->id, 'decision_at' => now()->toISOString()],
             ]);
         }
-        $actor = $this->createTenantUser($this->tenant, [], ['pm'], ['document.approve']);
+        $actor = $this->approver();
 
         \Illuminate\Support\Facades\DB::enableQueryLog();
         $this->actingAs($actor)

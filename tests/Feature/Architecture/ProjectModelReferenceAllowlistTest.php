@@ -51,7 +51,6 @@ class ProjectModelReferenceAllowlistTest extends TestCase
         'src/CoreProject/Requests/StoreProjectRequest.php',
         'src/CoreProject/Requests/UpdateProjectRequest.php',
         'src/CoreProject/Services/BaselineService.php',
-        'src/CoreProject/Services/ComponentService.php',
         'src/CoreProject/Services/ConditionalTagService.php',
         'src/CoreProject/Services/ProjectService.php',
         'src/CoreProject/Services/TaskService.php',

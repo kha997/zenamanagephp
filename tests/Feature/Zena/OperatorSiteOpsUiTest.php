@@ -42,6 +42,10 @@ class OperatorSiteOpsUiTest extends TestCase
                 'site_diary.create',
                 'site_diary.approve',
                 'event-record.view',
+                // OWN-2026-024 S0.8: the search page lists vendors only to holders of vendor.view (the vendor page's code).
+                'vendor.view',
+                // OWN-2026-024 S0.10: the diary create form, its autofill and store only accept projects the user can see.
+                'project.view',
             ]
         );
 
@@ -49,6 +53,7 @@ class OperatorSiteOpsUiTest extends TestCase
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Site Ops Project',
             'code' => 'PRJ-SO-001',
+            'pm_id' => (string) $this->user->id,
         ]);
     }
 
@@ -138,6 +143,8 @@ class OperatorSiteOpsUiTest extends TestCase
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Project Without Diary',
             'code' => 'PRJ-ND-001',
+            // Visible to the user, so the assertion below holds because the project has no diary, not because it is hidden.
+            'pm_id' => (string) $this->user->id,
         ]);
 
         $foreignTenant = Tenant::factory()->create();

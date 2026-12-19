@@ -26,8 +26,10 @@ class SiteDiaryPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: only diaries of projects the user leads or takes part in; the Owner sees all (DashboardProjectScope).
         $query = SiteDiary::query()
             ->forTenant($tenantId)
+            ->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
             ->with('project:id,tenant_id,name,code', 'creator:id,name');
 
         if ($request->filled('project_id')) {
@@ -47,6 +49,7 @@ class SiteDiaryPageController extends Controller
             'siteDiaries' => $siteDiaries,
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
         ]);
@@ -58,8 +61,11 @@ class SiteDiaryPageController extends Controller
 
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.10: projects (and the autofill drawn from their last diary) only of projects the user leads or
+        // takes part in; the Owner sees all.
         $autofillByProject = SiteDiary::query()
             ->forTenant($tenantId)
+            ->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
             ->orderByDesc('diary_date')
             ->orderByDesc('created_at')
             ->get(['project_id', 'weather', 'temperature', 'manpower_count', 'equipment_used'])
@@ -78,6 +84,7 @@ class SiteDiaryPageController extends Controller
         return view('site-diaries.create', [
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
             'autofillByProject' => $autofillByProject,
@@ -92,6 +99,12 @@ class SiteDiaryPageController extends Controller
             ->forTenant($tenantId)
             ->with('project:id,tenant_id,name,code', 'creator:id,name', 'approver:id,name')
             ->findOrFail($id);
+
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one, in HTML and JSON alike
+        // (the same ModelNotFoundException findOrFail throws; VisibleRecordScope).
+        if (!\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(SiteDiary::class, [$id]);
+        }
 
         $this->authorize('view', $siteDiary);
 
@@ -117,6 +130,11 @@ class SiteDiaryPageController extends Controller
             'visitors' => ['nullable', 'string'],
             'delays_issues' => ['nullable', 'string'],
         ]);
+
+        // OWN-2026-024 S0.10: only into a project the user may see.
+        if (!\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $validated['project_id'])) {
+            return back()->withInput()->with('error', 'Không tìm thấy dự án.');
+        }
 
         try {
             $response = $apiController->store($this->buildApiRequest($request, $validated));

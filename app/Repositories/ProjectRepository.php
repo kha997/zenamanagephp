@@ -46,6 +46,12 @@ class ProjectRepository
             $query->where('tenant_id', $filters['tenant_id']);
         }
 
+        // OWN-2026-024 S0.4 (Owner "Chọn S0.4-A"): only the projects this user may see — its PM or an active participant;
+        // the company Owner (canonical Owner authority) sees every project of its company. Same rule as the dashboards.
+        if (isset($filters['visible_to']) && $filters['visible_to'] instanceof \App\Models\User) {
+            $query->whereIn('id', \App\Support\DashboardProjectScope::ids($filters['visible_to']));
+        }
+
         if (isset($filters['status'])) {
             $query->where('status', $filters['status']);
         }

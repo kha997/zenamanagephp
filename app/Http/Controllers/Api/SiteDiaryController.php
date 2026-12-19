@@ -79,6 +79,8 @@ class SiteDiaryController extends BaseApiController
         $this->authorize('viewAny', SiteDiary::class);
 
         $query = $this->scopedQuery($tenantId);
+        // OWN-2026-024 S0.17: the list holds only the records the user may open (VisibleRecordScope, as the web page).
+        \App\Support\VisibleRecordScope::listSiteDiaries($query, Auth::user());
 
         if ($request->filled('project_id')) {
             $query->where('project_id', (string) $request->input('project_id'));
@@ -119,7 +121,8 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.13: a record the user may not open is answered exactly like a missing one (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 
@@ -150,7 +153,10 @@ class SiteDiaryController extends BaseApiController
             'project_id' => [
                 'required',
                 'string',
-                Rule::exists('projects', 'id')->where('tenant_id', $tenantId),
+                // OWN-2026-024 S0.12: inside the one exists rule, so a project the user may not see fails exactly like a
+                // missing one, alongside any other field's error.
+                Rule::exists('projects', 'id')->where('tenant_id', $tenantId)
+                    ->where(static fn ($q) => $q->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user))),
             ],
             'diary_date' => ['required', 'date'],
             'weather' => ['nullable', 'string', 'max:100'],
@@ -229,7 +235,9 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 
@@ -289,7 +297,9 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 
@@ -325,7 +335,9 @@ class SiteDiaryController extends BaseApiController
 
         $siteDiary = $this->scopedQuery($tenantId)->whereKey($id)->first();
 
-        if (!$siteDiary instanceof SiteDiary) {
+        // OWN-2026-024 S0.14: acting on a record follows the rule for opening it (S0.13); a record the user may not see is
+        // answered exactly like a missing one and is not changed (VisibleRecordScope).
+        if (!$siteDiary instanceof SiteDiary || !\App\Support\VisibleRecordScope::siteDiary(Auth::user(), $siteDiary)) {
             return $this->notFound('Site diary not found');
         }
 

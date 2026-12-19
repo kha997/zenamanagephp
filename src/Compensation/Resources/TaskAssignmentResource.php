@@ -25,7 +25,8 @@ class TaskAssignmentResource extends JsonResource
             'ulid' => $this->ulid,
             'task_id' => $this->task_id,
             'user_id' => $this->user_id,
-            'split_percent' => (float) $this->split_percent,
+            // OWN-2026-024 M4: an unrecorded share stays null (unknown), never 0.
+            'split_percent' => $this->split_percent === null ? null : (float) $this->split_percent,
             'created_at' => $this->created_at->toISOString(),
             'updated_at' => $this->updated_at->toISOString(),
             
@@ -74,6 +75,9 @@ class TaskAssignmentResource extends JsonResource
     private function getSplitLabel(): string
     {
         $percent = $this->split_percent;
+        if ($percent === null) {
+            return 'Unrecorded Share';
+        }
         
         if ($percent == 100) {
             return 'Full Assignment';

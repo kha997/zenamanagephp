@@ -59,7 +59,8 @@
                     <label for="pm_id">Quản lý dự án</label>
                     <select id="pm_id" name="pm_id" class="operator-select">
                         <option value="">Không chọn</option>
-                        @foreach ($users as $member)
+                        {{-- OWN-2026-024 F-A: the creator cannot appoint themself, so they are not offered as PM. --}}
+                        @foreach ($users->reject(fn ($member) => (string) $member->id === (string) auth()->id()) as $member)
                             <option value="{{ $member->id }}" @selected(old('pm_id') === (string) $member->id)>{{ $member->name }}</option>
                         @endforeach
                     </select>

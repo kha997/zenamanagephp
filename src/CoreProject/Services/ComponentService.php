@@ -2,10 +2,10 @@
 
 namespace Src\CoreProject\Services;
 
+use App\Support\ComponentTenantBoundary;
 use Src\Foundation\Helpers\AuthHelper;
 
 use Src\CoreProject\Models\Component;
-use Src\CoreProject\Models\Project;
 use Src\CoreProject\Events\ComponentProgressUpdated;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +17,19 @@ use Exception;
 /**
  * Service xử lý business logic cho Components
  * Quản lý CRUD operations, progress calculation và roll-up logic
+ *
+ * OWN-2026-024 CMP-1: every method takes the caller's tenant id and stays inside it ({@see ComponentTenantBoundary}).
+ * A project or component outside the tenant raises ModelNotFoundException, exactly like a missing one. Permission checks are
+ * the caller's job (HTTP: controllers / FormRequests).
  */
 class ComponentService
 {
+    /** Columns a caller may set; project_id and tenant_id are never taken from input. */
+    private const WRITABLE = [
+        'parent_component_id', 'name', 'description', 'progress_percent', 'planned_cost', 'actual_cost',
+        'tags', 'visibility', 'client_approved',
+    ];
+
     /**
      * Resolve actor ID từ auth helper với fallback an toàn
      * 
@@ -46,21 +56,21 @@ class ComponentService
      * @return Component
      * @throws Exception
      */
-    public function createComponent(string $projectId, array $data): Component
+    public function createComponent(string $projectId, array $data, string $tenantId): Component
     {
-        return DB::transaction(function () use ($projectId, $data) {
-            // Validate project exists
-            $project = Project::findOrFail($projectId);
-            
-            // Validate parent component if provided
+        return DB::transaction(function () use ($projectId, $data, $tenantId) {
+            ComponentTenantBoundary::assertProject($projectId, $tenantId);
+
+            // Validate parent component if provided: same tenant and same project
             if (!empty($data['parent_component_id'])) {
-                $parentComponent = Component::where('id', $data['parent_component_id'])
+                $this->ownedQuery($tenantId)
                     ->where('project_id', $projectId)
+                    ->whereKey($data['parent_component_id'])
                     ->firstOrFail();
             }
             
             // Create component
-            $component = Component::create([
+            $component = new Component([
                 'project_id' => $projectId,
                 'parent_component_id' => $data['parent_component_id'] ?? null,
                 'name' => $data['name'],
@@ -74,8 +84,9 @@ class ComponentService
                 'created_by' => $this->resolveActorId(),
                 'updated_by' => $this->resolveActorId(),
             ]);
-            
-            $tenantId = (string) (session('tenant_id') ?? 'system');
+            // The tenant comes from the verified project, never from input (not mass assignable).
+            $component->tenant_id = $tenantId;
+            $component->save();
 
             // Dispatch event for component creation
             $creationEvent = new ComponentProgressUpdated(
@@ -105,10 +116,14 @@ class ComponentService
      * @return Component
      * @throws Exception
      */
-    public function updateComponent(string $componentId, array $data): Component
+    public function updateComponent(string $componentId, array $data, string $tenantId): Component
     {
-        return DB::transaction(function () use ($componentId, $data) {
-            $component = Component::findOrFail($componentId);
+        return DB::transaction(function () use ($componentId, $data, $tenantId) {
+            $component = ComponentTenantBoundary::find(Component::class, $componentId, $tenantId);
+            $data = array_intersect_key($data, array_flip(self::WRITABLE));
+            if (!empty($data['parent_component_id'])) {
+                $this->assertValidParent($component, (string) $data['parent_component_id'], $tenantId);
+            }
             
             // Store old values for event
             $oldProgress = $component->progress_percent;
@@ -128,8 +143,6 @@ class ComponentService
                 $changedFields[] = 'actual_cost';
             }
             
-            $tenantId = (string) (session('tenant_id') ?? 'system');
-
             // Dispatch event if progress or cost changed
             if (!empty($changedFields)) {
                 $updateEvent = new ComponentProgressUpdated(
@@ -159,10 +172,10 @@ class ComponentService
      * @return bool
      * @throws Exception
      */
-    public function deleteComponent(string $componentId): bool
+    public function deleteComponent(string $componentId, string $tenantId): bool
     {
-        return DB::transaction(function () use ($componentId) {
-            $component = Component::findOrFail($componentId);
+        return DB::transaction(function () use ($componentId, $tenantId) {
+            $component = ComponentTenantBoundary::find(Component::class, $componentId, $tenantId);
             
             // Check for child components
             $childCount = Component::where('parent_component_id', $componentId)->count();
@@ -183,8 +196,6 @@ class ComponentService
             
             // Trigger roll-up calculation for project
             if ($deleted) {
-                $tenantId = (string) (session('tenant_id') ?? 'system');
-
                 $deleteEvent = new ComponentProgressUpdated(
                     $componentId,
                     $projectId,
@@ -211,14 +222,24 @@ class ComponentService
      * @param string $projectId
      * @return Collection
      */
-    public function getComponentTree(string $projectId): Collection
+    public function getComponentTree(string $projectId, string $tenantId): Collection
     {
-        // Lấy tất cả root components và load nested children
-        return Component::where('project_id', $projectId)
+        ComponentTenantBoundary::assertProject($projectId, $tenantId);
+        // Children are constrained at every level to the same project and tenant boundary.
+        $own = static function ($query) use ($projectId, $tenantId): void {
+            ComponentTenantBoundary::scope($query, $tenantId)->where('project_id', $projectId);
+        };
+
+        // Lấy tất cả root components và load nested children (up to 4 levels deep)
+        return $this->ownedQuery($tenantId)
+            ->where('project_id', $projectId)
             ->whereNull('parent_component_id')
-            ->with(['children' => function ($query) {
-                $query->with('children.children.children'); // Support up to 4 levels deep
-            }])
+            ->with([
+                'children' => $own,
+                'children.children' => $own,
+                'children.children.children' => $own,
+                'children.children.children.children' => $own,
+            ])
             ->orderBy('name')
             ->get();
     }
@@ -230,9 +251,10 @@ class ComponentService
      * @param array $filters
      * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
      */
-    public function getComponentsList(string $projectId, array $filters = [])
+    public function getComponentsList(string $projectId, array $filters, string $tenantId)
     {
-        $query = Component::where('project_id', $projectId);
+        ComponentTenantBoundary::assertProject($projectId, $tenantId);
+        $query = $this->ownedQuery($tenantId)->where('project_id', $projectId);
         
         // Filter by parent component
         if (isset($filters['parent_id'])) {
@@ -259,8 +281,13 @@ class ComponentService
         $sortDirection = $filters['sort_direction'] ?? 'asc';
         $query->orderBy($sortBy, $sortDirection);
         
-        // Load relationships
-        $query->with(['parent', 'children', 'tasks']);
+        // Load relationships (related components stay inside the same project and boundary)
+        $own = static function ($related) use ($projectId, $tenantId): void {
+            ComponentTenantBoundary::scope($related, $tenantId)->where('project_id', $projectId);
+        };
+        $query->with(['parent' => $own, 'children' => $own, 'tasks' => static function ($tasks) use ($projectId): void {
+            $tasks->where('project_id', $projectId);
+        }]);
         
         return $query->paginate($filters['per_page'] ?? 15);
     }
@@ -271,12 +298,12 @@ class ComponentService
      * @param string $componentId
      * @return Component
      */
-    public function recalculateFromChildren(string $componentId): Component
+    public function recalculateFromChildren(string $componentId, string $tenantId): Component
     {
-        return DB::transaction(function () use ($componentId) {
-            $component = Component::with('children')->findOrFail($componentId);
+        return DB::transaction(function () use ($componentId, $tenantId) {
+            $component = ComponentTenantBoundary::find(Component::class, $componentId, $tenantId);
             
-            if ($component->children->isEmpty()) {
+            if (!$this->ownedQuery($tenantId)->where('project_id', $component->project_id)->where('parent_component_id', $componentId)->exists()) {
                 return $component; // No children, nothing to recalculate
             }
             
@@ -301,7 +328,7 @@ class ComponentService
                     $component->id,
                     $component->project_id,
                     $this->resolveActorId(), // Thay đổi từ auth()->id()
-                    session('tenant_id'),
+                    $tenantId,
                     $oldProgress,
                     $component->progress_percent,
                     $oldCost,
@@ -323,13 +350,14 @@ class ComponentService
      * @param array $updates Array of ['component_id' => progress_percent]
      * @return array Updated components
      */
-    public function bulkUpdateProgress(array $updates): array
+    public function bulkUpdateProgress(array $updates, string $tenantId): array
     {
-        return DB::transaction(function () use ($updates) {
+        return DB::transaction(function () use ($updates, $tenantId) {
             $updatedComponents = [];
             
             foreach ($updates as $componentId => $progressPercent) {
-                $component = Component::findOrFail($componentId);
+                // One foreign or missing id rolls the whole batch back.
+                $component = ComponentTenantBoundary::find(Component::class, (string) $componentId, $tenantId);
                 $oldProgress = $component->progress_percent;
                 
                 $component->update([
@@ -342,7 +370,7 @@ class ComponentService
                     $component->id,
                     $component->project_id,
                     $this->resolveActorId(),
-                    session('tenant_id'),
+                    $tenantId,
                     $oldProgress,
                     $progressPercent,
                     $component->actual_cost,
@@ -366,9 +394,10 @@ class ComponentService
      * @param string $projectId
      * @return array
      */
-    public function getProjectComponentStats(string $projectId): array
+    public function getProjectComponentStats(string $projectId, string $tenantId): array
     {
-        $components = Component::where('project_id', $projectId)->get();
+        ComponentTenantBoundary::assertProject($projectId, $tenantId);
+        $components = $this->ownedQuery($tenantId)->where('project_id', $projectId)->get();
         
         return [
             'total_components' => $components->count(),
@@ -382,5 +411,31 @@ class ComponentService
             'average_progress' => $components->avg('progress_percent'),
             'cost_variance' => $components->sum('actual_cost') - $components->sum('planned_cost'),
         ];
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Builder<Component> components inside the tenant boundary */
+    private function ownedQuery(string $tenantId)
+    {
+        return ComponentTenantBoundary::scope(Component::query(), $tenantId);
+    }
+
+    /**
+     * The new parent must be a component of the same project and tenant, not the component itself and not one of its
+     * descendants.
+     *
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException|\InvalidArgumentException
+     */
+    private function assertValidParent(Component $component, string $parentId, string $tenantId): void
+    {
+        $current = $this->ownedQuery($tenantId)->where('project_id', $component->project_id)->whereKey($parentId)->firstOrFail();
+        $visited = [];
+        while ($current !== null && !isset($visited[(string) $current->id])) {
+            if ((string) $current->id === (string) $component->id) {
+                throw new \InvalidArgumentException('A component cannot be its own ancestor.');
+            }
+            $visited[(string) $current->id] = true;
+            $next = $current->parent_component_id;
+            $current = $next ? $this->ownedQuery($tenantId)->where('project_id', $component->project_id)->whereKey($next)->first() : null;
+        }
     }
 }

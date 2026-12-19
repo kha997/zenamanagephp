@@ -1,0 +1,82 @@
+policy	ability	proposed_canonical_code (existing codes only; plus same-tenant check)
+ChangeRequestPolicy	viewAny	change-request.view
+ChangeRequestPolicy	view	change-request.view
+ChangeRequestPolicy	create	change-request.create
+ChangeRequestPolicy	update	change-request.update
+ChangeRequestPolicy	delete	change-request.delete
+ChangeRequestPolicy	approve	change-request.approve
+ChangeRequestPolicy	reject	change-request.reject
+ChangeRequestPolicy	comment	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+ChangeRequestPolicy	assign	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+ChangeRequestPolicy	close	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+ComponentPolicy	viewAny	component.read
+ComponentPolicy	view	component.read
+ComponentPolicy	create	component.create
+ComponentPolicy	update	component.update
+ComponentPolicy	delete	component.delete
+ComponentPolicy	restore	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+ComponentPolicy	forceDelete	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+ComponentPolicy	approve	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+ComponentPolicy	manageHierarchy	component.update
+ComponentPolicy	assignToProject	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+InvitationPolicy	viewAny	invitation.view
+InvitationPolicy	view	invitation.view
+InvitationPolicy	create	invitation.create
+InvitationPolicy	update	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+InvitationPolicy	delete	invitation.revoke
+InvitationPolicy	resend	invitation.create
+NcrPolicy	viewAny	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NcrPolicy	view	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NcrPolicy	create	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NcrPolicy	update	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NcrPolicy	delete	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NcrPolicy	assign	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NcrPolicy	resolve	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NcrPolicy	close	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NotificationPolicy	create	notification.create
+NotificationPolicy	send	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+NotificationPolicy	manageSettings	notification.manage_rules
+QcInspectionPolicy	viewAny	inspection.view
+QcInspectionPolicy	view	inspection.view
+QcInspectionPolicy	create	inspection.create
+QcInspectionPolicy	update	inspection.edit
+QcInspectionPolicy	delete	inspection.delete
+QcInspectionPolicy	complete	inspection.complete
+QcInspectionPolicy	approve	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+QcPlanPolicy	viewAny	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+QcPlanPolicy	view	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+QcPlanPolicy	create	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+QcPlanPolicy	update	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+QcPlanPolicy	delete	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+QcPlanPolicy	approve	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+QcPlanPolicy	execute	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+RfiPolicy	viewAny	rfi.view
+RfiPolicy	view	rfi.view
+RfiPolicy	create	rfi.create
+RfiPolicy	update	rfi.edit
+RfiPolicy	delete	rfi.delete
+RfiPolicy	respond	rfi.respond
+RfiPolicy	approve	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+TaskPolicy	view	task.view
+TaskPolicy	create	task.create
+TaskPolicy	comment	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+TaskPolicy	attachFiles	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+TaskPolicy	changeStatus	task.update-status
+TaskPolicy	viewTimeTracking	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+TaskPolicy	editTimeTracking	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+TemplatePolicy	viewAny	template.view
+TemplatePolicy	view	template.view
+TemplatePolicy	create	template.create
+TemplatePolicy	update	template.edit
+TemplatePolicy	delete	template.delete
+TemplatePolicy	use	template.apply
+TemplatePolicy	publish	template.publish
+UserPolicy	viewAny	user.view
+UserPolicy	view	user.view
+UserPolicy	create	user.create
+UserPolicy	update	user.update
+UserPolicy	delete	user.delete
+UserPolicy	restore	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+UserPolicy	forceDelete	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first
+UserPolicy	assignRole	role.assign
+UserPolicy	viewActivity	NO CANONICAL CODE — keep denied/unreachable; Owner defines a code first

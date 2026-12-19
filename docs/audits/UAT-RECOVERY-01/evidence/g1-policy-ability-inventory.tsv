@@ -1,0 +1,226 @@
+policy	ability	basis	caller_files	callers
+AccountPolicy	viewAny	canonical	2	app/Http/Controllers/Api/AccountController.php;app/Http/Controllers/Web/CrmPageController.php
+AccountPolicy	view	canonical	1	app/Http/Controllers/Api/AccountController.php
+AccountPolicy	create	canonical	1	app/Http/Controllers/Api/AccountController.php
+AccountPolicy	update	canonical	1	app/Http/Controllers/Api/AccountController.php
+BoqPolicy	viewAny	canonical	1	app/Http/Controllers/Api/BoqController.php
+BoqPolicy	view	canonical	2	app/Http/Controllers/Api/BoqController.php;app/Http/Controllers/Api/BoqLineItemController.php
+BoqPolicy	create	canonical	1	app/Http/Controllers/Api/BoqController.php
+BoqPolicy	update	canonical	2	app/Http/Controllers/Api/BoqController.php;app/Http/Controllers/Api/BoqLineItemController.php
+BoqPolicy	delete	canonical	2	app/Http/Controllers/Api/BoqController.php;app/Http/Controllers/Api/BoqLineItemController.php
+ChangeRequestPolicy	viewAny	role-name	0	
+ChangeRequestPolicy	view	role-name	0	
+ChangeRequestPolicy	create	role-name	0	
+ChangeRequestPolicy	update	role-name	0	
+ChangeRequestPolicy	delete	role-name	0	
+ChangeRequestPolicy	approve	role-name	0	
+ChangeRequestPolicy	reject	role-name	0	
+ChangeRequestPolicy	comment	role-name	0	
+ChangeRequestPolicy	assign	role-name	0	
+ChangeRequestPolicy	close	role-name	0	
+ComponentPolicy	viewAny	role-name	0	
+ComponentPolicy	view	role-name	0	
+ComponentPolicy	create	role-name	0	
+ComponentPolicy	update	role-name	0	
+ComponentPolicy	delete	role-name	0	
+ComponentPolicy	restore	role-name	0	
+ComponentPolicy	forceDelete	role-name	0	
+ComponentPolicy	approve	role-name	0	
+ComponentPolicy	manageHierarchy	role-name	0	
+ComponentPolicy	assignToProject	role-name	0	
+ContractPaymentPolicy	viewAny	canonical	1	app/Http/Controllers/Api/ContractPaymentController.php
+ContractPaymentPolicy	view	canonical	0	
+ContractPaymentPolicy	create	canonical	1	app/Http/Controllers/Api/ContractPaymentController.php
+ContractPaymentPolicy	update	canonical	0	
+ContractPaymentPolicy	delete	canonical	0	
+ContractPolicy	viewAny	canonical	1	app/Http/Controllers/Api/ContractController.php
+ContractPolicy	view	canonical	1	app/Http/Controllers/Api/ContractController.php
+ContractPolicy	create	canonical	2	app/Http/Controllers/Api/ContractController.php;app/Http/Controllers/Api/OpportunityController.php
+ContractPolicy	update	canonical	1	app/Http/Controllers/Api/ContractController.php
+ContractPolicy	delete	canonical	1	app/Http/Controllers/Api/ContractController.php
+DesignItemPolicy	viewAny	canonical	2	app/Http/Controllers/Api/DesignItemController.php;app/Http/Controllers/Web/DesignItemPageController.php
+DesignItemPolicy	view	canonical	0	
+DesignItemPolicy	create	canonical	2	app/Http/Controllers/Api/DesignItemController.php;app/Http/Controllers/Web/DesignItemPageController.php
+DesignItemPolicy	update	canonical	0	
+DocumentPolicy	viewAny	canonical	1	app/Http/Controllers/Api/SimpleDocumentController.php
+DocumentPolicy	view	canonical	1	app/Http/Controllers/Api/SimpleDocumentController.php
+DocumentPolicy	create	canonical	1	app/Http/Controllers/Api/SimpleDocumentController.php
+DocumentPolicy	update	canonical	2	app/Http/Controllers/Api/SimpleDocumentController.php;app/Http/Controllers/Web/DocumentWorkflowController.php
+DocumentPolicy	delete	other	1	app/Http/Controllers/Api/SimpleDocumentController.php
+DocumentPolicy	restore	other	0	
+DocumentPolicy	forceDelete	other	0	
+DocumentPolicy	download	canonical	1	app/Http/Controllers/Api/SimpleDocumentController.php
+DocumentPolicy	approve	canonical	2	app/Http/Controllers/Api/SimpleDocumentController.php;app/Http/Controllers/Web/DocumentWorkflowController.php
+DocumentPolicy	assignApprover	canonical	2	app/Http/Controllers/Api/SimpleDocumentController.php;app/Http/Controllers/Web/DocumentWorkflowController.php
+InvitationPolicy	viewAny	role-name	0	
+InvitationPolicy	view	role-name	0	
+InvitationPolicy	create	role-name	0	
+InvitationPolicy	update	role-name	0	
+InvitationPolicy	delete	role-name	0	
+InvitationPolicy	accept	other	0	
+InvitationPolicy	resend	role-name	0	
+LeadPolicy	viewAny	canonical	2	app/Http/Controllers/Api/LeadController.php;app/Http/Controllers/Web/CrmPageController.php
+LeadPolicy	view	canonical	0	
+LeadPolicy	create	canonical	1	app/Http/Controllers/Api/LeadController.php
+LeadPolicy	update	canonical	1	app/Http/Controllers/Api/LeadController.php
+LeadPolicy	convert	canonical	1	app/Http/Controllers/Api/LeadController.php
+MaterialPolicy	viewAny	canonical	2	app/Http/Controllers/Api/MaterialController.php;app/Http/Controllers/Api/MaterialReceiptLineController.php
+MaterialPolicy	view	canonical	2	app/Http/Controllers/Api/MaterialController.php;app/Http/Controllers/Api/MaterialRequestController.php
+MaterialPolicy	create	canonical	3	app/Http/Controllers/Api/MaterialController.php;app/Http/Controllers/Api/MaterialReceiptChecklistController.php;app/Http/Controllers/Api/MaterialReceiptLineController.php
+MaterialPolicy	update	canonical	3	app/Http/Controllers/Api/MaterialController.php;app/Http/Controllers/Api/MaterialReceiptLineController.php;app/Http/Controllers/Api/MaterialRequestController.php
+MaterialPolicy	delete	canonical	1	app/Http/Controllers/Api/MaterialController.php
+MaterialReceiptChecklistPolicy	create	canonical	1	app/Http/Controllers/Api/MaterialReceiptChecklistController.php
+MaterialReceiptChecklistPolicy	view	canonical	0	
+MaterialReceiptLinePolicy	viewAny	canonical	1	app/Http/Controllers/Api/MaterialReceiptLineController.php
+MaterialReceiptLinePolicy	create	canonical	1	app/Http/Controllers/Api/MaterialReceiptLineController.php
+MaterialReceiptLinePolicy	view	canonical	0	
+MaterialReceiptLinePolicy	update	canonical	0	
+MaterialReceiptPolicy	viewAny	canonical	3	app/Http/Controllers/Api/MaterialReceiptController.php;app/Http/Controllers/Api/MaterialReceiptLineController.php;app/Http/Controllers/Web/ReceiptPageController.php
+MaterialReceiptPolicy	view	canonical	0	
+MaterialReceiptPolicy	create	canonical	4	app/Http/Controllers/Api/MaterialReceiptChecklistController.php;app/Http/Controllers/Api/MaterialReceiptController.php;app/Http/Controllers/Api/MaterialReceiptLineController.php;app/Http/Controllers/Web/ReceiptPageController.php
+MaterialReceiptPolicy	update	canonical	1	app/Http/Controllers/Api/MaterialReceiptLineController.php
+MaterialRequestPolicy	viewAny	canonical	3	app/Http/Controllers/Api/MaterialRequestController.php;app/Http/Controllers/Web/MaterialRequestPageController.php;app/Http/Controllers/Web/ProcurementDashboardController.php
+MaterialRequestPolicy	view	canonical	1	app/Http/Controllers/Api/MaterialRequestController.php
+MaterialRequestPolicy	create	canonical	2	app/Http/Controllers/Api/MaterialRequestController.php;app/Http/Controllers/Web/MaterialRequestPageController.php
+MaterialRequestPolicy	update	canonical	1	app/Http/Controllers/Api/MaterialRequestController.php
+MaterialRequestPolicy	submit	canonical	1	app/Http/Controllers/Api/MaterialRequestController.php
+MaterialRequestPolicy	approve	canonical	1	app/Http/Controllers/Api/MaterialRequestController.php
+MaterialRequestPolicy	reject	canonical	1	app/Http/Controllers/Api/MaterialRequestController.php
+MaterialRequestPolicy	fulfill	canonical	1	app/Http/Controllers/Api/MaterialRequestController.php
+NcrPolicy	viewAny	role-name	0	
+NcrPolicy	view	role-name	0	
+NcrPolicy	create	role-name	0	
+NcrPolicy	update	role-name	0	
+NcrPolicy	delete	role-name	0	
+NcrPolicy	assign	role-name	0	
+NcrPolicy	resolve	role-name	0	
+NcrPolicy	close	role-name	0	
+NotificationPolicy	viewAny	other	0	
+NotificationPolicy	view	other	0	
+NotificationPolicy	create	role-name	0	
+NotificationPolicy	update	other	0	
+NotificationPolicy	delete	other	0	
+NotificationPolicy	markAsRead	other	0	
+NotificationPolicy	markAsUnread	other	0	
+NotificationPolicy	send	role-name	0	
+NotificationPolicy	manageSettings	role-name	0	
+OpportunityPolicy	viewAny	canonical	2	app/Http/Controllers/Api/OpportunityController.php;app/Http/Controllers/Web/CrmPageController.php
+OpportunityPolicy	view	canonical	2	app/Http/Controllers/Api/OpportunityController.php;app/Http/Controllers/Web/CrmPageController.php
+OpportunityPolicy	create	canonical	1	app/Http/Controllers/Api/OpportunityController.php
+OpportunityPolicy	update	canonical	2	app/Http/Controllers/Api/OpportunityController.php;app/Services/Crm/OpportunityStageTransitionService.php
+OpportunityPolicy	convert	canonical	1	app/Http/Controllers/Api/OpportunityController.php
+ProjectPolicy	viewAny	canonical	0	
+ProjectPolicy	view	canonical	0	
+ProjectPolicy	create	canonical	1	app/Http/Requests/StoreProjectRequest.php
+ProjectPolicy	update	canonical	0	
+QcInspectionPolicy	viewAny	role-name	0	
+QcInspectionPolicy	view	role-name	0	
+QcInspectionPolicy	create	role-name	0	
+QcInspectionPolicy	update	role-name	0	
+QcInspectionPolicy	delete	role-name	0	
+QcInspectionPolicy	complete	role-name	0	
+QcInspectionPolicy	approve	role-name	0	
+QcPlanPolicy	viewAny	role-name	0	
+QcPlanPolicy	view	role-name	0	
+QcPlanPolicy	create	role-name	0	
+QcPlanPolicy	update	role-name	0	
+QcPlanPolicy	delete	role-name	0	
+QcPlanPolicy	approve	role-name	0	
+QcPlanPolicy	execute	role-name	0	
+QuotePolicy	viewAny	canonical	0	
+QuotePolicy	view	canonical	1	app/Http/Controllers/Web/CrmPageController.php
+QuotePolicy	create	canonical	0	
+QuotePolicy	update	canonical	1	app/Http/Controllers/Web/CrmPageController.php
+RfiPolicy	viewAny	role-name	0	
+RfiPolicy	view	role-name	0	
+RfiPolicy	create	role-name	0	
+RfiPolicy	update	role-name	0	
+RfiPolicy	delete	role-name	0	
+RfiPolicy	respond	role-name	0	
+RfiPolicy	approve	role-name	0	
+SidebarConfigPolicy	viewAny	other	1	app/Http/Controllers/Api/SidebarConfigController.php
+SidebarConfigPolicy	view	other	1	app/Http/Controllers/Api/SidebarConfigController.php
+SidebarConfigPolicy	create	other	1	app/Http/Controllers/Api/SidebarConfigController.php
+SidebarConfigPolicy	update	other	1	app/Http/Controllers/Api/SidebarConfigController.php
+SidebarConfigPolicy	delete	other	1	app/Http/Controllers/Api/SidebarConfigController.php
+SidebarConfigPolicy	restore	other	0	
+SidebarConfigPolicy	forceDelete	other	0	
+SidebarConfigPolicy	manage	other	1	app/Http/Requests/SidebarConfigRequest.php
+SidebarConfigPolicy	clone	other	0	
+SidebarConfigPolicy	reset	other	0	
+SiteDiaryPolicy	viewAny	canonical	2	app/Http/Controllers/Api/SiteDiaryController.php;app/Http/Controllers/Web/SiteDiaryPageController.php
+SiteDiaryPolicy	view	canonical	2	app/Http/Controllers/Api/SiteDiaryController.php;app/Http/Controllers/Web/SiteDiaryPageController.php
+SiteDiaryPolicy	create	canonical	2	app/Http/Controllers/Api/SiteDiaryController.php;app/Http/Controllers/Web/SiteDiaryPageController.php
+SiteDiaryPolicy	update	canonical	1	app/Http/Controllers/Api/SiteDiaryController.php
+SiteDiaryPolicy	submit	canonical	1	app/Http/Controllers/Api/SiteDiaryController.php
+SiteDiaryPolicy	approve	canonical	1	app/Http/Controllers/Api/SiteDiaryController.php
+SubmittalPolicy	viewAny	canonical	1	app/Http/Controllers/Api/SubmittalController.php
+SubmittalPolicy	view	canonical	1	app/Http/Controllers/Api/SubmittalController.php
+SubmittalPolicy	create	canonical	1	app/Http/Controllers/Api/SubmittalController.php
+SubmittalPolicy	update	canonical	3	app/Http/Controllers/Api/SubmittalController.php;app/Http/Controllers/Web/SubmittalPageController.php;resources/views/submittals/show.blade.php
+SubmittalPolicy	submit	canonical	2	app/Http/Controllers/Api/SubmittalController.php;resources/views/submittals/show.blade.php
+SubmittalPolicy	startRevision	canonical	3	app/Http/Controllers/Api/SubmittalController.php;app/Http/Controllers/Web/SubmittalPageController.php;resources/views/submittals/show.blade.php
+SubmittalPolicy	approve	canonical	1	app/Http/Controllers/Api/SubmittalController.php
+SubmittalPolicy	reject	canonical	1	app/Http/Controllers/Api/SubmittalController.php
+SubmittalPolicy	delete	canonical	1	app/Http/Controllers/Api/SubmittalController.php
+TaskPolicy	viewAny	other	0	
+TaskPolicy	view	role-name	0	
+TaskPolicy	create	role-name	0	
+TaskPolicy	update	other	3	app/Http/Controllers/Api/TaskController.php;app/Http/Controllers/Web/TaskController.php;app/Services/BulkOperationsService.php
+TaskPolicy	delete	canonical	1	app/Http/Controllers/Api/TaskController.php
+TaskPolicy	assign	other	2	app/Http/Controllers/Api/TaskAssignmentController.php;app/Http/Controllers/Api/TaskController.php
+TaskPolicy	comment	role-name	0	
+TaskPolicy	attachFiles	role-name	0	
+TaskPolicy	changeStatus	role-name	0	
+TaskPolicy	viewTimeTracking	role-name	0	
+TaskPolicy	editTimeTracking	role-name	0	
+TeamPolicy	viewAny	canonical	0	
+TeamPolicy	view	canonical	0	
+TeamPolicy	create	canonical	0	
+TeamPolicy	update	canonical	0	
+TeamPolicy	delete	canonical	0	
+TeamPolicy	invite	canonical	0	
+TeamPolicy	removeMember	canonical	0	
+TeamPolicy	assignRole	canonical	0	
+TeamPolicy	leave	other	0	
+TemplatePolicy	viewAny	role-name	0	
+TemplatePolicy	view	role-name	0	
+TemplatePolicy	create	role-name	0	
+TemplatePolicy	update	role-name	0	
+TemplatePolicy	delete	role-name	0	
+TemplatePolicy	use	role-name	0	
+TemplatePolicy	publish	role-name	0	
+TreasuryPolicy	viewProject	other	0	
+TreasuryPolicy	manageWallets	other	0	
+TreasuryPolicy	declareFunding	other	0	
+TreasuryPolicy	createTransfer	other	0	
+TreasuryPolicy	createExpense	other	0	
+TreasuryPolicy	submitExpense	other	0	
+TreasuryPolicy	approveExpense	other	0	
+TreasuryPolicy	adjust	other	0	
+TreasuryPolicy	reverse	other	0	
+TreasuryPolicy	reconcile	other	0	
+TreasuryPolicy	manageRoutes	other	0	
+TreasuryPolicy	recordRouteLeg	other	0	
+TreasuryPolicy	transferFromWallet	canonical	0	
+TreasuryPolicy	viewParties	canonical	0	
+TreasuryPolicy	manageParties	canonical	0	
+TreasuryPolicy	accessesAllProjects	canonical	0	
+UserPolicy	viewAny	role-name	0	
+UserPolicy	view	role-name	0	
+UserPolicy	create	role-name	0	
+UserPolicy	update	role-name	0	
+UserPolicy	delete	role-name	0	
+UserPolicy	restore	role-name	0	
+UserPolicy	forceDelete	role-name	0	
+UserPolicy	assignRole	role-name	0	
+UserPolicy	viewActivity	role-name	0	
+VendorPolicy	viewAny	canonical	1	app/Http/Controllers/Api/VendorController.php
+VendorPolicy	view	canonical	1	app/Http/Controllers/Api/VendorController.php
+VendorPolicy	create	canonical	1	app/Http/Controllers/Api/VendorController.php
+VendorPolicy	update	canonical	1	app/Http/Controllers/Api/VendorController.php
+VendorPolicy	delete	canonical	1	app/Http/Controllers/Api/VendorController.php
+WebhookEndpointPolicy	viewAny	canonical	1	app/Http/Controllers/Web/WebhookPageController.php
+WebhookEndpointPolicy	create	canonical	1	app/Http/Controllers/Web/WebhookPageController.php
+WebhookEndpointPolicy	update	canonical	0	
+WebhookEndpointPolicy	delete	canonical	0	

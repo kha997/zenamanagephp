@@ -16,6 +16,7 @@ use Src\Foundation\Traits\HasAuditFields;
  * Quản lý các mẫu công việc với versioning và categorization
  * Hỗ trợ JSON structure cho phases và tasks
  * 
+ * @property string|null $tenant_id owning company (OWN-2026-024 TPL-1); not mass assignable, set from the creator's company
  * @property string $template_name
  * @property string $category
  * @property array $json_body

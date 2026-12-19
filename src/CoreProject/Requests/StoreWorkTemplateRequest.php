@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Requests;
 
+use App\Support\ComponentTenantBoundary;
 use Illuminate\Validation\Rule;
 use Src\CoreProject\Models\WorkTemplate;
 use Src\Shared\Requests\BaseApiRequest;
@@ -13,7 +14,10 @@ class StoreWorkTemplateRequest extends BaseApiRequest
      */
     public function authorize(): bool
     {
-        return true; // RBAC middleware sẽ xử lý authorization
+        // OWN-2026-024 CWT-1: the canonical code, before validation (the legacy routes have no permission middleware).
+        ComponentTenantBoundary::authorize($this->user(), 'template.create');
+
+        return true;
     }
 
     /**
@@ -26,7 +30,8 @@ class StoreWorkTemplateRequest extends BaseApiRequest
                 'required',
                 'string',
                 'max:255',
-                'unique:work_templates,name'
+                // Names are unique inside one company only (another company's names are not revealed).
+                Rule::unique('work_templates', 'name')->where('tenant_id', (string) ($this->user()?->tenant_id ?? ''))->whereNull('deleted_at')
             ],
             'description' => [
                 'nullable',

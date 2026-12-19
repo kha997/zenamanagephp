@@ -35,6 +35,8 @@ class TenantIsolationProjectsTest extends TestCase
         ]);
 
         $userB->roles()->attach($role->id);
+        // O-8 B1 (QĐ-O8-1c): GET api/projects needs project.view; the role name alone no longer passes.
+        $this->grantThroughTestRole($userB, ['project.view'], 'o8-b1-project-reader-fixture');
 
         $projectA = Project::factory()->create([
             'tenant_id' => $tenantA->id,

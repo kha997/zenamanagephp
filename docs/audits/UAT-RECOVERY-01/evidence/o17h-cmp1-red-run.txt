@@ -1,0 +1,99 @@
+# CMP-1 RED run, 2026-11-30, pre-repair tree (HEAD 0c24009c7 + uncommitted Gate 3 preparation). SQLite. No runtime component code changed yet.
+PHPUnit 11.5.57 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.2.32
+Configuration: phpunit.xml
+
+FFFFEFFFFFF                                                       11 / 11 (100%)
+
+Time: 00:08.521, Memory: 93.00 MB
+
+There was 1 error:
+
+1) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_services_refuse_foreign_objects_outside_http
+TypeError: Src\CoreProject\Events\ComponentProgressUpdated::__construct(): Argument #4 ($tenantId) must be of type string, null given, called in src/CoreProject/Services/ComponentService.php on line 341
+
+src/CoreProject/Events/ComponentProgressUpdated.php:33
+src/CoreProject/Services/ComponentService.php:341
+vendor/laravel/framework/src/Illuminate/Database/Concerns/ManagesTransactions.php:35
+vendor/laravel/framework/src/Illuminate/Database/DatabaseManager.php:491
+vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php:363
+src/CoreProject/Services/ComponentService.php:328
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:191
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:199
+
+--
+
+There were 10 failures:
+
+1) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_tenant_a_cannot_list_or_read_tenant_b_components_on_any_surface
+/api/v1/projects/01M8PKFRQFYG1TG013Z4HMXBNV/components: {"status":"success","data":[{"id":"01M8PKFRQK54HWXJ6AHPA23F7K","ulid":null,"project_id":"01M8PKFRQFYG1TG013Z4HMXBNV","parent_component_id":null,"name":"B secret","description":null,"progress_percent":0,"planned_cost":0,"actual_cost":0,"created_at":"2026-11-30T16:09:27.000000Z","updated_at":"2026-11-30T16:09:27.000000Z","cost_variance":0,"has_
+Failed asserting that 200 is identical to 404.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:95
+
+2) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_tenant_a_cannot_modify_or_delete_tenant_b_components_and_nothing_changes
+PATCH /api/v1/components/01M8PKFS8W1T6HM9MTV2K8CFC3: {"status":"success","data":{"id":"01M8PKFS8W1T6HM9MTV2K8CFC3","ulid":null,"project_id":"01M8PKFS8QSGC07AW55MNA6B70","parent_component_id":null,"name":"renamed by A","description":null,"progress_percent":99,"planned_cost":0,"actual_cost":0,"created_at":"2026-11-30T16:09:27.000000Z","updated_at":"2026-11-30T16:09:27.000000Z","cost_variance":0,"has
+Failed asserting that 200 is identical to 404.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:117
+
+3) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_tenant_a_cannot_create_in_tenant_b_project_or_attach_a_tenant_b_parent
+{"status":"success","data":{"id":"01m8pkfspf8ktanvk8gy20z9t5","ulid":null,"project_id":"01M8PKFSNVVSXDW7F82A31XNCD","parent_component_id":null,"name":"planted","description":null,"progress_percent":0,"planned_cost":0,"actual_cost":0,"created_at":"2026-11-30T16:09:28.000000Z","updated_at":"2026-11-30T16:09:28.000000Z","cost_variance":0,"has_children":false,"level":0}}
+Failed asserting that 201 is identical to 404.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:131
+
+4) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_responses_do_not_reveal_whether_a_foreign_object_exists
+GET /api/v1/components/01M8PKFT38M67QZ0VXD9D5FCC9
+Failed asserting that 200 is identical to 500.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:165
+
+5) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_app_delete_cannot_remove_components_by_role_name_or_across_tenants
+Failed asserting that 500 is identical to 403.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:219
+
+6) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_update_validation_does_not_probe_other_companies_names_and_blocks_cycles
+{"status":"error","success":false,"message":"D\u1eef li\u1ec7u kh\u00f4ng h\u1ee3p l\u1ec7","error":{"id":"req_aEZyVSqX","code":"E422.VALIDATION","message":"D\u1eef li\u1ec7u kh\u00f4ng h\u1ee3p l\u1ec7","details":{"data":{"validation_errors":{"name":["Gi\u00e1 tr\u1ecb t\u00ean \u0111\u00e3 t\u1ed3n t\u1ea1i."]}}}}}
+Failed asserting that 422 is identical to 200.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:235
+
+7) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_task_component_reference_does_not_reveal_foreign_components
+PUT /api/v1/tasks/SKGBo0sHqLz9xzwTACuXcrpy2O distinguishes a foreign component from a missing one
+Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'422:{"status":"error","success":false,"message":"D\u1eef li\u1ec7u kh\u00f4ng h\u1ee3p l\u1ec7","error":{"id":"X","code":"E422.VALIDATION","message":"D\u1eef li\u1ec7u kh\u00f4ng h\u1ee3p l\u1ec7","details":{"data":{"validation_errors":{"component_id":["Tr\u01b0\u1eddng component id ph\u1ea3i l\u00e0 s\u1ed1 nguy\u00ean."],"progress_percent":["Task ch\u1edd th\u1ef1c hi\u1ec7n kh\u00f4ng th\u1ec
++'422:{"status":"error","success":false,"message":"D\u1eef li\u1ec7u kh\u00f4ng h\u1ee3p l\u1ec7","error":{"id":"X","code":"E422.VALIDATION","message":"D\u1eef li\u1ec7u kh\u00f4ng h\u1ee3p l\u1ec7","details":{"data":{"validation_errors":{"component_id":["Tr\u01b0\u1eddng component id ph\u1ea3i l\u00e0 s\u1ed1 nguy\u00ean.","Component ph\u1ea3i thu\u1ed9c c\u00f9ng d\u1ef1 \u00e1n v\u1edbi task."]
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:257
+
+8) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_rows_planted_across_tenants_are_never_listed_aggregated_or_reachable
+/api/v1/projects/01M8PKFW31PJZZ8XBWBKZMEHCP/components
+Failed asserting that '{"status":"success","data":[{"id":"01M8PKFW39BBAZ50TYMT2QAPAV","ulid":null,"project_id":"01M8PKFW31PJZZ8XBWBKZMEHCP","parent_component_id":null,"name":"A root","description":null,"progress_percent":0,"planned_cost":0,"actual_cost":0,"created_at":"2026-11-30T16:09:30.000000Z","updated_at":"2026-11-30T16:09:30.000000Z","cost_variance":0,"has_children":true,"level":0},{"id":"01
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:273
+
+9) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_same_tenant_holders_of_the_canonical_codes_keep_working
+Failed asserting that 500 is identical to 200.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:289
+
+10) Tests\Feature\Recovery\UatRecovery09Cmp1ComponentTenantIsolationTest::test_without_a_grant_with_a_revoked_grant_or_with_role_names_only_nothing_is_allowed
+GET  /api/components/01M8PKFWX2407S42EVRETXG7JK: {"status":"error","success":false,"message":"Server Error","error":{"id":"req_lsGMJ1Js","code":"E500.SERVER_ERROR","message":"Server Error","details":[]}}
+Failed asserting that 500 is identical to 403.
+
+tests/Feature/Recovery/UatRecovery09Cmp1ComponentTenantIsolationTest.php:318
+
+ERRORS!
+Tests: 11, Assertions: 18, Errors: 1, Failures: 10.
+
+## Separate probe, same pre-repair tree: App surface DELETE
+# tenant-A user with only legacy users.role = admin (no canonical grant) sends DELETE api/components/{tenant-B component}
+PROBE status 500
+PROBE foreign row still exists: NO
+# The row is deleted before the response helper crashes (successResponse() does not exist).

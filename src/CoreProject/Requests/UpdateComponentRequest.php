@@ -3,7 +3,9 @@
 namespace Src\CoreProject\Requests;
 
 use App\Http\Requests\BaseApiRequest;
+use App\Support\ComponentTenantBoundary;
 use Illuminate\Validation\Rule;
+use Src\CoreProject\Models\Component;
 
 /**
  * Form Request để xác thực dữ liệu khi cập nhật Component
@@ -12,12 +14,18 @@ use Illuminate\Validation\Rule;
  */
 class UpdateComponentRequest extends BaseApiRequest
 {
+    private ?Component $component = null;
+
     /**
      * Xác định user có quyền thực hiện request này không
      */
     public function authorize(): bool
     {
-        return true; // Authorization được xử lý bởi RBAC middleware
+        // OWN-2026-024 CMP-1: permission and tenant boundary first, so validation never speaks about a foreign component.
+        $tenantId = ComponentTenantBoundary::authorize($this->user(), 'component.update');
+        $this->component = ComponentTenantBoundary::find(Component::class, (string) $this->route('id'), $tenantId);
+
+        return true;
     }
 
     /**
@@ -25,27 +33,22 @@ class UpdateComponentRequest extends BaseApiRequest
      */
     public function rules(): array
     {
-        $componentId = $this->route('component');
-        
+        // The route parameter is `id` (the former `component` lookup was always null: global name probe, no cycle check).
+        $component = $this->component;
+        $componentId = (string) $component?->id;
+        $projectId = (string) $component?->project_id;
+        $tenantId = (string) $this->user()?->tenant_id;
+
         return [
             'parent_component_id' => [
                 'nullable',
                 'string',
-                'exists:components,id',
+                ComponentTenantBoundary::existsRule($tenantId, $projectId),
                 'not_in:' . $componentId, // Không thể set chính nó làm parent
-                function ($attribute, $value, $fail) use ($componentId) {
-                    if ($value) {
-                        // Kiểm tra không tạo vòng lặp trong hierarchy
-                        $component = \Src\CoreProject\Models\Component::find($componentId);
-                        if ($component && $this->wouldCreateCycle($component, $value)) {
-                            $fail('Không thể tạo vòng lặp trong cấu trúc component.');
-                        }
-                        
-                        // Kiểm tra parent component phải thuộc cùng project
-                        $parentComponent = \Src\CoreProject\Models\Component::find($value);
-                        if ($parentComponent && $component && $parentComponent->project_id !== $component->project_id) {
-                            $fail('Parent component phải thuộc cùng dự án.');
-                        }
+                function ($attribute, $value, $fail) use ($component, $tenantId) {
+                    // Kiểm tra không tạo vòng lặp trong hierarchy
+                    if ($value && $component && $this->wouldCreateCycle($component, (string) $value, $tenantId)) {
+                        $fail('Không thể tạo vòng lặp trong cấu trúc component.');
                     }
                 }
             ],
@@ -56,12 +59,9 @@ class UpdateComponentRequest extends BaseApiRequest
                 'max:255',
                 Rule::unique('components')
                     ->ignore($componentId)
-                    ->where(function ($query) {
-                        $component = \Src\CoreProject\Models\Component::find($this->route('component'));
-                        if ($component) {
-                            $query->where('project_id', $component->project_id)
-                                  ->where('parent_component_id', $this->parent_component_id ?? $component->parent_component_id);
-                        }
+                    ->where(function ($query) use ($component, $projectId) {
+                        $query->where('project_id', $projectId)
+                            ->where('parent_component_id', $this->input('parent_component_id', $component?->parent_component_id));
                     })
             ],
             'description' => [
@@ -108,21 +108,20 @@ class UpdateComponentRequest extends BaseApiRequest
     /**
      * Kiểm tra xem việc thay đổi parent có tạo vòng lặp không
      */
-    private function wouldCreateCycle($component, $newParentId): bool
+    private function wouldCreateCycle(Component $component, string $newParentId, string $tenantId): bool
     {
         $currentId = $newParentId;
         $visited = [];
-        
-        while ($currentId && !in_array($currentId, $visited)) {
-            if ($currentId == $component->id) {
+        while ($currentId && !in_array($currentId, $visited, true)) {
+            if ($currentId === (string) $component->id) {
                 return true; // Tìm thấy vòng lặp
             }
-            
             $visited[] = $currentId;
-            $parent = \Src\CoreProject\Models\Component::find($currentId);
-            $currentId = $parent ? $parent->parent_component_id : null;
+            $parent = ComponentTenantBoundary::scope(Component::query(), $tenantId)
+                ->where('project_id', $component->project_id)->whereKey($currentId)->first();
+            $currentId = $parent ? (string) $parent->parent_component_id : null;
         }
-        
+
         return false;
     }
 }

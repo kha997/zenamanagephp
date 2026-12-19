@@ -16,10 +16,12 @@ use Illuminate\Support\Facades\Storage;
 use Src\CoreProject\Models\Project as CoreProject;
 use Src\CoreProject\Models\Task as CoreTask;
 use Tests\TestCase;
+use Tests\Traits\TenantUserFactoryTrait;
 
 class ExportTenantIsolationTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantUserFactoryTrait;
 
     private Tenant $tenantA;
 
@@ -45,18 +47,22 @@ class ExportTenantIsolationTest extends TestCase
             'is_active' => true,
         ]);
         $this->userA->assignRole('admin');
+        // O-8 B1 (Owner QĐ-O8-1c): the bulk export routes need work.export; a role NAMED admin no longer passes by name.
+        $this->grantThroughTestRole($this->userA, ['work.export'], 'o8-b1-export-fixture');
 
         $this->userB = $this->createUser([
             'tenant_id' => $this->tenantB->id,
             'is_active' => true,
         ]);
         $this->userB->assignRole('admin');
+        $this->grantThroughTestRole($this->userB, ['work.export'], 'o8-b1-export-fixture');
 
         $this->userBAdmin = $this->createUser([
             'tenant_id' => $this->tenantB->id,
             'is_active' => true,
         ]);
         $this->userBAdmin->assignRole('admin');
+        $this->grantThroughTestRole($this->userBAdmin, ['work.export'], 'o8-b1-export-fixture');
 
         Storage::fake(config('filesystems.default'));
         $this->disk = config('filesystems.default');
@@ -339,7 +345,10 @@ class ExportTenantIsolationTest extends TestCase
         $controller = app(\App\Http\Controllers\Api\ExportController::class);
         $response = $controller->exportTasks($request);
 
-        $this->assertSame(500, $response->status());
+        // OWN-2026-024 BLK-2: without a trusted company context the export now refuses as "not a company user" (403) instead of
+        // erroring (500). Still fail-closed before any query.
+        $this->assertSame(403, $response->status());
+        $this->assertSame('Export is only available to a user of a company.', $response->getData(true)['message'] ?? null);
         $this->assertSame([], DB::getQueryLog(), 'No query must execute when tenant context is missing');
     }
 
@@ -885,10 +894,6 @@ class ExportTenantIsolationTest extends TestCase
             'format' => 'json',
             'project_ids' => [$projectA->id],
         ]);
-
-        if ($response->status() !== 200) {
-            dd($response->json());
-        }
 
         $response->assertOk();
         $payload = $this->storedPayload($response, 'json');

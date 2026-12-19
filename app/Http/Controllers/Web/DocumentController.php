@@ -39,9 +39,13 @@ class DocumentController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: documents of projects the user leads or takes part in, plus documents it uploaded or is the
+        // designated approver of (its own work, as T1 for tasks); the Owner sees all.
+        $userId = (string) Auth::id();
         $query = Document::query()
             ->with(['project:id,tenant_id,name,code', 'uploader:id,name'])
-            ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId));
+            ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId))
+            ->where(static fn ($q) => $q->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orWhere('uploaded_by', $userId)->orWhere('approver_id', $userId));
 
         if ($request->filled('project_id')) {
             $query->where('project_id', (string) $request->input('project_id'));
@@ -55,6 +59,7 @@ class DocumentController extends Controller
             'documents' => $query->orderByDesc('created_at')->paginate(20)->withQueryString(),
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
         ]);
@@ -66,17 +71,29 @@ class DocumentController extends Controller
     public function create(Request $request): View
     {
         try {
+            $tenantId = (string) Auth::user()?->tenant_id;
+            // OWN-2026-024 S0.9: only projects the user leads or takes part in (the Owner: all), and only their tasks.
             $projects = Project::query()
-                ->where('tenant_id', (string) Auth::user()?->tenant_id)
+                ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->select('id', 'name')
                 ->get();
             $projectId = $request->get('project_id');
+            // OWN-2026-024 DOC-TASK-1: the optional task a new document belongs to — only tasks of this company's projects.
+            $tasks = \App\Models\Task::query()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('project_id', $projects->pluck('id')->map(static fn ($id): string => (string) $id)->all())
+                ->orderBy('title')
+                ->get(['id', 'project_id', 'title', 'name']);
+            $taskId = $request->get('task_id');
 
-            return view('documents.create', compact('projects', 'projectId'));
+            return view('documents.create', compact('projects', 'projectId', 'tasks', 'taskId'));
         } catch (\Exception $e) {
             return view('documents.create', [
                 'projects' => collect(),
                 'projectId' => null,
+                'tasks' => collect(),
+                'taskId' => null,
                 'error' => 'Không thể tải form tạo document: ' . $e->getMessage(),
             ]);
         }
@@ -95,6 +112,7 @@ class DocumentController extends Controller
             'project_id' => ['required', 'string'],
             'document_type' => ['required', Rule::in(Document::VALID_DOCUMENT_TYPES)],
             'file' => ['required', 'file', 'max:10240'],
+            'task_id' => ['nullable', 'string'],
         ]);
 
         try {
@@ -109,6 +127,21 @@ class DocumentController extends Controller
                 return redirect()->back()->withInput()->withErrors(['project_id' => 'Project not found.']);
             }
 
+            // OWN-2026-024 DOC-TASK-1: an optional task link, checked before anything is stored. The task must be a task of this
+            // company and of the chosen project, named by its exact stored id (a case-changed ULID matches on MySQL otherwise).
+            $taskId = (string) $request->input('task_id', '');
+            $task = null;
+            if ($taskId !== '') {
+                $task = \App\Models\Task::query()
+                    ->where('tenant_id', $tenantId)
+                    ->where('project_id', (string) $project->id)
+                    ->whereKey($taskId)
+                    ->first();
+                if ($task === null || (string) $task->getKey() !== $taskId) {
+                    return redirect()->back()->withInput()->withErrors(['task_id' => 'Công việc không thuộc dự án đã chọn.']);
+                }
+            }
+
             $file = $request->file('file');
             $upload = app(FileStorageService::class)->uploadFile($file, 'local', 'documents/' . $project->id);
             if (!$upload['success']) {
@@ -116,8 +149,12 @@ class DocumentController extends Controller
             }
 
             $fileInfo = $upload['file'];
-            DB::transaction(function () use ($documentCreationService, $documentVersionService, $request, $tenantId, $user, $project, $fileInfo): void {
-                $document = $documentCreationService->create([
+            DB::transaction(function () use ($documentCreationService, $documentVersionService, $request, $tenantId, $user, $project, $fileInfo, $task): void {
+                $document = $documentCreationService->create(array_filter([
+                    // DOC-TASK-1: the S2.2 link contract (documents.linked_entity_type / linked_entity_id).
+                    'linked_entity_type' => $task === null ? null : Document::ENTITY_TYPE_TASK,
+                    'linked_entity_id' => $task === null ? null : (string) $task->getKey(),
+                ], static fn (?string $value): bool => $value !== null) + [
                     'project_id' => (string) $project->id,
                     'name' => (string) $request->input('title'),
                     'title' => (string) $request->input('title'),
@@ -138,6 +175,25 @@ class DocumentController extends Controller
                     'is_current_version' => true,
                 ], $tenantId, (string) $user->id);
                 $document->refresh();
+
+                if ($task !== null) {
+                    DB::table('audit_logs')->insert([
+                        'user_id' => (string) $user->id,
+                        'action' => 'document.task.linked',
+                        'entity_type' => 'document',
+                        'entity_id' => (string) $document->id,
+                        'project_id' => (string) $project->id,
+                        'tenant_id' => $tenantId,
+                        'new_data' => json_encode(['task_id' => (string) $task->getKey(), 'title' => (string) $document->title]),
+                        'ip_address' => $request->ip(),
+                        'user_agent' => $request->userAgent(),
+                        'route' => $request->path(),
+                        'method' => $request->method(),
+                        'meta' => json_encode(['source' => 'web.documents.store', 'actor_id' => (string) $user->id]),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
 
                 $documentVersionService->createVersion($tenantId, (string) $document->id, (string) $user->id, [
                     'file_path' => $fileInfo['path'],
@@ -212,8 +268,12 @@ class DocumentController extends Controller
         try {
             $tenantId = (string) Auth::user()?->tenant_id;
 
+            // OWN-2026-024 S0.9: documents of projects the user leads or takes part in, plus those it is the designated
+            // approver of (GAP-033 lets the PM pick a document.approve holder on the project's team); the Owner sees all.
+            $userId = (string) Auth::id();
             $query = Document::with(['project.manager', 'uploader', 'approver'])
-                ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId));
+                ->whereHas('project', fn ($projectQuery) => $projectQuery->where('tenant_id', $tenantId))
+                ->where(static fn ($q) => $q->whereIn('project_id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->orWhere('approver_id', $userId));
 
             if ($request->filled('project_id')) {
                 $query->where('project_id', $request->input('project_id'));
@@ -227,7 +287,7 @@ class DocumentController extends Controller
             }
 
             $documents = $query->orderBy('created_at', 'desc')->paginate(15);
-            $projects = Project::query()->where('tenant_id', $tenantId)->select('id', 'name')->get();
+            $projects = Project::query()->where('tenant_id', $tenantId)->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))->select('id', 'name')->get();
             $decisionUsers = $this->decisionUsersFor($documents, $tenantId);
             $eligibleApprovers = \App\Models\User::query()
                 ->where('tenant_id', $tenantId)

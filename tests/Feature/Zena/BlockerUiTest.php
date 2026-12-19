@@ -40,10 +40,11 @@ class BlockerUiTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['task.view', 'task.update', 'design-item.view', 'design-item.manage']
+            ['task.view', 'task.update', 'design-item.view', 'design-item.manage', 'project.view'] // S0.5: Tasks page needs project.view
         );
 
-        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id]);
+        // S0.5 (Owner "Chọn W1"): the Tasks page lists tasks of projects the user leads or takes part in.
+        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id, 'pm_id' => (string) $this->user->id]);
 
         $this->task = Task::query()->create([
             'tenant_id' => (string) $this->tenant->id,
@@ -100,8 +101,13 @@ class BlockerUiTest extends TestCase
             $this->tenant,
             [],
             ['viewer'],
-            ['task.view', 'design-item.view']  // no manage/update permissions
+            ['task.view', 'design-item.view', 'project.view']  // no manage/update permissions
         );
+        // OWN-2026-024 S0.13: opening a design item by id needs its project to be one the viewer can see; it takes part.
+        \Illuminate\Support\Facades\DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $viewer->id,
+            'role_id' => (string) \Illuminate\Support\Facades\DB::table('user_roles')->where('user_id', $viewer->id)->value('role_id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         $this->item->forceFill([
             'blocked_at' => now(),

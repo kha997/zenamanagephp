@@ -536,6 +536,7 @@ class ValidationRules
             'assignments.*.user_id' => self::ulid(),
             'assignments.*.project_id' => self::ulid(),
             'assignments.*.role' => 'nullable|string|max:50',
+            'assignments.*.role_id' => 'nullable|string',
         ];
     }
 

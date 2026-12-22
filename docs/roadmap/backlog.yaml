@@ -275,7 +275,7 @@ epics:
         status: accepted
         updated_at: 2026-12-19
         owner_decision: "S0.18 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 1 and 2)"
-        start_gate: "Independent review approved (round 3; base 85dc68506 plus file hashes, committed as 81028aa54); local only, no push without the owner's OK."
+        start_gate: "Independent review approved (round 3; base 85dc68506 plus file hashes, committed as 81028aa54); pushed 2026-12-22 on owner \"Đồng ý đẩy lên\" (typed) as 85dc68506..9145c8f55; CI 35/37 (deptrac; two new Composer advisories); fixes reviewed (approved) and committed as 060c65e52 and 07070eaf9; not pushed, needs the owner's OK."
         acceptance_criteria:
           - "production:rbac adds exactly: Project Manager site_diary.create and site_diary.approve; Project Member site_diary.create; site_engineer site_diary.view and site_diary.create."
           - "A diary is written, edited (draft only) and submitted by those roles only in a project they take part in."

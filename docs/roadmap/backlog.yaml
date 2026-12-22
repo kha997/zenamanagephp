@@ -290,7 +290,7 @@ epics:
         status: accepted
         updated_at: 2026-12-22
         owner_decision: "S0.19 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 3 to 6); started on owner \"Bắt đầu nghiệm thu\" (relayed, 2026-12-22)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 17)."
+        start_gate: "Local only; INDEPENDENT_REVIEW round 2 approved, committed f84268643; no push without the owner's OK (register Part 17)."
         acceptance_criteria:
           - "Inspection and defect (NCR) pages, lists and APIs are limited to projects the user takes part in, before any grant."
           - "A Project Manager or the Owner can create a QC plan and an inspection; the assigned inspector or the Project Manager carries it out and records defects; the assigned person updates a defect; a Project Manager or the Owner closes it."

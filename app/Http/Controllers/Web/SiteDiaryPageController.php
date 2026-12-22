@@ -10,7 +10,7 @@ use App\Http\Controllers\Web\Concerns\DelegatesToApiControllers;
 use App\Models\Project;
 use App\Models\SiteDiary;
 use App\Models\User;
-use App\Policies\SiteDiaryPolicy;
+use App\Support\SiteDiaryReviewers;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +53,7 @@ class SiteDiaryPageController extends Controller
             'siteDiaries' => $siteDiaries,
             // Asked once for the page, not once per diary. Every diary listed is in a project the user may see.
             'mayWrite' => $user instanceof User && $user->can('create', SiteDiary::class),
-            'approvable' => $user instanceof User ? SiteDiaryPolicy::approvable($user, $siteDiaries) : [],
+            'approvable' => $user instanceof User ? SiteDiaryReviewers::approvable($user, $siteDiaries) : [],
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
                 ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))

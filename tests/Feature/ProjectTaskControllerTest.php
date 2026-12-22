@@ -49,7 +49,8 @@ class ProjectTaskControllerTest extends TestCase
         $this->user->assignRole('super_admin');
         // OWN-2026-024 H3 fixture: the role name no longer authorizes; grant exactly the route codes (task.view, task.update).
         $fixtureRole = \App\Models\Role::query()->where('name', 'super_admin')->firstOrFail();
-        foreach (['task.view', 'task.update'] as $code) {
+        // OWN-2026-024 S0.20 fixture: the task API follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+        foreach (['task.view', 'task.update', 'project.view'] as $code) {
             [$module, $action] = explode('.', $code, 2);
             $permission = \App\Models\Permission::firstOrCreate(['code' => $code], ['name' => $code, 'module' => $module, 'action' => $action, 'description' => $code]);
             $fixtureRole->permissions()->syncWithoutDetaching([$permission->id]);
@@ -60,6 +61,7 @@ class ProjectTaskControllerTest extends TestCase
         // Tạo project cho test
         $this->project = CoreProjectProject::factory()->create([
             'tenant_id' => $this->tenant->id,
+            'pm_id' => (string) $this->user->id,
         ]);
     }
 

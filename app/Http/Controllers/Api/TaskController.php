@@ -216,6 +216,10 @@ class TaskController extends BaseApiController
                 $query->forTenant($user->tenant_id);
             }
 
+            // OWN-2026-024 S0.20: only the tasks the task page lists (VisibleTaskScope, S0.5 "Chọn W1"/"Chọn T1"); the Owner
+            // its whole company. Filters below only narrow these.
+            \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', $user);
+
             // Apply filters
             $effectiveProjectId = $projectId ?: $request->input('project_id');
             if (!empty($effectiveProjectId)) {
@@ -453,7 +457,8 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.20: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 

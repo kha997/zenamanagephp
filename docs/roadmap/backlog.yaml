@@ -297,6 +297,19 @@ epics:
           - "A corrective task can be created from a defect by someone allowed to manage it."
         notes:
           - "Measured on 85dc68506: no screen or API creates a QC plan, so no inspection can be created; the corrective task is refused for an Owner outside the project (O-17)."
+      - id: S0.20
+        title: "The API task lists, opening one task and the work-template project tasks follow the task page (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-23
+        owner_decision: "No new decision: follows S0.5 \"Chọn W1\" and \"Chọn T1\" (register Parts 6 and 15); started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-22), the next slice recommended in Part 15"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 18)."
+        acceptance_criteria:
+          - "GET api/tasks, api/zena/tasks, api/v1/tasks and api/projects/{projectId}/tasks list only tasks of a project the user leads or takes part in, plus tasks really assigned to it; the Owner its whole company; filters, totals and pages cannot bring a hidden task back."
+          - "GET api/tasks/{task}, api/zena/tasks/{id} and api/v1/tasks/{task} answer a hidden task exactly like a missing one."
+          - "The api/v1/work-template project task endpoints answer a project the user may not see exactly like a missing project."
+        notes:
+          - "Measured on 5d87392eb: any task.view holder listed and opened every task of its company through these APIs (register Part 15)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

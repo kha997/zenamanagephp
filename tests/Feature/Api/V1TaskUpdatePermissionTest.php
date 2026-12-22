@@ -62,8 +62,9 @@ class V1TaskUpdatePermissionTest extends TestCase
 
     public function test_task_update_holder_can_update_work_template_task_progress(): void
     {
-        $user = $this->userWith(['task.view', 'task.update']);
-        $project = CoreProjectProject::factory()->create(['tenant_id' => $this->tenant->id]);
+        // OWN-2026-024 S0.20 fixture: the task API follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+        $user = $this->userWith(['task.view', 'task.update', 'project.view']);
+        $project = CoreProjectProject::factory()->create(['tenant_id' => $this->tenant->id, 'pm_id' => (string) $user->id]);
         $phase = ProjectPhase::factory()->create(['project_id' => $project->id]);
         $task = ProjectTask::factory()->create(['project_id' => $project->id, 'phase_id' => $phase->id, 'progress_percent' => 0]);
 

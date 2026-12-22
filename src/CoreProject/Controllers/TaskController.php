@@ -81,6 +81,8 @@ class TaskController
             $query = Task::query()
                 ->where('tenant_id', $this->currentTenantId())
                 ->with(['component', 'assignments.user']);
+            // OWN-2026-024 S0.20: only the tasks the task page lists (VisibleTaskScope); the Owner its whole company.
+            \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::guard('api')->user() ?? Auth::user());
 
             // Sử dụng validated data thay vì raw request
             if (!empty($validated['search'])) {
@@ -196,6 +198,10 @@ class TaskController
                 ->where('id', $task)
                 ->with(['component', 'assignments.user', 'project'])
                 ->firstOrFail();
+            // OWN-2026-024 S0.20: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            if (!\App\Support\VisibleTaskScope::allowsFor(Auth::guard('api')->user() ?? Auth::user(), (string) $task->id)) {
+                throw new ModelNotFoundException();
+            }
 
             return JSendResponse::success([
                 'task' => new TaskResource($task)

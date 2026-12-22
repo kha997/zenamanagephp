@@ -30,7 +30,8 @@ class TaskApiTest extends TestCase
     {
         parent::setUp();
 
-        $this->apiActingAsTenantAdmin([], null, ['task.create', 'task.view', 'task.update']); // OWN-2026-024 H3: + task.view/task.update route codes (bypass removed). S4c fixture: task creation requires the canonical task.create permission (the route gate is stubbed in this suite)
+        // OWN-2026-024 S0.20 fixture: the task API follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+        $this->apiActingAsTenantAdmin([], null, ['task.create', 'task.view', 'task.update', 'project.view']); // OWN-2026-024 H3: + task.view/task.update route codes (bypass removed). S4c fixture: task creation requires the canonical task.create permission (the route gate is stubbed in this suite)
         $this->user = $this->apiFeatureUser;
         $this->tenantId = $this->apiFeatureTenant->id;
     }
@@ -42,6 +43,7 @@ class TaskApiTest extends TestCase
     {
         $project = Project::factory()->create([
             'tenant_id' => $this->tenantId,
+            'pm_id' => $this->user->id, // OWN-2026-024 S0.20 fixture (see setUp)
         ]);
 
         // Tạo tasks cho project

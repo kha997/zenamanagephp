@@ -68,7 +68,8 @@ class UatRecovery09eWtpt1TemplateTaskIsolationTest extends TestCase
         $this->a = Tenant::factory()->create();
         $this->b = Tenant::factory()->create();
         $this->pmA = $this->persona($this->a, ['Project Manager']);
-        $this->pA = $this->makeProject($this->a, 'A-OWN-PROJECT');
+        // OWN-2026-024 S0.20 fixture: the task API follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+        $this->pA = $this->makeProject($this->a, 'A-OWN-PROJECT', ['pm_id' => (string) $this->pmA->id]);
         $this->pB = $this->makeProject($this->b, 'B-SECRET-PROJECT');
         $this->ownA = $this->makeTemplateTask($this->pA, 'A-OWN');
         $this->ofB = $this->makeTemplateTask($this->pB, 'B-SECRET');

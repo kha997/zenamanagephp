@@ -482,6 +482,7 @@ Route::group(['prefix' => 'zena', 'as' => 'api.zena.'], function () {
             Route::put('/{id}', [\App\Http\Controllers\Api\SiteDiaryController::class, 'update'])->middleware('rbac:site_diary.create')->name('site-diaries.update');
             Route::post('/{id}/submit', [\App\Http\Controllers\Api\SiteDiaryController::class, 'submit'])->middleware('rbac:site_diary.create')->name('site-diaries.submit');
             Route::post('/{id}/approve', [\App\Http\Controllers\Api\SiteDiaryController::class, 'approve'])->middleware('rbac:site_diary.approve')->name('site-diaries.approve');
+            Route::post('/{id}/return', [\App\Http\Controllers\Api\SiteDiaryController::class, 'return'])->middleware('rbac:site_diary.approve')->name('site-diaries.return');
         });
 
         // Material Receipts (delivery + acceptance checklist)

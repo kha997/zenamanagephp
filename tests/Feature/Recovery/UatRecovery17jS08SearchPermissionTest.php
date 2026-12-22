@@ -119,7 +119,8 @@ class UatRecovery17jS08SearchPermissionTest extends TestCase
             'Project Manager' => ['project', 'change_request', 'material', 'site_diary'],
             'Project Member' => ['project', 'material', 'site_diary'],
             'Finance' => ['project'],
-            'site_engineer' => ['project'],
+            // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.18): the site engineer holds site_diary.view.
+            'site_engineer' => ['project', 'site_diary'],
         ];
         foreach ($expected as $role => $types) {
             $this->assertSame($this->sorted($types), $this->typesShown($this->people[$role]), $role);

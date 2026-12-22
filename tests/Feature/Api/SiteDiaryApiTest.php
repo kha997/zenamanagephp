@@ -130,7 +130,7 @@ class SiteDiaryApiTest extends TestCase
     public function test_submit_and_approve_workflow(): void
     {
         $project = $this->createProject($this->tenantA);
-        $diary = $this->createDiary($this->tenantA, $project, $this->userA, '2026-07-08');
+        $diary = $this->createDiary($this->tenantA, $project, $this->writer(), '2026-07-08');
 
         $submit = $this->postJson($this->route('submit', ['id' => (string) $diary->id]), [], $this->headersFor($this->userA));
         $submit->assertOk()->assertJsonPath('data.status', 'submitted');
@@ -146,7 +146,7 @@ class SiteDiaryApiTest extends TestCase
     public function test_approve_requires_submitted_status(): void
     {
         $project = $this->createProject($this->tenantA);
-        $diary = $this->createDiary($this->tenantA, $project, $this->userA, '2026-07-08');
+        $diary = $this->createDiary($this->tenantA, $project, $this->writer(), '2026-07-08');
 
         $this->postJson($this->route('approve', ['id' => (string) $diary->id]), [], $this->headersFor($this->userA))
             ->assertStatus(422);
@@ -178,6 +178,12 @@ class SiteDiaryApiTest extends TestCase
 
         $this->getJson($this->route('index'), $this->headersFor($restricted))
             ->assertStatus(403);
+    }
+
+    /** S0.18: nobody approves a diary it wrote, so a diary userA approves is written by someone else. */
+    private function writer(): User
+    {
+        return $this->createTenantUser($this->tenantA, [], ['member'], ['site_diary.create']);
     }
 
     private function createProject(Tenant $tenant): Project

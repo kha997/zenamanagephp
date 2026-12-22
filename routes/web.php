@@ -951,6 +951,9 @@ Route::prefix('operator')->name('operator.')->middleware(['auth', 'tenant.isolat
     Route::get('/site-diaries/{id}', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'show'])->middleware('rbac:site_diary.view')->name('site-diaries.show');
     Route::post('/site-diaries/{id}/submit', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'submit'])->middleware('rbac:site_diary.create')->name('site-diaries.submit');
     Route::post('/site-diaries/{id}/approve', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'approve'])->middleware('rbac:site_diary.approve')->name('site-diaries.approve');
+    Route::post('/site-diaries/{id}/return', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'return'])->middleware('rbac:site_diary.approve')->name('site-diaries.return');
+    Route::get('/site-diaries/{id}/edit', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'edit'])->middleware('rbac:site_diary.create')->name('site-diaries.edit');
+    Route::put('/site-diaries/{id}', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'update'])->middleware('rbac:site_diary.create')->name('site-diaries.update');
 
     // Receipts
     Route::get('/receipts', [App\Http\Controllers\Web\ReceiptPageController::class, 'index'])->name('receipts.index');

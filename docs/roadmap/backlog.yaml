@@ -261,7 +261,7 @@ epics:
         status: accepted
         updated_at: 2026-12-19
         owner_decision: "S0.17 — owner 2026-12-19, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 15)"
-        start_gate: "Independent review approved (round 2; base 657e8a90d plus file hashes, committed as c09655839); local only, no push without the owner's OK."
+        start_gate: "Independent review approved (round 2; base 657e8a90d plus file hashes, committed as c09655839); pushed 2026-12-19 on owner \"Đồng ý với đề xuất của bạn\" (typed) as 657e8a90d..85dc68506; CI 37/37 green."
         acceptance_criteria:
           - "GET api/zena/site-diaries and api/zena/design-items list only records of projects the user leads or takes part in, plus design items assigned to the user."
           - "GET api/documents, api/v1/documents, api/zena/documents and api/documents-simple list only documents of those projects, plus documents the user uploaded or is the designated approver of; totals and pages count only these."
@@ -269,6 +269,34 @@ epics:
         notes:
           - "No grant and no new business decision: as the web pages (S0.9) and opening one record (S0.13). Project Manager and Project Member outside a project no longer list its diaries and design items."
           - "Found, not changed: the API task lists and opening a task (api/tasks, api/zena/tasks, api/projects/{id}/tasks, api/v1/tasks) are not limited to visible tasks; recommended next. GET api/projects/{project} and api/zena/projects/{id} return the project's documents to any team member (also a removed one) without document.view, and api/zena/change-requests/{id} and api/zena/submittals/{id} return linked documents of projects the user takes no part in (review F1). The client portal shows design items not yet sent to the client; needs an Owner decision."
+      - id: S0.18
+        title: "Site diary: site staff write and submit, the project's manager or the Owner approves or returns, nobody approves a diary it wrote (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-19
+        owner_decision: "S0.18 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 1 and 2)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK."
+        acceptance_criteria:
+          - "production:rbac adds exactly: Project Manager site_diary.create and site_diary.approve; Project Member site_diary.create; site_engineer site_diary.view and site_diary.create."
+          - "A diary is written, edited (draft only) and submitted by those roles only in a project they take part in."
+          - "Approve and return need site_diary.approve and being that project's manager or the company Owner; nobody approves a diary it wrote any part of, as author or by a later change; a return needs a reason and puts the diary back to draft."
+          - "No diary is dated after today in Vietnam; a decision made meanwhile is never overwritten; every step is audited."
+        notes:
+          - "The team leader in the Owner's table is the canonical Project Member, so design staff in a project may also write its diary."
+          - "Found, not changed: project staff may edit each other's drafts; diaries have no photos."
+      - id: S0.19
+        title: "Inspections and defects follow the Owner's table of 2026-12-19 (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-19
+        owner_decision: "S0.19 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 3 to 6)"
+        start_gate: "Not started; starts after S0.18 is committed."
+        acceptance_criteria:
+          - "Inspection and defect (NCR) pages, lists and APIs are limited to projects the user takes part in, before any grant."
+          - "A Project Manager or the Owner can create a QC plan and an inspection; the assigned inspector or the Project Manager carries it out and records defects; the assigned person updates a defect; a Project Manager or the Owner closes it."
+          - "A corrective task can be created from a defect by someone allowed to manage it."
+        notes:
+          - "Measured on 85dc68506: no screen or API creates a QC plan, so no inspection can be created; the corrective task is refused for an Owner outside the project (O-17)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

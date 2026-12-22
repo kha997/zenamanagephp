@@ -41,6 +41,12 @@ class UatRecovery17oS14ActByIdTest extends TestCase
 
     private User $pm;
 
+    /** One more day back for each diary: a project has one diary per day, and random days collided now and then. */
+    private int $diaryDay = 0;
+
+    /** Writes the diaries: since S0.18 nobody approves a diary it wrote, and both the Owner and the PM approve here. */
+    private User $author;
+
     /** @var array<string, Project> */
     private array $projects = [];
 
@@ -54,6 +60,7 @@ class UatRecovery17oS14ActByIdTest extends TestCase
         $b = Tenant::factory()->create();
         $this->owner = $this->persona($this->a, ['super_admin']);
         $this->pm = $this->persona($this->a, ['Project Manager']);
+        $this->author = $this->persona($this->a, ['Project Member']);
         $this->projects['Chung'] = $this->makeProject($this->a, 'Dự án Chung Zo', ['pm_id' => (string) $this->pm->id, 'code' => 'ZO-CHUNG']);
         $this->projects['Riêng'] = $this->makeProject($this->a, 'Dự án Riêng Zo', ['code' => 'ZO-RIENG']);
         $this->projects['Công ty B'] = $this->makeProject($b, 'Dự án Công ty B Zo', ['code' => 'ZO-B']);
@@ -98,8 +105,8 @@ class UatRecovery17oS14ActByIdTest extends TestCase
         $id = (string) Str::ulid();
         DB::table('site_diaries')->insert([
             'id' => $id, 'tenant_id' => (string) $this->projects[$key]->tenant_id, 'project_id' => (string) $this->projects[$key]->id,
-            'diary_number' => 'ZOD-' . strtoupper(Str::random(6)), 'diary_date' => now()->subDays(random_int(1, 3000))->toDateString(),
-            'work_performed' => "Zo nhật ký $key", 'status' => $status, 'created_by' => (string) $this->owner->id,
+            'diary_number' => 'ZOD-' . strtoupper(Str::random(6)), 'diary_date' => now()->subDays(++$this->diaryDay)->toDateString(),
+            'work_performed' => "Zo nhật ký $key", 'status' => $status, 'created_by' => (string) $this->author->id,
             'created_at' => now(), 'updated_at' => now(),
         ]);
 

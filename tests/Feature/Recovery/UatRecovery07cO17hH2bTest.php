@@ -375,7 +375,9 @@ class UatRecovery07cO17hH2bTest extends TestCase
         // O-8 phase 1 (Owner "Chọn A", 2026-12-10): super_admin +2 (interaction_log.read/approve), site_engineer +3
         // (interaction_log.read/create, notification.read); Owner "Đồng ý A1": Finance +1 (notification.read);
         // Owner "Chọn B1" (QĐ-O8-1c): Finance +1 (project.view).
-        $this->assertSame(['super_admin' => 225, 'Project Manager' => 67, 'Project Member' => 27, 'Finance' => 17, 'site_engineer' => 21], $counts);
+        // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.18): Project Manager 67 -> 69 (+ site_diary.create, site_diary.approve), Project Member
+        // 27 -> 28 (+ site_diary.create), site_engineer 21 -> 23 (+ site_diary.view, site_diary.create). Nothing else.
+        $this->assertSame(['super_admin' => 225, 'Project Manager' => 69, 'Project Member' => 28, 'Finance' => 17, 'site_engineer' => 23], $counts);
         $this->assertSame(0, DB::table('role_permission_revocations')->count(), 'no revocation exists unless deliberately made');
         $this->assertSame(['seed'], DB::table('role_permissions')->whereNotNull('grant_source')->distinct()->pluck('grant_source')->all());
 

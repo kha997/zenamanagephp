@@ -12,6 +12,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 use Tests\Traits\TenantUserFactoryTrait;
 
@@ -60,18 +62,24 @@ class OperatorSiteOpsUiTest extends TestCase
     public function test_site_diary_pages_load_and_full_workflow_executes(): void
     {
         $headers = ['X-Tenant-ID' => (string) $this->tenant->id];
+        // S0.18: nobody approves a diary it wrote. A participant writes and submits; the project's PM ($this->user) approves.
+        $writer = $this->createTenantUser($this->tenant, [], ['member'], ['site_diary.view', 'site_diary.create', 'project.view']);
+        DB::table('project_user_roles')->insert([
+            'id' => (string) Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $writer->id,
+            'role_id' => (string) DB::table('user_roles')->where('user_id', (string) $writer->id)->value('role_id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
-        $this->actingAs($this->user)
+        $this->actingAs($writer)
             ->get(route('operator.site-diaries.index'), $headers)
             ->assertOk()
             ->assertSee('Nhật ký công trường');
 
-        $this->actingAs($this->user)
+        $this->actingAs($writer)
             ->get(route('operator.site-diaries.create'), $headers)
             ->assertOk()
             ->assertSee('Thông tin nhật ký');
 
-        $store = $this->actingAs($this->user)
+        $store = $this->actingAs($writer)
             ->withHeaders($headers)
             ->post(route('operator.site-diaries.store'), [
                 'project_id' => (string) $this->project->id,
@@ -87,12 +95,12 @@ class OperatorSiteOpsUiTest extends TestCase
         $this->assertNotNull($diary);
         $this->assertSame('draft', (string) $diary->status);
 
-        $this->actingAs($this->user)
+        $this->actingAs($writer)
             ->get(route('operator.site-diaries.show', $diary->id), $headers)
             ->assertOk()
             ->assertSee('Lắp dựng cốp pha tầng 5');
 
-        $this->actingAs($this->user)
+        $this->actingAs($writer)
             ->withHeaders($headers)
             ->post(route('operator.site-diaries.submit', $diary->id))
             ->assertRedirect(route('operator.site-diaries.index'));

@@ -75,11 +75,14 @@ class ProductionRbacCommand extends Command
         // interaction_log code, so Finance loses the work logs it reached by role name on MySQL, on purpose.
         // Finance (Owner decision QĐ-O8-1c 2026-12-11 "Chọn B1"): project.view, so it keeps reading the project list and the
         // projects it belongs to once those routes need the code. No work.export: Finance loses bulk export, on purpose.
+        // OWN-2026-024 S0.18 (Owner decision 2026-12-19, "Đồng ý bảng quyền trên"): site staff write and submit site diaries of
+        // the projects they take part in; the Project Manager also approves or returns them (SiteDiaryPolicy: only as the PM of
+        // that project, never a diary it wrote).
         'super_admin' => ['notification.manage_rules', 'interaction_log.read', 'interaction_log.approve'],
         'Finance' => ['task.view', 'notification.read', 'project.view'],
-        'Project Manager' => ['task.view', 'project.view'],
-        'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read'],
-        'Project Member' => ['task.view', 'project.view'],
+        'Project Manager' => ['task.view', 'project.view', 'site_diary.create', 'site_diary.approve'],
+        'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read', 'site_diary.view', 'site_diary.create'],
+        'Project Member' => ['task.view', 'project.view', 'site_diary.create'],
     ];
 
     protected $signature = 'production:rbac {--dry-run : Show what would be created and loaded, write nothing}';

@@ -143,8 +143,15 @@ class FieldPagesMobileLayoutTest extends TestCase
         return SiteDiary::query()->create([
             'tenant_id' => (string) $this->tenant->id, 'project_id' => (string) $this->project->id, 'diary_number' => 'NK-' . $date,
             'diary_date' => $date, 'weather' => 'Nắng', 'manpower_count' => $manpower, 'work_performed' => $work, 'status' => $status,
-            'created_by' => (string) $this->engineer->id,
+            // S0.18: the viewer (the PM) approves only a diary someone else wrote.
+            'created_by' => (string) $this->author()->id,
         ]);
+    }
+
+    private function author(): User
+    {
+        return User::query()->where('email', 'binh.writer@example.test')->first()
+            ?? $this->createTenantUser($this->tenant, ['name' => 'Kỹ sư Bình', 'email' => 'binh.writer@example.test'], ['member'], ['site_diary.create']);
     }
 
     private function inspection(string $status): QcInspection

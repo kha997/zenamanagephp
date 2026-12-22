@@ -593,6 +593,45 @@ INDEPENDENT_REVIEW (2026-12-19, a separate agent session): round 1 **changes req
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
+**S0.17 push (2026-12-19).** Owner, typed in the side session, "Đồng ý với đề xuất của bạn" (answering the question whether to push these two commits): pushed as a fast-forward `657e8a90d..85dc68506` (2 commits; review `approved`). CI there 37/37 green (checked on the PR by this session). PR #422 stays Draft, auto-merge off, MERGE_NO_GO.
+
+**Part 16 — S0.18: who writes and approves a site diary (Owner decision 2026-12-19, typed in the side session, verbatim "Đồng ý bảng quyền trên"; local only).**
+
+Background: the Owner plans an internal trial of the design module first, with construction management completed meanwhile, and chose to start with the site diary, progress and inspection flow. A walk through that flow with sample data and the canonical grants showed that only super_admin could write, submit or approve a diary, and could approve its own. The table the Owner approved, each line only inside a project the person takes part in:
+
+| Action | Who |
+|---|---|
+| Write and submit a diary | site engineer, team leader, Project Manager |
+| Approve or return a diary | Project Manager, company Owner; nobody approves a diary it wrote |
+| Plan and create an inspection | Project Manager, company Owner |
+| Carry out an inspection, record a defect | the person assigned to inspect, Project Manager |
+| Update a defect's correction | the person assigned to correct it |
+| Close a defect | Project Manager, company Owner |
+
+This part implements the first two lines. The inspection lines are not started; their screens must first be limited by project.
+
+- **Grants** (`production:rbac`, the only new grants): `Project Manager` + `site_diary.create`, `site_diary.approve` (67 → 69); `Project Member` + `site_diary.create` (27 → 28); `site_engineer` + `site_diary.view`, `site_diary.create` (21 → 23). The team leader in the table is the canonical `Project Member`, so every Project Member, design staff included, may write diaries of projects it takes part in. With `site_diary.view` the site engineer also finds diaries of its projects in the operator search. The grants reach an environment only when a separately approved release runs `production:rbac` there.
+- **Approve and return** need `site_diary.approve` and being the manager of that very project (`projects.pm_id`) or the company Owner (canonical Owner authority). A Project Manager who only takes part in the project may not. Nobody who wrote any of a diary's content approves it: not the recorded author, and not a person who changed it later (`edited_by` keeps everyone who did; saving without a change does not count). So a manager who corrects a colleague's draft leaves the approval to the Owner, the manager's own diary goes to the Owner and the Owner's to the manager. This is the strict reading of "nobody approves a diary it wrote". An Owner's diary in a project without a manager waits until one is named. So does a diary that both the manager and the Owner have written into (review F9): neither may approve it, and the list of editors is never cleared, so it waits until another manager is named.
+- **Return** is new (`POST api/zena/site-diaries/{id}/return`, `POST /operator/site-diaries/{id}/return`): a submitted diary goes back to draft with a required reason, shown on the diary until it is submitted again. A reviewer may return any submitted diary, its own included. One migration adds four nullable columns (`return_reason`, `returned_by`, `returned_at`, `edited_by`); no existing row changes; reversible (checked on MySQL 8.0.46).
+- **Edit on the web** is new (`/operator/site-diaries/{id}/edit`): drafts only, with the API's existing rule.
+- A diary cannot be dated after today in Vietnam. The messages of the diary's own forms and actions are in Vietnamese (field checks, not found, wrong status). Buttons show only to people whose action would be accepted.
+- Create, edit, submit, return and approve are written to `audit_logs` with who and when, and the reason of each return; the log does not hold the old and new text of an edit, and it is best-effort like the other API audit rows (a failed log does not stop the action). Each change re-reads the status under a row lock, so an edit cannot land on a diary approved a moment earlier; an approval also re-reads under the lock who wrote the diary (review F8).
+- A hidden project's diary is still answered like a missing one (S0.13, S0.14).
+
+Evidence: `UatRecovery18aS18SiteDiaryRolesTest`, 14 tests on the canonical grants only. RED before: the 8 tests written first all failed, and 5 more, written for the review findings below, failed before their fix; the one for two people acting at once came with the lock. GREEN 14/14 with APP_DEBUG off and on, and on MySQL 8.0.46. Each of 35 changes to the rule, grants, checks, lock or buttons, made one at a time, fails a test (the lock on MySQL only; SQLite has no row locks). The return form and the edit page were looked at on a 375 px screen with sample data.
+
+Existing tests changed because the Owner's decision changed the rule: the two pinned grant counts (`UatRecovery07O17hExplicitRbacTest`, `UatRecovery07cO17hH2bTest`) and the site engineer's search result types (`UatRecovery17jS08SearchPermissionTest`). In `SiteDiaryApiTest`, `OperatorSiteOpsUiTest`, `FieldPagesMobileLayoutTest` and `UatRecovery17oS14ActByIdTest` one person wrote and approved the same diary; another person now writes it, and no assertion there changed. The last of these also gives each sample diary its own day instead of a random one.
+
+Full validation, run again after the review's fixes (working tree on `85dc68506`): Feature 2785, Integration 31, API 825 (818 + 8 slow subsets), Perf 29, Hygiene 3, PHPStan and SSOT clean, Unit 960 with the 5 known `EvidenceFreshnessLiveCheckTest` failures, MySQL Recovery 689/689, parity 9, Dusk 26/26. In that run the Feature suite had one error: `UatRecovery17oS14ActByIdTest` gave its sample diaries random days, and two of one project fell on the same day, which the database refuses; this could happen before S0.18 too. Each diary now gets its own day, and the whole Feature suite was run once more on the final code and tests (after the F8 fix): 2786 tests, no failure or error. Earlier, the first Dusk run lost its browser session in 10 CRM tests: Chrome had updated itself to 159 while the driver was 158, and the computer slept near the end. With the matching driver from Google's Chrome for Testing the whole Dusk suite passes, slowly (about a minute a test; cause not established).
+
+INDEPENDENT_REVIEW round 1 (2026-12-19, a separate agent session): **changes requested**. F1 (Medium): the ban looked only at the recorded author, so a manager could rewrite a colleague's draft and approve it; closed with `edited_by`. Also closed: ids compared whatever their letter case (F2), tests for fields that cannot be edited, the row lock and the escaping of the reason (F3), a reason sent as a list answered 500 (F4), English messages (F5), two extra queries per listed diary (F6), and the wording above (F7). Round 2: F1 to F6 closed in code; F8 (Low), an approval checked who wrote the diary before the lock only, closed with a re-check under the lock and a test; F9 (Low) recorded above; F10 (Info): saving an unchanged form after the text was written through the API with other line ends counts as an edit (strict side), and diaries from before the migration have no record of earlier editors.
+
+Found, not changed: staff in the project may edit or submit each other's drafts (one diary per project per day). A diary still has no photos.
+
+Still open, recorded, not started: the inspection lines of the table (limit the screens by project, a way to create a QC plan, access for the assigned inspector and corrector, the corrective-task conflict between `inspection.edit` and O-17); diary photos; and the list in Part 15.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

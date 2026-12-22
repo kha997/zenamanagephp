@@ -1,5 +1,7 @@
 @extends('layouts.operator')
 
+@php($today = now(\App\Models\SiteDiary::SITE_TIMEZONE)->toDateString())
+
 @section('title', 'Tạo nhật ký công trường')
 @section('page_title', 'Tạo nhật ký công trường')
 
@@ -40,56 +42,13 @@
 
                 <div class="operator-field">
                     <label for="diary_date">Ngày</label>
-                    <input id="diary_date" name="diary_date" type="date" class="operator-input" value="{{ old('diary_date', now()->format('Y-m-d')) }}" required>
+                    <input id="diary_date" name="diary_date" type="date" class="operator-input" value="{{ old('diary_date', $today) }}" max="{{ $today }}" required>
                 </div>
 
-                <div class="operator-field">
-                    <label for="manpower_count">Số nhân lực</label>
-                    <input id="manpower_count" name="manpower_count" type="number" min="0" class="operator-input" value="{{ old('manpower_count', 0) }}">
-                </div>
-
-                <div class="operator-field">
-                    <label for="weather">Thời tiết</label>
-                    <input id="weather" name="weather" type="text" class="operator-input" value="{{ old('weather') }}" placeholder="Nắng, mưa, âm u...">
-                </div>
-
-                <div class="operator-field">
-                    <label for="temperature">Nhiệt độ</label>
-                    <input id="temperature" name="temperature" type="text" class="operator-input" value="{{ old('temperature') }}" placeholder="28-34°C">
-                </div>
+                @include('site-diaries._conditions', ['siteDiary' => null])
             </div>
 
-            <div class="operator-field">
-                <label for="work_performed">Công việc thực hiện</label>
-                <textarea id="work_performed" name="work_performed" class="operator-textarea" required>{{ old('work_performed') }}</textarea>
-            </div>
-
-            <div class="operator-field">
-                <label for="equipment_used">Thiết bị sử dụng</label>
-                <textarea id="equipment_used" name="equipment_used" class="operator-textarea">{{ old('equipment_used') }}</textarea>
-            </div>
-
-            <div class="operator-field">
-                <label for="materials_delivered">Vật tư nhập về</label>
-                <textarea id="materials_delivered" name="materials_delivered" class="operator-textarea">{{ old('materials_delivered') }}</textarea>
-            </div>
-
-            <div class="operator-field">
-                <label for="safety_notes">Ghi chú an toàn</label>
-                <textarea id="safety_notes" name="safety_notes" class="operator-textarea">{{ old('safety_notes') }}</textarea>
-            </div>
-
-            <div class="operator-form-grid">
-                <div class="operator-field">
-                    <label for="visitors">Khách/đoàn kiểm tra</label>
-                    <textarea id="visitors" name="visitors" class="operator-textarea">{{ old('visitors') }}</textarea>
-                </div>
-
-                <div class="operator-field">
-                    <label for="delays_issues">Chậm trễ / sự cố</label>
-                    <textarea id="delays_issues" name="delays_issues" class="operator-textarea">{{ old('delays_issues') }}</textarea>
-                </div>
-            </div>
+            @include('site-diaries._content', ['siteDiary' => null])
 
             <button type="submit" class="operator-button operator-button-primary">Tạo nhật ký</button>
         </form>

@@ -898,16 +898,19 @@ Route::prefix('operator')->name('operator.')->middleware(['auth', 'tenant.isolat
     // Document template render
     Route::get('/contracts/{id}/documents/{template}', [App\Http\Controllers\Web\ContractPageController::class, 'renderContractDocument'])->middleware('rbac:contract.view')->name('contracts.documents.render');
 
-    // Inspections
+    // Inspections (OWN-2026-024 S0.19: QC plans are created here; nothing created one before)
+    Route::get('/qc-plans/create', [App\Http\Controllers\Web\InspectionPageController::class, 'createPlan'])->middleware('rbac:inspection.create')->name('qc-plans.create');
+    Route::post('/qc-plans', [App\Http\Controllers\Web\InspectionPageController::class, 'storePlan'])->middleware('rbac:inspection.create')->name('qc-plans.store');
     Route::get('/inspections', [App\Http\Controllers\Web\InspectionPageController::class, 'index'])->middleware('rbac:inspection.view')->name('inspections.index');
     Route::get('/inspections/create', [App\Http\Controllers\Web\InspectionPageController::class, 'create'])->middleware('rbac:inspection.create')->name('inspections.create');
     Route::post('/inspections', [App\Http\Controllers\Web\InspectionPageController::class, 'store'])->middleware('rbac:inspection.create')->name('inspections.store');
     Route::get('/inspections/{id}', [App\Http\Controllers\Web\InspectionPageController::class, 'show'])->middleware('rbac:inspection.view')->name('inspections.show');
     Route::post('/inspections/{id}/conduct', [App\Http\Controllers\Web\InspectionPageController::class, 'conduct'])->middleware('rbac:inspection.conduct')->name('inspections.conduct');
     Route::post('/inspections/{id}/complete', [App\Http\Controllers\Web\InspectionPageController::class, 'complete'])->middleware('rbac:inspection.complete')->name('inspections.complete');
-    Route::post('/inspections/{inspection}/ncrs', [App\Http\Controllers\Web\InspectionPageController::class, 'storeNcr'])->middleware('rbac:inspection.create')->name('inspections.ncrs.store');
+    Route::post('/inspections/{inspection}/ncrs', [App\Http\Controllers\Web\InspectionPageController::class, 'storeNcr'])->middleware('rbac:inspection.conduct')->name('inspections.ncrs.store');
     Route::get('/inspections/{inspection}/ncrs/{ncr}', [App\Http\Controllers\Web\InspectionPageController::class, 'showNcr'])->middleware('rbac:inspection.view')->name('inspections.ncrs.show');
-    Route::post('/inspections/{inspection}/ncrs/{ncr}/status', [App\Http\Controllers\Web\InspectionPageController::class, 'updateNcrStatus'])->middleware('rbac:inspection.edit')->name('inspections.ncrs.update-status');
+    Route::post('/inspections/{inspection}/ncrs/{ncr}/status', [App\Http\Controllers\Web\InspectionPageController::class, 'updateNcrStatus'])->middleware('rbac:inspection.conduct')->name('inspections.ncrs.update-status');
+    Route::post('/inspections/{inspection}/ncrs/{ncr}/assignee', [App\Http\Controllers\Web\InspectionPageController::class, 'updateNcrAssignee'])->middleware('rbac:inspection.edit')->name('inspections.ncrs.update-assignee');
     Route::post('/inspections/{inspection}/ncrs/{ncr}/capa-tasks', [App\Http\Controllers\Web\InspectionPageController::class, 'storeNcrCapaTask'])->middleware(['rbac:inspection.edit', 'rbac:task.create'])->name('inspections.ncrs.capa-tasks.store');
 
     // Materials

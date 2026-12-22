@@ -55,7 +55,8 @@
                 };
             @endphp
 
-            @if ($nextStatus !== null)
+            {{-- OWN-2026-024 S0.19: its assignee moves a defect forward; the project's manager or the Owner closes it. --}}
+            @if ($nextStatus !== null && ($nextStatus === 'closed' ? $mayClose : $mayUpdate))
                 <x-ui.card :title="$nextLabel">
                     @if ($errors->any())
                         <div class="operator-error-list">
@@ -91,6 +92,25 @@
                 </x-ui.card>
             @endif
 
+            @if ($mayAssign && $ncr->status !== 'closed')
+                <x-ui.card title="Người xử lý">
+                    <form method="POST" action="{{ route('operator.inspections.ncrs.update-assignee', ['inspection' => $inspectionId, 'ncr' => $ncr->id]) }}" class="space-y-4">
+                        @csrf
+                        <div class="operator-field">
+                            <label for="assigned_to">Giao cho</label>
+                            <select id="assigned_to" name="assigned_to" class="operator-select" required>
+                                <option value="">Chọn người xử lý</option>
+                                @foreach ($assignees as $assignee)
+                                    <option value="{{ $assignee->id }}" @selected((string) old('assigned_to', $ncr->assigned_to) === (string) $assignee->id)>{{ $assignee->name }}</option>
+                                @endforeach
+                            </select>
+                            @error('assigned_to')<span class="text-sm text-rose-600">{{ $message }}</span>@enderror
+                        </div>
+                        <button type="submit" class="operator-button operator-button-secondary">Lưu người xử lý</button>
+                    </form>
+                </x-ui.card>
+            @endif
+
             <x-ui.card title="Task CAPA">
                 <div class="space-y-4">
                     @forelse ($ncr->capaTasks as $capaTask)
@@ -102,7 +122,7 @@
                         <p class="text-sm text-slate-600">Chưa có task CAPA cho NCR này.</p>
                     @endforelse
 
-                    @if ($ncr->status !== 'closed')
+                    @if ($ncr->status !== 'closed' && $mayOpenTask)
                         <form method="POST" action="{{ route('operator.inspections.ncrs.capa-tasks.store', ['inspection' => $inspectionId, 'ncr' => $ncr->id]) }}">
                             @csrf
                             <button type="submit" class="operator-button operator-button-secondary">Tạo task CAPA</button>

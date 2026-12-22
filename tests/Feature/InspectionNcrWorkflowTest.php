@@ -11,6 +11,8 @@ use App\Models\QcPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 use Tests\Traits\AuthenticationTestTrait;
 
@@ -27,6 +29,8 @@ class InspectionNcrWorkflowTest extends TestCase
 
     protected array $headers;
 
+    protected array $assigneeHeaders;
+
     protected Project $project;
 
     protected QcPlan $plan;
@@ -42,10 +46,14 @@ class InspectionNcrWorkflowTest extends TestCase
             'inspection.view',
             'inspection.create',
             'inspection.edit',
+            // OWN-2026-024 S0.19 (Owner, 2026-12-19, "Đồng ý bảng quyền trên"): recording a defect and closing it use
+            // inspection.conduct; the assignee, a participant of the project, moves the defect forward.
+            'inspection.conduct',
             'task.create',
             'task.view',
         ]);
-        $this->assignee = $this->createTenantUser($this->tenant, [], ['admin'], []);
+        $this->assignee = $this->createTenantUser($this->tenant, [], ['admin'], ['inspection.view', 'inspection.conduct']);
+        $this->assigneeHeaders = $this->authHeadersForUser($this->assignee, $this->apiLoginToken($this->assignee, $this->tenant));
 
         $token = $this->apiLoginToken($this->actor, $this->tenant);
         $this->headers = $this->authHeadersForUser($this->actor, $token);
@@ -54,6 +62,11 @@ class InspectionNcrWorkflowTest extends TestCase
             'tenant_id' => (string) $this->tenant->id,
             'created_by' => (string) $this->actor->id,
             'pm_id' => (string) $this->actor->id,
+        ]);
+
+        DB::table('project_user_roles')->insert([
+            'id' => (string) Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $this->assignee->id,
+            'role_id' => (string) DB::table('roles')->value('id'), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         $this->plan = QcPlan::factory()->create([
@@ -113,21 +126,21 @@ class InspectionNcrWorkflowTest extends TestCase
             ->assertJsonPath('data.id', $ncrId)
             ->assertJsonPath('data.assignee.id', (string) $this->assignee->id);
 
-        $this->withHeaders($this->headers)->patchJson($this->ncrRoute('status', ['ncr' => $ncrId]), [
+        $this->withHeaders($this->assigneeHeaders)->patchJson($this->ncrRoute('status', ['ncr' => $ncrId]), [
             'status' => 'resolved',
         ])->assertStatus(422)
             ->assertJsonPath('status', 'error')
             ->assertJsonPath('error.details.data.current_status', 'open')
             ->assertJsonPath('error.details.data.target_status', 'resolved');
 
-        $this->withHeaders($this->headers)->patchJson($this->ncrRoute('status', ['ncr' => $ncrId]), [
+        $this->withHeaders($this->assigneeHeaders)->patchJson($this->ncrRoute('status', ['ncr' => $ncrId]), [
             'status' => 'in_progress',
             'root_cause' => 'Crew placed bars on legacy layout.',
         ])->assertOk()
             ->assertJsonPath('data.status', 'in_progress')
             ->assertJsonPath('data.root_cause', 'Crew placed bars on legacy layout.');
 
-        $resolved = $this->withHeaders($this->headers)->patchJson($this->ncrRoute('status', ['ncr' => $ncrId]), [
+        $resolved = $this->withHeaders($this->assigneeHeaders)->patchJson($this->ncrRoute('status', ['ncr' => $ncrId]), [
             'status' => 'resolved',
             'resolution' => 'Rework completed and ready for closeout.',
         ]);

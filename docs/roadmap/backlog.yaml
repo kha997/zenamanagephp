@@ -288,9 +288,9 @@ epics:
         title: "Inspections and defects follow the Owner's table of 2026-12-19 (OWN-2026-024)"
         priority: P1
         status: accepted
-        updated_at: 2026-12-19
-        owner_decision: "S0.19 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 3 to 6)"
-        start_gate: "Not started; may start now that S0.18 is committed (81028aa54)."
+        updated_at: 2026-12-22
+        owner_decision: "S0.19 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 3 to 6); started on owner \"Bắt đầu nghiệm thu\" (relayed, 2026-12-22)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 17)."
         acceptance_criteria:
           - "Inspection and defect (NCR) pages, lists and APIs are limited to projects the user takes part in, before any grant."
           - "A Project Manager or the Owner can create a QC plan and an inspection; the assigned inspector or the Project Manager carries it out and records defects; the assigned person updates a defect; a Project Manager or the Owner closes it."

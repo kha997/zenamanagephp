@@ -42,7 +42,8 @@
                 </x-ui.card>
             @endif
 
-            @if (in_array($inspection->status, ['scheduled', 'in_progress'], true))
+            {{-- OWN-2026-024 S0.19: its inspector or the project's manager carries it out. --}}
+            @if ($mayCarryOut && in_array($inspection->status, ['scheduled', 'in_progress'], true))
                 <x-ui.card :title="$inspection->status === 'scheduled' ? 'Thực hiện kiểm định' : 'Hoàn tất kiểm định'">
                     @if ($errors->any())
                         <div class="operator-error-list">
@@ -147,6 +148,7 @@
             @endif
         </x-ui.card>
 
+        @if ($mayCarryOut)
         <x-ui.card title="Ghi nhận NCR mới">
             <details class="operator-phone-collapse" open @if (! $errors->any()) data-phone-collapse @endif>
             <summary class="operator-phone-collapse-summary">Mở form ghi nhận NCR</summary>
@@ -189,6 +191,7 @@
             </form>
             </details>
         </x-ui.card>
+        @endif
     </div>
     {{-- GAP-125 D-1: below 768px the long sections and the forms start closed (tap the title to open). Without JS they stay open. --}}
     <script data-phone-collapse-script>

@@ -321,7 +321,9 @@ class UatRecovery07O17hExplicitRbacTest extends TestCase
         // Owner decision QĐ-O8-1c 2026-12-11 "Chọn B1": Finance 16 -> 17 (+ project.view only). Nothing else.
         // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.18): Project Manager 67 -> 69 (+ site_diary.create, site_diary.approve), Project Member
         // 27 -> 28 (+ site_diary.create), site_engineer 21 -> 23 (+ site_diary.view, site_diary.create). Nothing else.
-        $this->assertSame(['super_admin' => 225, 'Project Manager' => 69, 'Project Member' => 28, 'Finance' => 17, 'site_engineer' => 23], $counts);
+        // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.19, table lines 3 to 6): Project Manager 69 -> 75 (+ inspection.view, .create, .edit,
+        // .schedule, .conduct, .complete), Project Member 28 -> 31 and site_engineer 23 -> 26 (+ inspection.view, .conduct, .complete). Nothing else.
+        $this->assertSame(['super_admin' => 225, 'Project Manager' => 75, 'Project Member' => 31, 'Finance' => 17, 'site_engineer' => 26], $counts);
         $this->assertTrue(Role::query()->where('name', 'super_admin')->firstOrFail()->permissions()->where('code', 'notification.manage_rules')->exists());
         foreach (['task.assign', 'change_request.create', 'component.create', 'component.read', 'component.update', 'interaction_log.create'] as $denied) {
             $this->assertFalse(Role::query()->where('name', 'super_admin')->firstOrFail()->permissions()->where('code', $denied)->exists(), "D3: {$denied} must not be granted to the Owner");

@@ -115,12 +115,14 @@ class UatRecovery17jS08SearchPermissionTest extends TestCase
         $expected = [
             // The Owner holds every view code.
             'super_admin' => array_keys(self::TITLES),
-            // Canonical grants: PM holds project, change-request, material and site_diary views; no rfi/submittal/contract/vendor/inspection.
-            'Project Manager' => ['project', 'change_request', 'material', 'site_diary'],
-            'Project Member' => ['project', 'material', 'site_diary'],
+            // Canonical grants: PM holds project, change-request, material and site_diary views; no rfi/submittal/contract/vendor.
+            // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.19): PM, Project Member and site engineer hold inspection.view,
+            // so the NCRs of their projects are shown.
+            'Project Manager' => ['project', 'change_request', 'material', 'site_diary', 'ncr'],
+            'Project Member' => ['project', 'material', 'site_diary', 'ncr'],
             'Finance' => ['project'],
             // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.18): the site engineer holds site_diary.view.
-            'site_engineer' => ['project', 'site_diary'],
+            'site_engineer' => ['project', 'site_diary', 'ncr'],
         ];
         foreach ($expected as $role => $types) {
             $this->assertSame($this->sorted($types), $this->typesShown($this->people[$role]), $role);
@@ -132,7 +134,7 @@ class UatRecovery17jS08SearchPermissionTest extends TestCase
         $pages = [
             'rfi' => '/operator/rfis', 'submittal' => '/operator/submittals', 'change_request' => '/operator/change-requests',
             'contract' => '/operator/contracts', 'material' => '/operator/materials', 'vendor' => '/operator/vendors',
-            'site_diary' => '/operator/site-diaries',
+            'site_diary' => '/operator/site-diaries', 'ncr' => '/operator/inspections',
         ];
         foreach (self::ROLES as $role) {
             $user = $this->people[$role];
@@ -156,7 +158,7 @@ class UatRecovery17jS08SearchPermissionTest extends TestCase
         ]);
         Cache::flush();
 
-        $this->assertSame($this->sorted(['project', 'material', 'site_diary']), $this->typesShown($this->people['Project Manager']));
+        $this->assertSame($this->sorted(['project', 'material', 'site_diary', 'ncr']), $this->typesShown($this->people['Project Manager']));
     }
 
     public function test_a_test_owned_role_holding_a_code_sees_that_type(): void

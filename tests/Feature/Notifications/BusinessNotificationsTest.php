@@ -239,7 +239,15 @@ class BusinessNotificationsTest extends TestCase
     public function test_ncr_assigned_posts_once_with_the_assignee(): void
     {
         $this->enableSlack();
-        $inspector = $this->createTenantUser($this->tenant, [], ['bn_inspector'], ['inspection.view', 'inspection.create', 'inspection.edit']);
+        // OWN-2026-024 S0.19 (Owner, 2026-12-19, "Đồng ý bảng quyền trên"): the assigned inspector records a defect with
+        // inspection.conduct, for an assignee who takes part in the project. Both take part in the project.
+        $inspector = $this->createTenantUser($this->tenant, [], ['bn_inspector'], ['inspection.view', 'inspection.create', 'inspection.edit', 'inspection.conduct']);
+        foreach ([$inspector, $this->worker] as $participant) {
+            DB::table('project_user_roles')->insert([
+                'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $participant->id,
+                'role_id' => (string) DB::table('roles')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
         $headers = $this->authHeadersForUser($inspector, $this->apiLoginToken($inspector, $this->tenant));
         $plan = QcPlan::factory()->create(['tenant_id' => (string) $this->tenant->id, 'project_id' => (string) $this->project->id, 'created_by' => (string) $inspector->id]);
         $inspection = QcInspection::factory()->create([

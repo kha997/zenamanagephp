@@ -78,11 +78,14 @@ class ProductionRbacCommand extends Command
         // OWN-2026-024 S0.18 (Owner decision 2026-12-19, "Đồng ý bảng quyền trên"): site staff write and submit site diaries of
         // the projects they take part in; the Project Manager also approves or returns them (SiteDiaryPolicy: only as the PM of
         // that project, never a diary it wrote).
+        // OWN-2026-024 S0.19 (same decision, table lines 3 to 6): the Project Manager plans, creates and carries out inspections
+        // and closes defects; site staff carry out the inspections they are assigned and update the defects assigned to them
+        // (InspectionAuthority: only inside a project the person takes part in). inspection.delete stays with super_admin.
         'super_admin' => ['notification.manage_rules', 'interaction_log.read', 'interaction_log.approve'],
         'Finance' => ['task.view', 'notification.read', 'project.view'],
-        'Project Manager' => ['task.view', 'project.view', 'site_diary.create', 'site_diary.approve'],
-        'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read', 'site_diary.view', 'site_diary.create'],
-        'Project Member' => ['task.view', 'project.view', 'site_diary.create'],
+        'Project Manager' => ['task.view', 'project.view', 'site_diary.create', 'site_diary.approve', 'inspection.view', 'inspection.create', 'inspection.edit', 'inspection.schedule', 'inspection.conduct', 'inspection.complete'],
+        'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read', 'site_diary.view', 'site_diary.create', 'inspection.view', 'inspection.conduct', 'inspection.complete'],
+        'Project Member' => ['task.view', 'project.view', 'site_diary.create', 'inspection.view', 'inspection.conduct', 'inspection.complete'],
     ];
 
     protected $signature = 'production:rbac {--dry-run : Show what would be created and loaded, write nothing}';

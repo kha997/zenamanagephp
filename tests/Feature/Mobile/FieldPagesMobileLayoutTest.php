@@ -44,6 +44,8 @@ class FieldPagesMobileLayoutTest extends TestCase
             'site_diary.view', 'site_diary.create', 'site_diary.approve', 'inspection.view', 'inspection.create', 'inspection.edit',
             // OWN-2026-024 S0.9: the site-diary list shows only diaries of projects the user leads or takes part in.
             'project.view',
+            // OWN-2026-024 S0.19: the inspection and defect forms are shown to the inspector or manager holding inspection.conduct.
+            'inspection.conduct',
         ]);
         $this->project = Project::factory()->create([
             'tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Quận 7', 'code' => 'PRJ-Q7', 'pm_id' => (string) $this->engineer->id,

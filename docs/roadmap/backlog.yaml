@@ -275,7 +275,7 @@ epics:
         status: accepted
         updated_at: 2026-12-19
         owner_decision: "S0.18 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 1 and 2)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK."
+        start_gate: "Independent review approved (round 3; base 85dc68506 plus file hashes, committed as 81028aa54); local only, no push without the owner's OK."
         acceptance_criteria:
           - "production:rbac adds exactly: Project Manager site_diary.create and site_diary.approve; Project Member site_diary.create; site_engineer site_diary.view and site_diary.create."
           - "A diary is written, edited (draft only) and submitted by those roles only in a project they take part in."
@@ -290,7 +290,7 @@ epics:
         status: accepted
         updated_at: 2026-12-19
         owner_decision: "S0.19 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 3 to 6)"
-        start_gate: "Not started; starts after S0.18 is committed."
+        start_gate: "Not started; may start now that S0.18 is committed (81028aa54)."
         acceptance_criteria:
           - "Inspection and defect (NCR) pages, lists and APIs are limited to projects the user takes part in, before any grant."
           - "A Project Manager or the Owner can create a QC plan and an inspection; the assigned inspector or the Project Manager carries it out and records defects; the assigned person updates a defect; a Project Manager or the Owner closes it."

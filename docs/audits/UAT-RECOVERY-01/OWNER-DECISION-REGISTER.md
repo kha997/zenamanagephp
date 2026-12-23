@@ -724,7 +724,7 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **Change:** `package.json` asks for `axios` `^1.21.0` (was `^1.6.2`); `package-lock.json` changes only the `axios` entry (1.20.0 to 1.21.0, from registry.npmjs.org, with its integrity hash). No other package and no application code changes. The browser code imports axios only in `resources/js/bootstrap.js` (as `window.axios`); `resources/js/app.js` uses it for default headers and request/response interceptors. No call pattern changes.
 - **Who gains or loses something:** nobody; no permission or data changes.
 
-Evidence: `npm ci` and `npm run build` succeed; `npm audit --package-lock-only` (as the CI scan runs it) finds 0 vulnerabilities; `composer audit` finds no advisory.
+Evidence: `npm ci` and `npm run build` succeed; `npm audit --package-lock-only` (as the CI scan runs it) finds 0 vulnerabilities; `composer audit` finds no advisory. Browser (Dusk) suite on the new build: 26 passed (100 assertions), run alone. `INDEPENDENT_REVIEW` by a different agent, bound by sha256 to the files committed: approved, no blocker; it confirmed the lockfile's integrity against the published 1.21.0 package, that axios 1.21.0 needs no other package change, that `npm audit --package-lock-only` reports the advisory on the old lockfile and 0 on the new one, and that the one breaking change in 1.21.0 (header defaults set as class instances) does not touch how the app uses axios. Notes, not changed: the lockfile also updates its own copy of the `package.json` range; newer axios releases exist (1.21.0 is the smallest fix). Code commit `e329ac823`.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

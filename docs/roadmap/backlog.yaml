@@ -329,7 +329,7 @@ epics:
         status: accepted
         updated_at: 2026-12-23
         owner_decision: "Owner typed \"Đồng ý nâng axios\" (2026-12-23) after the advisory was reported (register Part 20)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 20)."
+        start_gate: "Local only; audit 0, build and Dusk green, INDEPENDENT_REVIEW approved (sha256-bound; code commit e329ac823); no push without the owner's OK (register Part 20)."
         acceptance_criteria:
           - "package.json asks for axios ^1.21.0 and package-lock.json resolves axios 1.21.0 from registry.npmjs.org; no other package changes."
           - "npm audit (as the CI scan runs it, --package-lock-only) finds 0 vulnerabilities; composer audit finds no advisory."

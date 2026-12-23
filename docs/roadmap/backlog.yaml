@@ -316,7 +316,7 @@ epics:
         status: accepted
         updated_at: 2026-12-23
         owner_decision: "No new decision: follows S0.5 \"Chọn W1\" and \"Chọn T1\" (register Parts 6, 15 and 18); started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-23); closes the S0.20 independent review's F1"
-        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 19)."
+        start_gate: "Local only; full validation green and INDEPENDENT_REVIEW approved (two rounds, sha256-bound; code commit e61dcfd8d); no push without the owner's OK (register Part 19)."
         acceptance_criteria:
           - "PUT api/tasks/{task}, api/zena/tasks/{id}, api/v1/tasks/{task}, PATCH api/zena/tasks/{id}/status and POST api/zena/tasks/{id}/escalate-overdue answer a task the user may not see exactly like a missing one and change or send nothing; a visible task the policy refuses stays 403."
           - "A task change cannot name a hidden task: as a dependency it fails like a missing one, and no api/v1 validation rule reads a hidden task."

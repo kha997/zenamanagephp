@@ -227,6 +227,11 @@ class TaskController
                 ->where('id', $task)
                 ->firstOrFail();
 
+            // OWN-2026-024 S0.21: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            if (!\App\Support\VisibleTaskScope::allowsFor(Auth::guard('api')->user() ?? Auth::user(), (string) $taskModel->id)) {
+                throw new ModelNotFoundException();
+            }
+
             // UAT-RECOVERY-04b (O-13): same object-level boundary as the app/web task controllers.
             if (!$this->actorCan('update', (string) $taskModel->id)) {
                 return JSendResponse::error('Forbidden', 403);

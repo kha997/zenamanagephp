@@ -41,7 +41,7 @@ class LegacyCsvExportSafetyTest extends TestCase
 
         $this->user->assignRole('admin');
         // O-8 B1 (Owner QĐ-O8-1c): the bulk export routes need work.export; a role NAMED admin no longer passes by name.
-        $this->grantThroughTestRole($this->user, ['work.export'], 'o8-b1-export-fixture');
+        $this->grantThroughTestRole($this->user, ['work.export', 'project.view'], 'o8-b1-export-fixture');
 
         $this->disk = config('filesystems.default');
     }
@@ -77,6 +77,9 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @param array<string, mixed> $attributes */
     private function createCoreProject(array $attributes = []): CoreProject
     {
+        // OWN-2026-024 S0.21 fixture: the bulk task export follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+        // The exporting user leads the project, unless the test names the PM.
+        $attributes += ['pm_id' => (string) $this->user->id];
         $model = CoreProject::factory()->createOne($attributes);
         if (!$model instanceof CoreProject) {
             throw new \LogicException('Project factory returned ' . get_debug_type($model) . '.');
@@ -527,6 +530,11 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function task_csv_does_not_load_assignments(): void
     {
+        // OWN-2026-024 S0.21 fixture: for anyone but the company Owner, the bulk task export's visibility rule (VisibleTaskScope, S0.5
+        // "Chọn T1") reads the exporter's OWN assignee rows in the export's WHERE; for the Owner it reads none. What this test pins is
+        // that the export never loads assignments into the file, so the exporter is made the company Owner.
+        $this->user->assignRole(\App\Support\Rbac\RbacProtection::OWNER_ROLE);
+        $this->grantThroughTestRole($this->user, [\App\Support\Rbac\RbacProtection::OWNER_AUTHORITY_CODE], 's21-owner-fixture');
         $project = $this->createCoreProject(['tenant_id' => $this->tenant->id]);
         $task = $this->createCoreTask([
             'tenant_id' => $this->tenant->id,

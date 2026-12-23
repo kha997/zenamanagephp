@@ -69,6 +69,10 @@ class ExportController extends Controller
                     ->where('tenant_id', $trustedTenantId)
                 );
 
+            // OWN-2026-024 S0.21: only the tasks the task page lists (VisibleTaskScope); the Owner its whole company. The count, the
+            // file and the filters below only see these, so naming a hidden task or project counts like a missing one.
+            \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', $request->user());
+
             if (!empty($taskIds)) {
                 $query->whereIn('id', $taskIds);
             }

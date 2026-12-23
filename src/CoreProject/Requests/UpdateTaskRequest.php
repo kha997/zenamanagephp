@@ -17,12 +17,30 @@ class UpdateTaskRequest extends BaseApiRequest
     }
 
     /**
+     * OWN-2026-024 S0.21: the task named by the route, or null when it is missing, of another company or one the user may not
+     * see (VisibleTaskScope). Every rule and check below reads the task through this, so none of them (a name taken in its
+     * project, its project's components, dates or dependencies, its current status or progress) can reveal a hidden task: it is
+     * validated exactly like a missing one.
+     */
+    private function routeTask(): ?Task
+    {
+        $task = Task::find($this->route('task'));
+        $actor = $this->user('api') ?? $this->user();
+        // allowsFor() only allows a task of the actor's own company.
+        if ($task === null || !\App\Support\VisibleTaskScope::allowsFor($actor, (string) $task->id)) {
+            return null;
+        }
+
+        return $task;
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      */
     public function rules(): array
     {
         $taskId = $this->route('task');
-        $task = Task::find($taskId);
+        $task = $this->routeTask();
         
         return [
             'component_id' => [
@@ -74,8 +92,11 @@ class UpdateTaskRequest extends BaseApiRequest
                 'array'
             ],
             'dependencies.*' => [
+                // OWN-2026-024 S0.21: stop at the first failure, and a dependency the user may not see fails exactly like a missing
+                // one (the closure below must not tell a hidden task's project apart).
+                'bail',
                 'integer',
-                'exists:tasks,id',
+                \App\Support\VisibleTaskScope::existsRule($this->user('api') ?? $this->user()),
                 'not_in:' . $taskId, // Không thể phụ thuộc vào chính nó
                 function ($attribute, $value, $fail) use ($task) {
                     // Kiểm tra task dependency phải thuộc cùng project
@@ -220,7 +241,7 @@ class UpdateTaskRequest extends BaseApiRequest
         $startDate = $this->input('start_date');
         $endDate = $this->input('end_date');
         $taskId = $this->route('task');
-        $task = Task::find($taskId);
+        $task = $this->routeTask();
 
         if ($task && ($startDate || $endDate)) {
             $project = $task->project;
@@ -246,7 +267,7 @@ class UpdateTaskRequest extends BaseApiRequest
     {
         $newStatus = $this->input('status');
         $taskId = $this->route('task');
-        $task = Task::find($taskId);
+        $task = $this->routeTask();
         
         if (!$newStatus || !$task) {
             return;
@@ -278,7 +299,7 @@ class UpdateTaskRequest extends BaseApiRequest
         $progress = $this->input('progress_percent');
         $status = $this->input('status');
         $taskId = $this->route('task');
-        $task = Task::find($taskId);
+        $task = $this->routeTask();
         
         if (!$task) {
             return;

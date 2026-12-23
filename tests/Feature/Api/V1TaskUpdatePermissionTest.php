@@ -35,7 +35,8 @@ class V1TaskUpdatePermissionTest extends TestCase
 
     public function test_task_update_holder_can_put_and_patch_a_v1_task(): void
     {
-        $user = $this->userWith(['task.view', 'task.update']);
+        // OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+        $user = $this->userWith(['task.view', 'task.update', 'project.view']);
         $headers = $this->headersFor($user);
         $task = $this->taskFor($user);
 

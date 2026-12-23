@@ -408,6 +408,7 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
 
         $this->web($this->memberA, 'PUT', "/app/tasks/{$t->id}", ['name' => $t->name, 'status' => 'in_progress', 'progress_percent' => 30]);   // assignee
         $this->assertSame('in_progress', DB::table('tasks')->where('id', $t->id)->value('status'));
+        $this->withProjectView($this->pm); // OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
         $this->web($this->pm, 'PUT', "/app/tasks/{$t->id}", ['name' => $t->name, 'status' => 'completed', 'progress_percent' => 100]);        // owning PM
         $this->assertSame('completed', DB::table('tasks')->where('id', $t->id)->value('status'));
     }
@@ -462,6 +463,7 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
         $taskId = DB::table('tasks')->where('name', 'S4b flow task')->value('id');
         $this->assertNotNull($taskId);
 
+        $this->withProjectView($creator); // OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
         $this->web($creator, 'PUT', "/app/tasks/{$taskId}", ['name' => 'S4b flow task', 'status' => 'in_progress']);
         $this->assertSame('in_progress', DB::table('tasks')->where('id', $taskId)->value('status'), 'project PM manages');
         $this->web($this->otherPm, 'PUT', "/app/tasks/{$taskId}", ['name' => 'S4b flow task', 'status' => 'completed']);

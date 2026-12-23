@@ -63,6 +63,31 @@ class UatRecovery04cSurfaceAndPmTest extends TestCase
 
     // ------------------------------------------------------------------ helpers
 
+    /**
+     * OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+     * The development seed's roles lack project.view, which the production role set (production:rbac) gives them; a test-owned
+     * role adds only that code. With $participantOf the user also takes part in that project (it sees the task, not its PM).
+     */
+    private function seesTasksOf(User $u, ?Project $participantOf = null): User
+    {
+        $roleId = (string) \Illuminate\Support\Str::ulid();
+        DB::table('roles')->insert(['id' => $roleId, 'name' => 's21 project view ' . $roleId, 'scope' => 'system', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId, 'permission_id' => (string) DB::table('permissions')->where('name', 'project.view')->value('id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('user_roles')->insert(['user_id' => (string) $u->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
+        if ($participantOf !== null) {
+            DB::table('project_user_roles')->insert([
+                'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $participantOf->id, 'user_id' => (string) $u->id,
+                'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        \Illuminate\Support\Facades\Cache::flush();
+
+        return $u;
+    }
+
     private function actor(?string $seededRole, ?string $legacy = null, ?Tenant $tenant = null): User
     {
         $u = User::factory()->create(['tenant_id' => ($tenant ?? $this->tenantA)->id, 'role' => $legacy]);
@@ -191,6 +216,8 @@ class UatRecovery04cSurfaceAndPmTest extends TestCase
         $this->assertContains($this->api($this->pm1, 'PUT', "/api/v1/tasks/{$foreign->id}", ['name' => 'HIJACK'])->getStatusCode(), [403, 404]);
         $this->assertContains($this->api($this->pm1, 'DELETE', "/api/v1/tasks/{$foreign->id}")->getStatusCode(), [403, 404]);
         // compatibility parameter naming another (managed-by-me) project must not change whose task is authorised
+        // OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in. pm2 takes part in projectX (sees the task) without being its PM, so the policy's 403 is still what is pinned.
+        $this->seesTasksOf($this->pm2, $this->projectX);
         $mismatch = $this->api($this->pm2, 'PUT', "/api/v1/tasks/{$mine->id}?project_id={$this->projectY->id}", ['name' => 'HIJACK']);
         $this->assertSame(403, $mismatch->getStatusCode(), 'authorisation follows the TASK\'s own project, never a caller-supplied project_id');
 

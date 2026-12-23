@@ -78,6 +78,31 @@ class UatRecovery04TaskOwnershipTest extends TestCase
 
     // ----------------------------------------------------------------- helpers
 
+    /**
+     * OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+     * The development seed's roles lack project.view, which the production role set (production:rbac) gives them; a test-owned
+     * role adds only that code. With $participantOf the user also takes part in that project (it sees the task, not its PM).
+     */
+    private function seesTasksOf(User $u, ?Project $participantOf = null): User
+    {
+        $roleId = (string) \Illuminate\Support\Str::ulid();
+        DB::table('roles')->insert(['id' => $roleId, 'name' => 's21 project view ' . $roleId, 'scope' => 'system', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('role_permissions')->insert([
+            'role_id' => $roleId, 'permission_id' => (string) DB::table('permissions')->where('name', 'project.view')->value('id'),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('user_roles')->insert(['user_id' => (string) $u->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
+        if ($participantOf !== null) {
+            DB::table('project_user_roles')->insert([
+                'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $participantOf->id, 'user_id' => (string) $u->id,
+                'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        \Illuminate\Support\Facades\Cache::flush();
+
+        return $u;
+    }
+
     private function actor(?string $seededRole, ?string $legacy = null, ?Tenant $tenant = null): User
     {
         $user = User::factory()->create(['tenant_id' => ($tenant ?? $this->tenantA)->id, 'role' => $legacy]);
@@ -222,6 +247,7 @@ class UatRecovery04TaskOwnershipTest extends TestCase
         // O-10 (S4b): System Admin has no authority from task.delete; it acts only where it is the project PM or an assignee.
         $adminProject = Project::factory()->create(['tenant_id' => $this->tenantA->id, 'pm_id' => $this->admin->id]);
         foreach ([[$this->pm, $this->project], [$this->admin, $adminProject]] as [$who, $proj]) {
+            $this->seesTasksOf($who); // OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
             $t = $this->makeTask($this->memberA, $proj);
             $this->web($who, 'PUT', "/app/tasks/{$t->id}", ['name' => $t->name, 'status' => 'in_progress', 'progress_percent' => 10]);
             $this->assertSame('in_progress', $this->snap($t)[1]);
@@ -264,8 +290,13 @@ class UatRecovery04TaskOwnershipTest extends TestCase
     public function test_denials_are_clean_403_and_never_server_errors(): void
     {
         $t = $this->task;
+        // OWN-2026-024 S0.21 fixture (see seesTasksOf): memberB takes part in the project (sees the task) but is neither assignee nor
+        // PM, so the policy's 403 is still what is pinned.
+        $this->seesTasksOf($this->memberB, $this->project);
         $this->assertSame(403, $this->api($this->memberB, 'PUT', "/api/zena/tasks/{$t->id}", ['name' => $t->name, 'status' => 'completed'])->getStatusCode());
         $legacyMember = $this->actor('Project Member', 'team_member'); // passes the parameterless gate, not the task policy
+        // OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in. It takes part in the project (sees the task) but is neither assignee nor PM, so the policy's 403 is still what is pinned.
+        $this->seesTasksOf($legacyMember, $this->project);
         $this->assertSame(403, $this->api($legacyMember, 'PUT', "/api/tasks/{$t->id}", ['name' => $t->name])->getStatusCode());
         // OWN-2026-024 S0.12: a task the user cannot see now answers 404 like a missing one. To reach the delete policy's denial
         // this pins, the legacy member is made an assignee (it sees the task, T1), and holds no task.delete and is not PM.

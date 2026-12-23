@@ -310,6 +310,19 @@ epics:
           - "The api/v1/work-template project task endpoints answer a project the user may not see exactly like a missing project."
         notes:
           - "Measured on 5d87392eb: any task.view holder listed and opened every task of its company through these APIs (register Part 15)."
+      - id: S0.21
+        title: "Changing a task, its status, escalating it and the bulk task export follow the task page (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-23
+        owner_decision: "No new decision: follows S0.5 \"Chọn W1\" and \"Chọn T1\" (register Parts 6, 15 and 18); started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-23); closes the S0.20 independent review's F1"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 19)."
+        acceptance_criteria:
+          - "PUT api/tasks/{task}, api/zena/tasks/{id}, api/v1/tasks/{task}, PATCH api/zena/tasks/{id}/status and POST api/zena/tasks/{id}/escalate-overdue answer a task the user may not see exactly like a missing one and change or send nothing; a visible task the policy refuses stays 403."
+          - "A task change cannot name a hidden task: as a dependency it fails like a missing one, and no api/v1 validation rule reads a hidden task."
+          - "POST api/tasks/bulk/export counts and writes only tasks the user may see; naming a hidden task or project counts like a missing one; the Owner its whole company."
+        notes:
+          - "Measured on 19fda38b3: a hidden task answered 403 (not 404) on PUT, its details on escalate-overdue, a hidden dependency was accepted, and the export counted the whole company (S0.20 review F1)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

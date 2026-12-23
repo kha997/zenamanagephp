@@ -480,7 +480,8 @@ class TaskController extends BaseApiController
 
         $task = $this->taskForTenant($request, $id, ['assignee:id,name,email']);
 
-        if (!$task) {
+        // OWN-2026-024 S0.21: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
@@ -575,7 +576,8 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.21: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
@@ -596,7 +598,8 @@ class TaskController extends BaseApiController
             'estimated_hours' => 'nullable|numeric|min:0',
             'actual_hours' => 'nullable|numeric|min:0',
             'dependencies' => 'nullable|array',
-            'dependencies.*' => 'exists:tasks,id',
+            // OWN-2026-024 S0.21: a dependency the user may not see fails this rule exactly like a missing one.
+            'dependencies.*' => [\App\Support\VisibleTaskScope::existsRule($user)],
         ]);
 
         if ($validator->fails()) {
@@ -708,7 +711,8 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.21: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 

@@ -323,6 +323,19 @@ epics:
           - "POST api/tasks/bulk/export counts and writes only tasks the user may see; naming a hidden task or project counts like a missing one; the Owner its whole company."
         notes:
           - "Measured on 19fda38b3: a hidden task answered 403 (not 404) on PUT, its details on escalate-overdue, a hidden dependency was accepted, and the export counted the whole company (S0.20 review F1)."
+      - id: S0.22
+        title: "Upgrade axios 1.20.0 to 1.21.0 for advisory GHSA-6746-99mh-37fc (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-23
+        owner_decision: "Owner typed \"Đồng ý nâng axios\" (2026-12-23) after the advisory was reported (register Part 20)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 20)."
+        acceptance_criteria:
+          - "package.json asks for axios ^1.21.0 and package-lock.json resolves axios 1.21.0 from registry.npmjs.org; no other package changes."
+          - "npm audit (as the CI scan runs it, --package-lock-only) finds 0 vulnerabilities; composer audit finds no advisory."
+          - "npm ci and npm run build succeed; the browser (Dusk) suite passes on the new build."
+        notes:
+          - "CI on 19fda38b3: the Security Vulnerability Scan failed only on GHSA-6746-99mh-37fc (high, axios 1.20.0, fixed in 1.21.0, published 2026-12-22)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

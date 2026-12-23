@@ -719,6 +719,15 @@ Still open, recorded, not started: the items of Part 18 not closed here (filters
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
+**Part 20 — S0.22: axios upgrade for the new advisory (Owner instruction 2026-12-23, typed in the side session, verbatim "Đồng ý nâng axios"; local only).** The S0.20 CI's "Security Vulnerability Scan" failed on GHSA-6746-99mh-37fc (high; `axios` 1.20.0, fixed in 1.21.0; published 2026-12-22). This was reported to the Owner before any change of scope, and the Owner approved the upgrade as its own small slice.
+
+- **Change:** `package.json` asks for `axios` `^1.21.0` (was `^1.6.2`); `package-lock.json` changes only the `axios` entry (1.20.0 to 1.21.0, from registry.npmjs.org, with its integrity hash). No other package and no application code changes. The browser code imports axios only in `resources/js/bootstrap.js` (as `window.axios`); `resources/js/app.js` uses it for default headers and request/response interceptors. No call pattern changes.
+- **Who gains or loses something:** nobody; no permission or data changes.
+
+Evidence: `npm ci` and `npm run build` succeed; `npm audit --package-lock-only` (as the CI scan runs it) finds 0 vulnerabilities; `composer audit` finds no advisory.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

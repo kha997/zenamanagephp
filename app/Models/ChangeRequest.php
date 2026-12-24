@@ -386,7 +386,7 @@ class ChangeRequest extends Model
      */
     public static function getTotalApprovedImpactCost(string $projectId): float
     {
-        return static::forProject($projectId)
+        return (float) static::forProject($projectId)
                     ->approved()
                     ->sum('impact_cost');
     }
@@ -396,7 +396,7 @@ class ChangeRequest extends Model
      */
     public static function getTotalApprovedImpactDays(string $projectId): int
     {
-        return static::forProject($projectId)
+        return (int) static::forProject($projectId)
                     ->approved()
                     ->sum('impact_days');
     }

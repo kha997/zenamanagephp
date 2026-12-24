@@ -387,15 +387,29 @@ epics:
         priority: P1
         status: done
         updated_at: 2026-12-24
-        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 8e878c427 (local, not pushed); UatRecovery18gS25ForgottenPasswordTest; full validation green; independent review approved (round 2)."
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 8e878c427; UatRecovery18gS25ForgottenPasswordTest; full validation green; independent review approved (round 2)."
         owner_decision: "No new decision; started on the owner's \"Sửa tiếp\" (2026-12-24, relayed)"
-        start_gate: "Done locally: independent review approved; no push without the owner's OK (register Part 23)."
+        start_gate: "Pushed 2026-12-24 on the owner's typed \"Đồng ý đẩy lên\"; CI 37/37 (register Part 23)."
         acceptance_criteria:
           - "From the login page: ask for a link, open it from the e-mail, choose a new password, sign in; the same through the API."
           - "Same answer whether or not an address has an account; a link works once, for 60 minutes, for its own account only; deactivated accounts stay closed; requests are limited."
           - "A reset ends the user's sessions and API tokens; no token or password in answers or logs; the admin reset keeps working."
         notes:
           - "Real use needs e-mail sending and APP_URL configured: owner decision, not part of this item. Two-factor and password reuse are out of scope."
+      - id: S0.26
+        title: "Faults that hit everybody: sign-in circle without a role, MySQL errors (phase tasks, quotes, contract page), task list filters, watchers (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-24
+        owner_decision: "No new decision; started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-24)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 24)."
+        acceptance_criteria:
+          - "An account that may not open the start page gets a page with a way to sign out, never an endless redirect; other denials behave as before."
+          - "On MySQL the work-template tasks of a phase can be listed, opened and changed, a quote can be sent, and the page of a construction contract opens."
+          - "The filters assignee_id, watcher_id, overdue, due_soon and search of the API task lists work and only narrow the tasks the user already sees."
+          - "A task can be created with watchers; watching opens nothing."
+        notes:
+          - "Found, not changed: two dashboard interfaces that no page uses fail on MySQL (register Part 24)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

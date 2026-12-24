@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Services\DeliverablePdfExportService;
 use App\Services\DeliverableTemplateVersionService;
 use App\Services\DocumentContext\DocumentContextRegistry;
+use App\Support\InspectionAuthority;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -235,10 +236,12 @@ class ContractPageController extends Controller
                 ->with('assignee:id,name')
                 ->orderBy('created_at')
                 ->get();
-            $progress['inspectionCount'] = \App\Models\QcInspection::query()
+            // An inspection belongs to a project through its QC plan; count those the user may open (InspectionAuthority).
+            $inspections = \App\Models\QcInspection::query()
                 ->where('tenant_id', $tenantId)
-                ->where('project_id', (string) $contract->project_id)
-                ->count();
+                ->whereHas('qcPlan', fn ($plan) => $plan->where('project_id', (string) $contract->project_id));
+            InspectionAuthority::listInspections($inspections, Auth::user());
+            $progress['inspectionCount'] = $inspections->count();
             $progress['openNcrCount'] = \App\Models\Ncr::query()
                 ->where('tenant_id', $tenantId)
                 ->where('project_id', (string) $contract->project_id)

@@ -160,4 +160,34 @@ class AuthenticationTest extends DuskTestCase
                     ->assertPathIs('/app/today');
         });
     }
+
+    /**
+     * OWN-2026-024 S0.26: an account without a role used to be sent between /login and /app/today until the browser gave up.
+     */
+    public function test_an_account_without_a_role_gets_a_page_and_can_sign_out(): void
+    {
+        $user = User::factory()->create([
+            'tenant_id' => Tenant::factory()->create()->id,
+            'password' => bcrypt('Zs-mat-khau-1'),
+            'is_active' => true,
+        ]);
+
+        $this->browse(function (Browser $browser) use ($user) {
+            $browser->logout()
+                ->visit('/login')
+                ->type('email', $user->email)
+                ->type('password', 'Zs-mat-khau-1')
+                ->press('Login')
+                ->waitForText('Chưa có quyền truy cập')
+                ->assertPathIs('/app/no-access')
+                ->visit('/projects')
+                ->waitForText('Chưa có quyền truy cập')
+                ->clickLink('Về trang Hôm nay')
+                ->waitForText('Chưa có quyền truy cập')
+                ->screenshot('s26-no-access')
+                ->press('Đăng xuất')
+                ->waitForLocation('/login')
+                ->assertGuest();
+        });
+    }
 }

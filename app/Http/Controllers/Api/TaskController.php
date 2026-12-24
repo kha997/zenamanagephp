@@ -10,6 +10,7 @@ use App\Models\Ncr;
 use App\Models\Notification;
 use App\Models\Task;
 use App\Models\TaskAssignment;
+use App\Models\TaskWatcher;
 use App\Services\ZenaAuditLogger;
 use App\Support\TaskCreationAuthority;
 use Illuminate\Http\JsonResponse;
@@ -204,6 +205,15 @@ class TaskController extends BaseApiController
                 return $this->error('Unauthorized', 401);
             }
 
+            $request->validate([
+                'assignee_id' => ['nullable', 'string'],
+                'watcher_id' => ['nullable', 'string'],
+                'search' => ['nullable', 'string', 'max:255'],
+                'overdue' => ['nullable', 'in:0,1,true,false'],
+                'due_soon' => ['nullable', 'in:0,1,true,false'],
+                'due_soon_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            ]);
+
             $query = Task::with([
                 'project:id,name,status',
                 'assignee:id,name,email',
@@ -242,12 +252,12 @@ class TaskController extends BaseApiController
                 $query->byWatcher($request->input('watcher_id'));
             }
 
-            if ($request->filled('overdue')) {
+            if ($request->boolean('overdue')) {
                 $query->overdue();
             }
 
-            if ($request->filled('due_soon')) {
-                $query->dueSoon($request->input('due_soon_days', 3));
+            if ($request->boolean('due_soon')) {
+                $query->dueSoon((int) ($request->input('due_soon_days') ?? 3));
             }
 
             if ($request->filled('search')) {
@@ -260,6 +270,8 @@ class TaskController extends BaseApiController
                 ->paginate($perPage);
 
             return $this->zenaSuccessResponse($tasks, 'Tasks retrieved successfully');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->failResponse($e->errors(), 'Validation failed', 422);
         } catch (\Exception $e) {
             Log::error('Task index error: ' . $e->getMessage());
 
@@ -406,7 +418,10 @@ class TaskController extends BaseApiController
 
             // Add watchers if provided
             if ($request->filled('watchers')) {
-                $task->watchers()->sync($request->input('watchers'));
+                // Rows are written through the model: the relation would leave out the id the table requires.
+                foreach (array_unique($request->input('watchers')) as $watcherId) {
+                    TaskWatcher::query()->create(['task_id' => (string) $task->id, 'user_id' => $watcherId]);
+                }
             }
 
             // Add dependencies if provided

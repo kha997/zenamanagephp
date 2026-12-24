@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Services\TaskDependencyService;
 use App\Traits\TenantScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -143,6 +144,13 @@ class Task extends Model
     public const STATUS_ON_HOLD = 'on_hold';
     public const STATUS_CANCELLED = 'cancelled';
     public const STATUS_TODO = self::STATUS_PENDING;
+
+    /** Work still to be done, as on the page "Hôm nay" (OpenWorkReadQuery): not completed, not cancelled. */
+    public const OPEN_STATUSES = [
+        self::STATUS_PENDING,
+        self::STATUS_IN_PROGRESS,
+        self::STATUS_ON_HOLD,
+    ];
 
     public const VALID_STATUSES = [
         self::STATUS_PENDING,
@@ -483,6 +491,96 @@ class Task extends Model
     public function scopeByPriority($query, string $priority)
     {
         return $query->where('priority', $priority);
+    }
+
+    /**
+     * Scope: tasks assigned to a user, as VisibleTaskScope counts it: assigned_to, assignee_id or an assignment row with
+     * role assignee (not reviewer or observer).
+     *
+     * @param Builder<self> $query
+     *
+     * @return Builder<self>
+     */
+    public function scopeByAssignee(Builder $query, string $userId): Builder
+    {
+        return $query->where(function ($q) use ($userId) {
+            $q->where('tasks.assigned_to', $userId)
+              ->orWhere('tasks.assignee_id', $userId)
+              ->orWhereExists(function ($assignment) use ($userId) {
+                  $assignment->selectRaw('1')
+                      ->from('task_assignments')
+                      ->whereColumn('task_assignments.task_id', 'tasks.id')
+                      ->where('task_assignments.user_id', $userId)
+                      ->where('task_assignments.role', 'assignee');
+              });
+        });
+    }
+
+    /**
+     * Scope: tasks a user watches.
+     *
+     * @param Builder<self> $query
+     *
+     * @return Builder<self>
+     */
+    public function scopeByWatcher(Builder $query, string $userId): Builder
+    {
+        $query->whereExists(function ($watcher) use ($userId) {
+            $watcher->selectRaw('1')
+                ->from('task_watchers')
+                ->whereColumn('task_watchers.task_id', 'tasks.id')
+                ->where('task_watchers.user_id', $userId);
+        });
+
+        return $query;
+    }
+
+    /**
+     * Scope: open tasks whose end date has passed; a task ending today is not overdue.
+     *
+     * @param Builder<self> $query
+     *
+     * @return Builder<self>
+     */
+    public function scopeOverdue(Builder $query): Builder
+    {
+        $query->whereIn('tasks.status', self::OPEN_STATUSES)
+            ->whereDate('tasks.end_date', '<', now()->toDateString());
+
+        return $query;
+    }
+
+    /**
+     * Scope: open tasks ending today or within the given number of days.
+     *
+     * @param Builder<self> $query
+     *
+     * @return Builder<self>
+     */
+    public function scopeDueSoon(Builder $query, int $days = 3): Builder
+    {
+        $query->whereIn('tasks.status', self::OPEN_STATUSES)
+            ->whereDate('tasks.end_date', '>=', now()->toDateString())
+            ->whereDate('tasks.end_date', '<=', now()->addDays($days)->toDateString());
+
+        return $query;
+    }
+
+    /**
+     * Scope: the text is in the name or the description; % and _ are ordinary characters.
+     *
+     * @param Builder<self> $query
+     *
+     * @return Builder<self>
+     */
+    public function scopeSearch(Builder $query, string $search): Builder
+    {
+        $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
+
+        return $query->where(function ($q) use ($like) {
+            $q->whereRaw("tasks.name LIKE ? ESCAPE '!'", [$like])
+              ->orWhereRaw("tasks.description LIKE ? ESCAPE '!'", [$like]);
+        });
     }
 
     /**

@@ -1069,7 +1069,8 @@ class CrmPageController extends Controller
                 return;
             }
 
-            $subtotal = QuoteLineItem::query()
+            // MySQL gives SUM() as a string.
+            $subtotal = (float) QuoteLineItem::query()
                 ->where('quote_id', $quote->id)
                 ->where('tenant_id', $tenantId)
                 ->sum('amount');

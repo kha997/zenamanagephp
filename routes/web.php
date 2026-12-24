@@ -357,6 +357,8 @@ Route::prefix('admin')->name('admin-')->middleware(['auth', 'tenant.isolation', 
 
 // App Routes (tenant-scoped, auth + tenant isolation enforced)
 Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->group(function () {
+    // OWN-2026-024 S0.26: the end of a denial that cannot go back; it asks for no permission and sends nobody on.
+    Route::get('/no-access', fn () => response()->view('errors.no-access', [], 403))->name('no-access');
     Route::get('/dashboard', [App\Http\Controllers\Web\AppController::class, 'dashboard'])->name('dashboard');
 
     // OWN-2026-024 S0.5 (Owner "Chọn W1"): the Projects and Tasks pages need project.view and show only the user's projects.

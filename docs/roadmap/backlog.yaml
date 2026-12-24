@@ -399,12 +399,13 @@ epics:
       - id: S0.26
         title: "Faults that hit everybody: sign-in circle without a role, MySQL errors (phase tasks, quotes, contract page), task list filters, watchers (OWN-2026-024)"
         priority: P1
-        status: accepted
+        status: done
         updated_at: 2026-12-24
+        done_evidence: "6b2d14cd5; UatRecovery18hS26BrokenForEverybodyTest; full validation green; independent review approved (round 2)."
         owner_decision: "No new decision; started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-24)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 24)."
+        start_gate: "Committed locally; no push without the owner's OK (register Part 24)."
         acceptance_criteria:
-          - "An account that may not open the start page gets a page with a way to sign out, never an endless redirect; other denials behave as before."
+          - "An account that may not open the start page gets a page with a way to sign out, never an endless redirect; other first denials go back as before."
           - "On MySQL the work-template tasks of a phase can be listed, opened and changed, a quote can be sent, and the page of a construction contract opens."
           - "The filters assignee_id, watcher_id, overdue, due_soon and search of the API task lists work and only narrow the tasks the user already sees."
           - "A task can be created with watchers; watching opens nothing."

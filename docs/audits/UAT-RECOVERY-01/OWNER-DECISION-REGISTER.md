@@ -809,7 +809,14 @@ Found, not changed (existed before):
 - `GET api/zena/tasks?search=` refuses some ordinary characters, for example `!`, `(` and `&`, with 400 (its input filter).
 - `TaskController::statistics` adds all its conditions to one query, so its figures would be wrong; it has no route. `TodayPerformanceTest`'s query count test fails when run alone, also before this change.
 
-`INDEPENDENT_REVIEW`: round 1 asked for changes (one High: three existing tests broken by the first design; one Medium: the circle through `/projects` and `/tasks`; Low points and the quote fault); all repaired. Round 2 pending.
+`INDEPENDENT_REVIEW`: round 1 asked for changes (one High: three existing tests broken by the first design; one Medium: the circle through `/projects` and `/tasks`; Low points and the quote fault); all repaired. Round 2: approved. Code commit `6b2d14cd5`, exactly the reviewed files; this validation text and the additions below were written after the approval.
+
+Full local validation on the reviewed files: Feature 2853 (34 skipped), Integration 31, API 825, Recovery on MySQL 757 of 757, database parity 9, browser tests 26, PHPStan, deptrac and SSOT green. Unit: 960 with only the 5 `EvidenceFreshnessLiveCheckTest` failures that this machine always shows.
+
+Added from round 2:
+- From a page without a permission check, such as `/app/dashboard`, a second click on the same closed link shows the no-access page instead of going back. Someone whose session ends on that page returns to it after signing in; it links to "Hôm nay".
+- Not changed (existed before): `GET api/v1/notification-rules/project/{projectId}` answers 500 (it declares a whole number, the id is text).
+- Not changed (existed before, found by reading): the page of a construction contract lists all tasks and counts all open defects of the project, also for a reader who takes no part in it. Of the seeded roles only the Owner reads contracts, so this concerns roles a company makes itself; whether it is wanted is an Owner decision.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

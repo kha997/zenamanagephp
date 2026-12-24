@@ -368,6 +368,19 @@ epics:
           - "No grant; nobody gains a view."
         notes:
           - "Measured on fcae0ceee: a member removed from a project, or without document.view, received every document of the project; any holder of the change-request or submittal view code received its linked documents (S0.17 review F1). The project list had the same gap (new)."
+      - id: S0.24
+        title: "No answer carries a user's sign-in secrets (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-24
+        owner_decision: "No new decision; started on the owner's \"Làm tiếp luôn\" (2026-12-23, relayed)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 22)."
+        acceptance_criteria:
+          - "No API answer, export, event or audit entry that serialises a user carries the two-factor secret, recovery codes, password history, e-mail tokens or single sign-on identity, nor the password hash or remember token."
+          - "Sign-in still works, and the application still reads the stored values."
+          - "No grant; which other profile fields colleagues may see is left to the owner."
+        notes:
+          - "Found, not changed: the API password reset answers 500; two-factor and password history cannot run (missing import and library)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

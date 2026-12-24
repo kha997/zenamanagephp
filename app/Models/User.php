@@ -75,9 +75,19 @@ class User extends Authenticatable
         'role',
     ];
 
+    /** Sign-in secrets: never in an answer, export or log (OWN-2026-024 S0.24). Code still reads them as attributes. */
     protected $hidden = [
         'password',
         'remember_token',
+        'mfa_secret',
+        'mfa_recovery_codes',
+        'password_history',
+        'email_verification_token',
+        'email_change_token',
+        'oidc_subject_id',
+        'oidc_data',
+        'saml_name_id',
+        'saml_data',
     ];
 
     protected $casts = [

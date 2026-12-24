@@ -194,7 +194,10 @@ class UserTest extends TestCase
     /** @test */
     public function it_hides_sensitive_attributes()
     {
-        $hidden = ['password', 'remember_token'];
+        $hidden = [
+            'password', 'remember_token', 'mfa_secret', 'mfa_recovery_codes', 'password_history', 'email_verification_token', 'email_change_token',
+            'oidc_subject_id', 'oidc_data', 'saml_name_id', 'saml_data',
+        ];
 
         $this->assertEquals($hidden, $this->user->getHidden());
     }

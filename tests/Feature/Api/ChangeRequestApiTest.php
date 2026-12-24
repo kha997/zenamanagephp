@@ -407,6 +407,10 @@ class ChangeRequestApiTest extends TestCase
 
     public function test_show_exposes_minimal_affected_scope_summary_from_canonical_surfaces(): void
     {
+        // OWN-2026-024 S0.23 fixture: linked documents are shown only to a user who may open them (document.view; own upload).
+        $documentView = \App\Models\Permission::firstOrCreate(['code' => 'document.view'], ['name' => 'document.view', 'module' => 'document', 'action' => 'view', 'description' => 'document.view']);
+        Role::query()->where('name', 'o17-cr-apply-fixture')->firstOrFail()->permissions()->syncWithoutDetaching([$documentView->id]);
+
         $changeRequest = ChangeRequest::factory()->create([
             'project_id' => $this->project->id,
             'requested_by' => $this->user->id,

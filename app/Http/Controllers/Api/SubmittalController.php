@@ -213,7 +213,8 @@ class SubmittalController extends ApiBaseController
                 'project:id,name',
                 'submittedBy:id,name',
                 'reviewedBy:id,name',
-                'documents',
+                // OWN-2026-024 S0.23: only the documents the user may open (VisibleRecordScope).
+                'documents' => static fn (\Illuminate\Database\Eloquent\Relations\Relation $documents) => \App\Support\VisibleRecordScope::listLinkedDocuments($documents->getQuery(), $user),
             ]);
 
             $this->authorize('view', $submittal);

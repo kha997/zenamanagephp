@@ -84,7 +84,9 @@ class ProjectController extends Controller
 
             $user = Auth::user();
             $project = $this->projectRepository->getProjectById($id, [
-                'client', 'projectManager', 'teamMembers', 'tasks', 'documents',
+                'client', 'projectManager', 'teamMembers', 'tasks',
+                // OWN-2026-024 S0.23: only the documents the user may open (VisibleRecordScope).
+                'documents' => static fn (\Illuminate\Database\Eloquent\Relations\Relation $documents) => \App\Support\VisibleRecordScope::listLinkedDocuments($documents->getQuery(), $user),
             ], $tenantId);
 
             if (!$project) {

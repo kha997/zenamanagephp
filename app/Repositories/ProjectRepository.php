@@ -79,7 +79,15 @@ class ProjectRepository
             $query->where('end_date', '<=', $filters['end_date']);
         }
 
-        return $query->with($this->defaultWith())->paginate($perPage);
+        $query->with($this->defaultWith());
+
+        // OWN-2026-024 S0.23: the projects listed to a user carry only the documents that user may open (VisibleRecordScope).
+        if (isset($filters['visible_to'])) {
+            $viewer = $filters['visible_to'];
+            $query->with(['documents' => static fn (\Illuminate\Database\Eloquent\Relations\Relation $documents) => \App\Support\VisibleRecordScope::listLinkedDocuments($documents->getQuery(), $viewer)]);
+        }
+
+        return $query->paginate($perPage);
     }
 
     /**

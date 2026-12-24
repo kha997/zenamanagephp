@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
  * The caller answers a record that fails this exactly like a missing one.
  *
  * S0.17 — the list*() methods narrow a list query to exactly the records the method of the same record would open.
+ * S0.23 — listLinkedDocuments() is for documents shown inside another record (a project, change request or submittal).
  */
 final class VisibleRecordScope
 {
@@ -58,6 +59,26 @@ final class VisibleRecordScope
     /** @param Builder<Document> $query */
     public static function listDocuments(Builder $query, mixed $user): void
     {
+        self::narrow($query, $user, ['uploaded_by', 'approver_id']);
+    }
+
+    /**
+     * Documents shown inside another record: the ones the API would open for the user, that is `document.view` (the route and
+     * policy code of GET api/zena/documents/{id}) and listDocuments().
+     *
+     * @template TDocument of \Illuminate\Database\Eloquent\Model
+     *
+     * @param Builder<TDocument> $query a query on the documents table
+     */
+    public static function listLinkedDocuments(Builder $query, mixed $user): void
+    {
+        if (!$user instanceof User || !$user->hasPermission('document.view')) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+        // A deleted document opens for nobody; Project::documents() uses a model without the soft-delete scope.
+        $query->whereNull($query->qualifyColumn('deleted_at'));
         self::narrow($query, $user, ['uploaded_by', 'approver_id']);
     }
 

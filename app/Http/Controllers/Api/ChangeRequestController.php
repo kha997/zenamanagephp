@@ -1253,6 +1253,8 @@ class ChangeRequestController extends BaseApiController
             ->where('project_id', (string) $changeRequest->project_id)
             ->where('linked_entity_type', Document::ENTITY_TYPE_CR)
             ->where('linked_entity_id', (string) $changeRequest->id)
+            // OWN-2026-024 S0.23: only the documents the user may open (VisibleRecordScope).
+            ->tap(static fn (\Illuminate\Database\Eloquent\Builder $visible) => \App\Support\VisibleRecordScope::listLinkedDocuments($visible, Auth::user()))
             ->get(['id', 'project_id', 'title', 'linked_entity_type', 'linked_entity_id', 'status', 'document_type'])
             ->map(fn (Document $document): array => [
                 'id' => (string) $document->id,

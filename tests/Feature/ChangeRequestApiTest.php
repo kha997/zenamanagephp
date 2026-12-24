@@ -650,6 +650,9 @@ class ChangeRequestApiTest extends TestCase
 
     public function test_show_returns_minimal_affected_scope_summary_from_canonical_owner_surfaces(): void
     {
+        // OWN-2026-024 S0.23 fixture: linked documents are shown only to a user who may open them (document.view; own upload).
+        $this->ensureChangeRequestPermissions(['document.view']);
+
         $changeRequest = ChangeRequest::factory()->create([
             'tenant_id' => $this->tenant->id,
             'project_id' => $this->project->id,

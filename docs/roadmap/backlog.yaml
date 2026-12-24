@@ -371,10 +371,11 @@ epics:
       - id: S0.24
         title: "No answer carries a user's sign-in secrets (OWN-2026-024)"
         priority: P1
-        status: accepted
+        status: done
         updated_at: 2026-12-24
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 43868247d (local, not pushed); UatRecovery18fS24AccountSecurityFieldsTest; full validation green; independent review approved (round 2)."
         owner_decision: "No new decision; started on the owner's \"Làm tiếp luôn\" (2026-12-23, relayed)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 22)."
+        start_gate: "Done locally: independent review approved; no push without the owner's OK (register Part 22)."
         acceptance_criteria:
           - "No API answer, export, event or audit entry that serialises a user carries the two-factor secret, recovery codes, password history, e-mail tokens or single sign-on identity, nor the password hash or remember token."
           - "Sign-in still works, and the application still reads the stored values."

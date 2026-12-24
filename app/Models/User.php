@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Mail\PasswordResetEmail;
 use App\Traits\HasRoles;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -89,6 +91,16 @@ class User extends Authenticatable
         'saml_name_id',
         'saml_data',
     ];
+
+    /**
+     * OWN-2026-024 S0.25: the link of a forgotten password (called by Laravel's password broker).
+     *
+     * @param string $token
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        Mail::to($this->getEmailForPasswordReset())->send(new PasswordResetEmail($this->getEmailForPasswordReset(), $token));
+    }
 
     protected $casts = [
         'email_verified_at' => 'datetime',

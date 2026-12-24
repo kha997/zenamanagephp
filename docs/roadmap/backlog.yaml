@@ -382,6 +382,19 @@ epics:
           - "No grant; which other profile fields colleagues may see is left to the owner."
         notes:
           - "Found, not changed: the API password reset answers 500; two-factor and password history cannot run (missing import and library)."
+      - id: S0.25
+        title: "A user who forgot the password can set a new one (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-24
+        owner_decision: "No new decision; started on the owner's \"Sửa tiếp\" (2026-12-24, relayed)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 23)."
+        acceptance_criteria:
+          - "From the login page: ask for a link, open it from the e-mail, choose a new password, sign in; the same through the API."
+          - "Same answer whether or not an address has an account; a link works once, for 60 minutes, for its own account only; deactivated accounts stay closed; requests are limited."
+          - "A reset ends the user's sessions and API tokens; no token or password in answers or logs; the admin reset keeps working."
+        notes:
+          - "Real use needs e-mail sending and APP_URL configured: owner decision, not part of this item. Two-factor and password reuse are out of scope."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

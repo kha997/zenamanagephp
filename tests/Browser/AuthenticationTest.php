@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Browser;
 
+use App\Mail\PasswordResetEmail;
+use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\Password;
 use Laravel\Dusk\Browser;
 use Tests\DuskTestCase;
 
@@ -111,6 +114,50 @@ class AuthenticationTest extends DuskTestCase
                     ->press('Send Password Reset Link')
                     ->waitForText('We have emailed your password reset link')
                     ->assertSee('We have emailed your password reset link');
+        });
+    }
+
+    /**
+     * Test the link of a forgotten password: the page reads it from the address, keeps it over an error, and it works once.
+     */
+    public function test_password_reset_link_sets_a_new_password()
+    {
+        $tenant = Tenant::factory()->create();
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'email' => 'reset+link@example.com',
+        ]);
+        $this->artisan('production:rbac')->assertExitCode(0);
+        $user->roles()->attach(Role::where('name', 'Project Manager')->firstOrFail()->id);
+        $link = (new PasswordResetEmail($user->email, Password::createToken($user)))->resetUrl;
+        $path = substr($link, strpos($link, '/password/reset/new'));
+
+        $this->browse(function (Browser $browser) use ($user, $path) {
+            $browser->visit('/password/reset/new')
+                    ->waitForText('This link is incomplete')
+                    ->assertMissing('#new-password-form')
+                    ->visit('/login')
+                    ->visit('/password/reset/new#token=older-link&email=older%40example.com')
+                    ->waitFor('#new-password-form')
+                    ->assertInputValue('email', 'older@example.com')
+                    ->visit($path) // same page: only the part after the # changes
+                    ->waitUntil("document.getElementById('email').value === '{$user->email}'")
+                    ->assertScript('window.location.hash', '')
+                    ->type('password', 'weak')
+                    ->type('password_confirmation', 'weak')
+                    ->press('Change Password')
+                    ->waitForText('Password must be at least 8 characters.')
+                    ->assertInputValue('email', $user->email)
+                    ->type('password', 'New-pass-22!')
+                    ->type('password_confirmation', 'New-pass-22!')
+                    ->press('Change Password')
+                    ->waitForText('Your password has been changed.')
+                    ->assertPathIs('/login')
+                    ->type('email', $user->email)
+                    ->type('password', 'New-pass-22!')
+                    ->press('Login')
+                    ->waitForLocation('/app/today')
+                    ->assertPathIs('/app/today');
         });
     }
 }

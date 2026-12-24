@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\DashboardResourceController;
 use App\Http\Controllers\Api\UploadController;
 use App\Http\Controllers\Api\WebSocketAuthController;
 use App\Http\Controllers\Api\WidgetController;
+use App\Http\Controllers\Auth\PasswordResetPageController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Models\Project;
@@ -66,9 +67,11 @@ Route::get('/login', function () {
 
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 
-Route::get('/password/reset', function () {
-    return redirect('/login')->with('info', 'Enter your email to reset the password.');
-})->name('password.reset');
+// OWN-2026-024 S0.25: forgotten password.
+Route::get('/password/reset', [PasswordResetPageController::class, 'requestForm'])->name('password.reset');
+Route::post('/password/reset', [PasswordResetPageController::class, 'send'])->middleware('throttle:5,1,password-reset-send')->name('password.reset.send');
+Route::get('/password/reset/new', [PasswordResetPageController::class, 'newPasswordForm'])->name('password.reset.new');
+Route::post('/password/reset/new', [PasswordResetPageController::class, 'store'])->middleware('throttle:10,1,password-reset-store')->name('password.reset.store');
 
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 

@@ -357,10 +357,11 @@ epics:
       - id: S0.23
         title: "Documents shown inside a project, change request or submittal follow the rule for opening a document (OWN-2026-024)"
         priority: P1
-        status: accepted
-        updated_at: 2026-12-23
+        status: done
+        updated_at: 2026-12-24
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 9fcc1ce18 (local, not pushed); UatRecovery18eS23LinkedDocumentsTest; full validation green; independent review approved (round 2)."
         owner_decision: "No new decision: follows the API rule for opening a document (S0.13, S0.17); started on the owner's \"Làm phần tài liệu\" (2026-12-23, relayed)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 21)."
+        start_gate: "Done locally: independent review approved; no push without the owner's OK (register Part 21)."
         acceptance_criteria:
           - "GET api/projects, api/projects/{project} and their api/zena aliases, GET api/zena/change-requests/{id} and GET api/zena/submittals/{id} show only documents the API would open for the user: document.view, and a project it leads or takes part in, or its own upload or approval; never a deleted document; the Owner its whole company."
           - "The record around the documents is answered as before, and the document list stays present (empty when nothing may be shown)."

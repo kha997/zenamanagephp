@@ -473,12 +473,23 @@ epics:
         updated_at: 2026-12-25
         done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 404970f9b; independent review approved (round 2); full validation (register Part 29)"
         owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-25; register Part 29)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 29)."
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 29)."
         acceptance_criteria:
           - "Creating a change request works for every project name, on both addresses, and for projects whose names start alike."
           - "Numbers already given do not change; no permission or data changes."
         notes:
-          - "Found, not changed: RFI and submittal numbers are cut from the project's name in the same way."
+          - "RFI and submittal numbers were cut from the project's name in the same way; fixed in S0.32."
+      - id: S0.32
+        title: "An RFI and a submittal can be created in every project, whatever its name (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-26
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 278324030; independent review approved (round 3); full validation (register Part 30)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-25; register Part 30)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 30)."
+        acceptance_criteria:
+          - "Creating an RFI or a submittal works for every project name, and for projects whose names start alike."
+          - "Numbers already given do not change; no permission or data changes."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

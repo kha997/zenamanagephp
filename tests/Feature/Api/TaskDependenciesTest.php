@@ -266,12 +266,14 @@ class TaskDependenciesTest extends TestCase
     public function test_can_get_task_dependencies()
     {
         $task1 = Task::factory()->create([
+            'assignee_id' => $this->user->id, // OWN-2026-024 S0.27: only dependencies the user may see are listed
             'project_id' => $this->project->id,
             'created_by' => $this->user->id,
             'tenant_id' => $this->project->tenant_id,
         ]);
 
         $task2 = Task::factory()->create([
+            'assignee_id' => $this->user->id, // OWN-2026-024 S0.27: only dependencies the user may see are listed
             'project_id' => $this->project->id,
             'created_by' => $this->user->id,
             'tenant_id' => $this->project->tenant_id,

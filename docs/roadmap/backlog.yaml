@@ -401,9 +401,9 @@ epics:
         priority: P1
         status: done
         updated_at: 2026-12-24
-        done_evidence: "6b2d14cd5; UatRecovery18hS26BrokenForEverybodyTest; full validation green; independent review approved (round 2)."
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 6b2d14cd5; UatRecovery18hS26BrokenForEverybodyTest; full validation green; independent review approved (round 2)."
         owner_decision: "No new decision; started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-24)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 24)."
+        start_gate: "Pushed 2026-12-24 on the owner's typed \"Đồng ý đẩy lên\"; CI 37/37 (register Part 24)."
         acceptance_criteria:
           - "An account that may not open the start page gets a page with a way to sign out, never an endless redirect; other first denials go back as before."
           - "On MySQL the work-template tasks of a phase can be listed, opened and changed, a quote can be sent, and the page of a construction contract opens."
@@ -411,6 +411,19 @@ epics:
           - "A task can be created with watchers; watching opens nothing."
         notes:
           - "Found, not changed: two dashboard interfaces that no page uses fail on MySQL (register Part 24)."
+      - id: S0.27
+        title: "A task the user may not see stays hidden on its web pages, as a dependency, in counts and in the v1 project answers (OWN-2026-024)"
+        priority: P1
+        status: accepted
+        updated_at: 2026-12-24
+        owner_decision: "No new decision; started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-24)"
+        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 25)."
+        acceptance_criteria:
+          - "The task page, its edit, document and history pages and its forms answer a hidden task exactly like a missing one; who may see the task keeps all of them."
+          - "Dependencies and assignment counts leave out hidden tasks; removing a dependency does not tell whether a task exists."
+          - "The v1 project list holds only projects the user may see; v1 project answers carry only tasks the user may see."
+        notes:
+          - "Unchanged on purpose: opening a project, its edit page and its one-page summary by address (O-3)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

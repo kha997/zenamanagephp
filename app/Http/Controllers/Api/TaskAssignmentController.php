@@ -311,6 +311,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $query = TaskAssignment::query()->where('user_id', $userId);
+        // OWN-2026-024 S0.27: count what getUserAssignments lists, only assignments of tasks the user may see.
+        \App\Support\VisibleTaskScope::constrain($query, 'task_id', $user);
 
         $tenantId = app()->bound('current_tenant_id') ? app('current_tenant_id') : null;
         if (is_string($tenantId) && $tenantId !== '') {

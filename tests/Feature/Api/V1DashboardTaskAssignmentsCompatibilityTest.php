@@ -43,7 +43,8 @@ class V1DashboardTaskAssignmentsCompatibilityTest extends TestCase
 
         $this->tenant = Tenant::factory()->create();
         // S4b/O-13 fixture: the acting user is the project PM and holds task.assign (assignment is a PM-only operation).
-        $this->user = $this->createTenantUser($this->tenant, [], null, ['task.assign']);
+        // OWN-2026-024 S0.27 fixture: project.view, which the production PM holds, so the PM sees its project's tasks.
+        $this->user = $this->createTenantUser($this->tenant, [], null, ['task.assign', 'project.view']);
         $this->actingAs($this->user, 'api');
         $this->otherUser = User::factory()->create(['tenant_id' => $this->tenant->id]);
         $this->project = Project::query()->create([

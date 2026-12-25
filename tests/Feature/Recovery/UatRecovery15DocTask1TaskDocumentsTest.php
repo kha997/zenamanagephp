@@ -168,6 +168,7 @@ class UatRecovery15DocTask1TaskDocumentsTest extends TestCase
 
     public function test_the_task_page_lists_its_documents_for_whoever_can_see_the_task(): void
     {
+        $this->addParticipant($this->project, $this->staff); // OWN-2026-024 S0.27: the task page opens for who may see the task
         $this->upload($this->pm, 'Bản vẽ trần tầng 1', ['task_id' => (string) $this->task->id]);
         $this->upload($this->pm, 'Bản vẽ việc khác', ['task_id' => (string) $this->task($this->project, 'Sơn tường')->id]);
         $this->upload($this->pm, 'Tài liệu chung dự án');

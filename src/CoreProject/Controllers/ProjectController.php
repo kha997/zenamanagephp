@@ -6,6 +6,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller; // Thêm import này
 use App\Support\ComponentTenantBoundary;
+use App\Support\DashboardProjectScope;
+use App\Support\VisibleTaskScope;
 use Src\CoreProject\Models\Project;
 use Src\CoreProject\Resources\ProjectResource;
 use Src\CoreProject\Requests\StoreProjectRequest;
@@ -20,6 +22,8 @@ use Src\Foundation\Utils\JSendResponse;
  * OWN-2026-024 PRJ-1: list, read, update and delete are bounded by the authenticated actor's own tenant (never a header or
  * another client-supplied value); a foreign id is a 404 like a missing one. Components are embedded only for component.read
  * holders and only inside the component tenant boundary.
+ * OWN-2026-024 S0.27: the list holds the projects the actor may see (DashboardProjectScope), and every answer embeds only
+ * the tasks the actor may see (VisibleTaskScope).
  * 
  * @package Src\CoreProject\Controllers
  */
@@ -53,7 +57,8 @@ class ProjectController extends Controller // Thêm extends Controller
             $tenantId = $this->actorTenantId($request->user());
             $query = Project::query()
                 ->where('tenant_id', $tenantId)
-                ->with($this->componentLoads($request->user(), $tenantId) + [1 => 'tasks']);
+                ->whereIn('id', DashboardProjectScope::idsFor($request->user()))
+                ->with($this->componentLoads($request->user(), $tenantId) + $this->visibleTasks($request->user()));
     
             // Filter theo status với validated data
             if (!empty($validated['status'])) {
@@ -164,7 +169,7 @@ class ProjectController extends Controller // Thêm extends Controller
                 return JSendResponse::error('Dự án không tồn tại.', 404);
             }
 
-            $relations = ['tasks.assignments.user'] + $this->componentLoads($request->user(), $tenantId, true);
+            $relations = $this->visibleTasks($request->user()) + ['tasks.assignments.user'] + $this->componentLoads($request->user(), $tenantId, true);
             if ($request->user()?->hasPermission('component.read')) {
                 $relations['tasks.component'] = static function ($query) use ($tenantId, $projectId): void {
                     ComponentTenantBoundary::scope($query, $tenantId)->where('components.project_id', $projectId);
@@ -204,7 +209,7 @@ class ProjectController extends Controller // Thêm extends Controller
             $oldData = $project->toArray();
             
             $project->update($request->validated());
-            $project->load($this->componentLoads($request->user(), $tenantId) + [1 => 'tasks']);
+            $project->load($this->componentLoads($request->user(), $tenantId) + $this->visibleTasks($request->user()));
 
             // Dispatch event nếu có thay đổi về progress hoặc cost
             $changedFields = array_keys($request->validated());
@@ -330,6 +335,14 @@ class ProjectController extends Controller // Thêm extends Controller
         abort_if($tenantId === '', 403);
 
         return $tenantId;
+    }
+
+    /** @return array<string, \Closure> the project's tasks, only those $actor may see */
+    private function visibleTasks(?object $actor): array
+    {
+        return ['tasks' => static function ($tasks) use ($actor): void {
+            VisibleTaskScope::constrain($tasks->getQuery(), 'tasks.id', $actor);
+        }];
     }
 
     /**

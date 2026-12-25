@@ -160,8 +160,13 @@ class BlockerUiTest extends TestCase
             $this->tenant,
             [],
             ['task-viewer'],
-            ['task.view']  // no task.update
+            ['task.view', 'project.view']  // no task.update
         );
+        // OWN-2026-024 S0.27: the task page opens for who may see the task; the viewer takes part in its project.
+        \Illuminate\Support\Facades\DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $viewer->id,
+            'role_id' => (string) \Illuminate\Support\Facades\DB::table('user_roles')->where('user_id', $viewer->id)->value('role_id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         $this->task->forceFill([
             'blocked_at' => now(),

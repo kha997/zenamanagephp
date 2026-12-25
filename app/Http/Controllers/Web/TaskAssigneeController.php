@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\TaskAssignmentShareException;
 use App\Services\TaskAssignmentShares;
 use App\Support\TaskCreationAuthority;
+use App\Support\VisibleTaskScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,7 +39,8 @@ class TaskAssigneeController extends Controller
         /** @var User $actor */
         $actor = Auth::user();
         $row = DB::table('tasks')->where('id', $task)->where('tenant_id', (string) $actor->tenant_id)->whereNull('deleted_at')->first();
-        abort_if($row === null, 404);
+        // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one.
+        abort_if($row === null || !VisibleTaskScope::allowsFor($actor, (string) $row->id), 404);
         $project = Project::query()->where('tenant_id', (string) $actor->tenant_id)->whereKey((string) $row->project_id)->first();
         abort_if($project === null, 404);
 

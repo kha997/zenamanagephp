@@ -71,8 +71,18 @@ class UatRecovery09bPrj1ProjectTenantIsolationTest extends TestCase
         $this->pA = Project::factory()->create(['tenant_id' => $this->a->id, 'pm_id' => $this->pmA->id, 'name' => 'A-OWN-PROJECT', 'status' => 'active', 'progress' => 10]);
         $this->pB = Project::factory()->create(['tenant_id' => $this->b->id, 'name' => 'B-SECRET-PROJECT', 'description' => 'B-SECRET-DESCRIPTION', 'status' => 'active', 'progress' => 10]);
         $this->emptyB = Project::factory()->create(['tenant_id' => $this->b->id, 'name' => 'B-EMPTY-PROJECT']);
+        $this->takesPartInA($this->memberA);
         $this->cA = $this->makeComponent($this->pA, 'A-ROOT-COMPONENT');
         $this->makeComponent($this->pB, 'B-SECRET-COMPONENT');
+    }
+
+    /** OWN-2026-024 S0.27: the list holds the projects the reader takes part in, so the readers take part in project A. */
+    private function takesPartInA(User $user): void
+    {
+        DB::table('project_user_roles')->insert([
+            'id' => (string) Str::ulid(), 'project_id' => (string) $this->pA->id, 'user_id' => (string) $user->id,
+            'role_id' => (string) DB::table('user_roles')->where('user_id', $user->id)->value('role_id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     public function test_the_project_list_returns_only_the_actors_company(): void
@@ -152,6 +162,7 @@ class UatRecovery09bPrj1ProjectTenantIsolationTest extends TestCase
         $viewer = $this->persona(null);
         $this->grantThroughTestRole($viewer, ['project.view', 'project.update'], 's09b-viewer');
         $viewer = $viewer->fresh();
+        $this->takesPartInA($viewer);
         foreach ([['GET', '/api/v1/projects', []], ['GET', "/api/v1/projects/{$this->pA->id}", []], ['PATCH', "/api/v1/projects/{$this->pA->id}", ['description' => 'by viewer']]] as [$m, $uri, $body]) {
             $res = $this->call_($viewer, $m, $uri, $body);
             $this->assertSame(200, $res->getStatusCode(), "{$m} {$uri}: " . $res->getContent());

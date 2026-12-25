@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TaskResource;
 use App\Services\TaskService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ use Src\CoreProject\Models\Task;
 class TaskController extends Controller
 {
     use \App\Http\Controllers\Web\Concerns\DelegatesToApiControllers;
+
+    private const NOT_FOUND = 'Công việc không tồn tại hoặc bạn không có quyền truy cập.';
 
     /**
      * TaskController constructor.
@@ -142,8 +145,10 @@ class TaskController extends Controller
     public function show(string $taskId): View|RedirectResponse
     {
         try {
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
             $task = Task::with(['project'])
                 ->where('tenant_id', (string) Auth::user()?->tenant_id)
+                ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
                 ->findOrFail($taskId);
 
             // OWN-2026-024 Design Pilot v0.1 (UAT step 5): the current assignee and, for the project's PM holding task.assign,
@@ -175,6 +180,8 @@ class TaskController extends Controller
                 ->get(['id', 'title', 'document_type', 'original_name', 'created_at']);
 
             return view('tasks.show', compact('task', 'assignee', 'canAssign', 'assigneeCandidates', 'taskDocuments'));
+        } catch (ModelNotFoundException) {
+            return redirect()->route('app.tasks')->with('error', self::NOT_FOUND);
         } catch (\Exception $e) {
             \Log::error('Task show error', [
                 'task_id' => $taskId,
@@ -194,7 +201,10 @@ class TaskController extends Controller
     {
         try {
             $tenantId = (string) Auth::user()?->tenant_id;
-            $task = Task::query()->where('tenant_id', $tenantId)->findOrFail($taskId);
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            $task = Task::query()->where('tenant_id', $tenantId)
+                ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
+                ->findOrFail($taskId);
             $projects = Project::query()->where('tenant_id', $tenantId)->select('id', 'name')->get();
 
             return view('tasks.edit', compact('task', 'projects'));
@@ -202,7 +212,7 @@ class TaskController extends Controller
             return view('tasks.edit', [
                 'task' => null,
                 'projects' => collect(),
-                'error' => 'Không thể tải form chỉnh sửa task: ' . $e->getMessage(),
+                'error' => $e instanceof ModelNotFoundException ? self::NOT_FOUND : 'Không thể tải form chỉnh sửa task: ' . $e->getMessage(),
             ]);
         }
     }
@@ -311,6 +321,8 @@ class TaskController extends Controller
 
         $task = \App\Models\Task::query()
             ->where('tenant_id', (string) Auth::user()?->tenant_id)
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
             ->findOrFail($taskId);
 
         $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
@@ -328,6 +340,8 @@ class TaskController extends Controller
     {
         $task = \App\Models\Task::query()
             ->where('tenant_id', (string) Auth::user()?->tenant_id)
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
             ->findOrFail($taskId);
 
         $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
@@ -550,7 +564,8 @@ class TaskController extends Controller
     /**
      * OWN-2026-024 (owner 2026-12-09 "Kiểm tra ngay"): the legacy JSON sub-routes resolve the task like the task page —
      * the signed-in user's company only, and the exact stored id (MySQL compares ULIDs case-insensitively).
-     * Anything else is a plain 404, so another company's task id cannot be told apart from an unknown one.
+     * Anything else is a plain 404, so another company's task id cannot be told apart from an unknown one; S0.27: nor a task
+     * of the company the user may not see (VisibleTaskScope).
      */
     private function companyTaskOrNotFound(string $taskId): \App\Models\Task
     {
@@ -560,7 +575,7 @@ class TaskController extends Controller
             ->where('tenant_id', $tenantId)
             ->whereKey($taskId)
             ->first();
-        if ($task === null || (string) $task->getKey() !== $taskId) {
+        if ($task === null || (string) $task->getKey() !== $taskId || !\App\Support\VisibleTaskScope::allowsFor($user, $taskId)) {
             abort(404);
         }
 

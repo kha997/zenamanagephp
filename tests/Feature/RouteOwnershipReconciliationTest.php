@@ -115,6 +115,7 @@ class RouteOwnershipReconciliationTest extends TestCase
         $task = Task::factory()->create([
             'tenant_id' => $tenant->id,
             'project_id' => $project->id,
+            'assigned_to' => $user->id, // OWN-2026-024 S0.27: the task page opens for who may see the task
         ]);
 
         $response = $this->actingAs($user)->get("/app/tasks/{$task->id}");

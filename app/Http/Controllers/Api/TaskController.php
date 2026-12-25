@@ -67,6 +67,18 @@ class TaskController extends BaseApiController
         return $query->first();
     }
 
+    /**
+     * OWN-2026-024 S0.27: the dependencies of a task as an eager load, without the ones the user may not see.
+     *
+     * @return array<string, \Closure>
+     */
+    private function visibleDependencies(): array
+    {
+        return ['dependencies' => static function (\Illuminate\Database\Eloquent\Relations\Relation $dependencies): void {
+            \App\Support\VisibleTaskScope::constrain($dependencies->getQuery(), 'tasks.id', Auth::user());
+        }];
+    }
+
     private function isInspectionNcrCapaTask(Task $task): bool
     {
         return in_array(self::CAPA_CONTEXT_TAG, (array) $task->tags, true);
@@ -467,7 +479,7 @@ class TaskController extends BaseApiController
             return $this->error('Tenant context missing', 400);
         }
 
-        $task = Task::with(['project', 'component', 'assignments.user', 'dependencies'])
+        $task = Task::with(['project', 'component', 'assignments.user', ...$this->visibleDependencies()])
             ->where('tenant_id', $tenantId)
             ->whereKey($id)
             ->first();
@@ -763,7 +775,7 @@ class TaskController extends BaseApiController
             return $this->error('Tenant context missing', 400);
         }
 
-        $task = Task::with(['dependencies'])
+        $task = Task::with($this->visibleDependencies())
             ->where('tenant_id', $tenantId)
             ->whereKey($id)
             ->first();
@@ -1205,7 +1217,7 @@ class TaskController extends BaseApiController
                 $task->update(['updated_by' => $user->id]);
 
                 return $this->zenaSuccessResponse(
-                    $task->load(['dependencies']),
+                    $task->load($this->visibleDependencies()),
                     'Dependency added successfully'
                 );
             } else {
@@ -1238,18 +1250,20 @@ class TaskController extends BaseApiController
                 return $this->error('Tenant context missing', 400);
             }
 
-            $request->validate([
-                'dependency_id' => ['required', 'string', 'exists:tasks,id'],
-            ]);
-
             $task = Task::query()
                 ->where('tenant_id', $tenantId)
                 ->whereKey($id)
                 ->first();
             // OWN-2026-024 S0.13: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            // S0.27: checked before the body, as in addDependency.
             if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
                 return $this->error('Task not found', 404);
             }
+
+            $request->validate([
+                // OWN-2026-024 S0.27: a dependency the user may not see fails this rule exactly like a missing one.
+                'dependency_id' => ['required', 'string', \App\Support\VisibleTaskScope::existsRule($user)],
+            ]);
 
             // UAT-RECOVERY-04b (O-13): same object-level boundary as every other task mutation.
             if (!$user->can('update', $task)) {
@@ -1269,7 +1283,7 @@ class TaskController extends BaseApiController
                 $task->update(['updated_by' => $user->id]);
 
                 return $this->zenaSuccessResponse(
-                    $task->load(['dependencies']),
+                    $task->load($this->visibleDependencies()),
                     'Dependency removed successfully'
                 );
             } else {

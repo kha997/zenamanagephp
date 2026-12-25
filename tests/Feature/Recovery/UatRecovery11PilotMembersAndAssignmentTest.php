@@ -267,6 +267,9 @@ class UatRecovery11PilotMembersAndAssignmentTest extends TestCase
         $creator = $this->persona($this->a, ['Project Manager']);
         $this->addStaff($this->staff);
         $task = $this->makeTask('Hồ sơ xin phép');
+        // OWN-2026-024 S0.27: a task the user may not see is answered 404 first. A secondary assignment lets the creator see
+        // this one while still being neither PM nor member, so the PM rule itself is what refuses here.
+        \App\Models\TaskAssignment::factory()->create(['task_id' => $task, 'tenant_id' => (string) $this->a->id, 'user_id' => (string) $creator->id, 'role' => 'assignee', 'split_percent' => 10]);
         $this->web($creator, 'POST', "/app/tasks/{$task}/assignee", ['assignee_id' => (string) $this->staff->id]);
         $this->assertNull(DB::table('tasks')->where('id', $task)->value('assigned_to'));
         $this->assertStringContainsString('Chỉ PM của dự án', $this->errors());

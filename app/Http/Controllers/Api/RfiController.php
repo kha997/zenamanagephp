@@ -14,6 +14,7 @@ use App\Models\UserRoleProject;
 use App\Services\RfiEscalationService;
 use App\Services\RfiLifecycleService;
 use App\Services\ZenaAuditLogger;
+use App\Support\ProjectRecordNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -123,7 +124,7 @@ class RfiController extends ApiBaseController
                 return $this->notFound('Project not found');
             }
 
-            $rfi = Rfi::create([
+            $rfi = ProjectRecordNumber::rfi((string) $project->id, fn (string $number): Rfi => Rfi::create([
                 'tenant_id' => $this->tenantId(),
                 'project_id' => $project->id,
                 'subject' => $request->input('subject', $request->input('title')),
@@ -138,8 +139,8 @@ class RfiController extends ApiBaseController
                 'drawing_reference' => $request->input('drawing_reference'),
                 'status' => 'open',
                 'created_by' => $user->id,
-                'rfi_number' => $this->generateRfiNumber($request->input('project_id')),
-            ]);
+                'rfi_number' => $number,
+            ]));
 
             $rfi->load(['project:id,name', 'createdBy:id,name', 'assignedTo:id,name']);
 
@@ -608,26 +609,6 @@ class RfiController extends ApiBaseController
         } catch (\Exception $e) {
             return $this->serverError('Failed to cancel RFI: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * Generate unique RFI number.
-     */
-    private function generateRfiNumber(string $projectId): string
-    {
-        return DB::transaction(function () use ($projectId): string {
-            $project = Project::find($projectId);
-            $projectCode = $project ? strtoupper(substr($project->name, 0, 3)) : 'PRJ';
-
-            $lastRfi = Rfi::where('project_id', $projectId)
-                ->orderBy('created_at', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            $sequence = $lastRfi ? (int) substr($lastRfi->rfi_number, -4) + 1 : 1;
-
-            return $projectCode . '-RFI-' . str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-        });
     }
 
     private function tenantId(): string

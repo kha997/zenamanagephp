@@ -13,7 +13,7 @@ use Src\Foundation\EventBus;
 use Carbon\Carbon;
 use RuntimeException;
 use App\Services\TenantContext;
-use App\Support\ChangeRequestNumber;
+use App\Support\ProjectRecordNumber;
 
 /**
  * Service xử lý business logic cho Change Request
@@ -84,7 +84,7 @@ class ChangeRequestService
         $data['status'] = ChangeRequest::STATUS_DRAFT;
 
         // Tạo mã CR tự động
-        $changeRequest = ChangeRequestNumber::assign(
+        $changeRequest = ProjectRecordNumber::changeRequest(
             (string) $data['project_id'],
             static fn (string $number): ChangeRequest => ChangeRequest::create(['code' => $number, 'change_number' => $number] + $data)
         );

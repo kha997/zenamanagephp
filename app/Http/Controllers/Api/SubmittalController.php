@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Submittal;
 use App\Services\SubmittalLifecycleService;
 use App\Services\ZenaAuditLogger;
+use App\Support\ProjectRecordNumber;
 use App\Support\SubmittalContentRules;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +19,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -161,7 +161,7 @@ class SubmittalController extends ApiBaseController
                 return $this->notFound('Project not found');
             }
 
-            $submittal = Submittal::create([
+            $submittal = ProjectRecordNumber::submittal((string) $project->id, fn (string $number): Submittal => Submittal::create([
                 'tenant_id' => $this->tenantId(),
                 'project_id' => $project->id,
                 'title' => $request->input('title'),
@@ -173,8 +173,8 @@ class SubmittalController extends ApiBaseController
                 'manufacturer' => $request->input('manufacturer'),
                 'status' => 'draft',
                 'submitted_by' => $user->id,
-                'submittal_number' => $this->generateSubmittalNumber($request->input('project_id'), $project),
-            ]);
+                'submittal_number' => $number,
+            ]));
 
             $submittal->load(['project:id,name', 'submittedBy:id,name']);
 
@@ -611,27 +611,6 @@ class SubmittalController extends ApiBaseController
         } catch (\Exception $e) {
             return $this->serverError('Failed to reject submittal: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * Generate unique submittal number.
-     */
-    private function generateSubmittalNumber(string $projectId, ?Project $project = null): string
-    {
-        return DB::transaction(function () use ($projectId, $project): string {
-            $project ??= $this->projectForTenant($projectId);
-            $projectCode = $project ? strtoupper(substr($project->name, 0, 3)) : 'PRJ';
-
-            $lastSubmittal = Submittal::where('tenant_id', $this->tenantId())
-                ->where('project_id', $projectId)
-                ->orderBy('created_at', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            $sequence = $lastSubmittal ? (int) substr($lastSubmittal->submittal_number, -4) + 1 : 1;
-
-            return $projectCode . '-SUB-' . sprintf('%04d', $sequence);
-        });
     }
 
     private function projectForTenant(string $projectId): ?Project

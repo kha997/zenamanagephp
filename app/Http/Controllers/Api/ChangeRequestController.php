@@ -17,8 +17,8 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Services\ErrorEnvelopeService;
 use App\Services\ZenaAuditLogger;
-use App\Support\ChangeRequestNumber;
 use App\Support\DashboardProjectScope;
+use App\Support\ProjectRecordNumber;
 use App\Support\TaskCreationAuthority;
 use App\Support\VisibleRecordScope;
 use Illuminate\Database\Eloquent\Builder;
@@ -204,7 +204,7 @@ class ChangeRequestController extends BaseApiController
                 return $this->validationError($validator->errors());
             }
 
-            $changeRequest = ChangeRequestNumber::assign((string) $request->input('project_id'), static fn (string $number): ChangeRequest => ChangeRequest::create([
+            $changeRequest = ProjectRecordNumber::changeRequest((string) $request->input('project_id'), static fn (string $number): ChangeRequest => ChangeRequest::create([
                 'tenant_id' => $tenantId,
                 'project_id' => $request->input('project_id'),
                 'title' => $request->input('title'),

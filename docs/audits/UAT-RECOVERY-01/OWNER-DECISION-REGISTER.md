@@ -838,7 +838,9 @@ Found, not changed:
 - Task and v1 project answers still carry the bare ids of a task's dependencies (`dependencies_json`, `dependencies`); a hidden one shows as an id only, no name.
 - Counts and totals on other pages and dashboards were not searched for hidden tasks.
 
-`INDEPENDENT_REVIEW`: round 1 asked for changes (the v1 project answers, real JSON in the test, two inexact sentences here), all made; round 2 pending.
+`INDEPENDENT_REVIEW`: round 1 asked for changes (the v1 project answers, real JSON in the test, two inexact sentences here), all made; round 2 `approved`, bound to the 15 file hashes committed as `fd92c99df`. Two remarks, nothing to change: the answer after creating a v1 project still loads its tasks without the rule (a new project has none); and a creator who is not the Owner finds the new project in the v1 list only once it leads it or is added, as in `api/projects` since S0.4.
+
+Full validation on the reviewed files (2026-12-25): Feature 2859 (34 skipped), Integration 31, Unit 960 with only the 5 known `EvidenceFreshnessLiveCheckTest` failures of this machine, API 825, Recovery on MySQL 8.0.46 763/763, parity 9, Dusk 26/26; PHPStan, SSOT and deptrac clean.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

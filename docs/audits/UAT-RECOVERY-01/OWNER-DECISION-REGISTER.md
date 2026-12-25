@@ -820,7 +820,7 @@ Added from round 2:
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 25 — S0.27: a hidden task on its web pages, as a dependency, in counts and in the v1 project answers (Owner instruction 2026-12-24, typed in the side session, verbatim "Làm tiếp việc còn mở"; closes the open items of Part 14 and one of Part 19; local only).** No grant; nobody gains a view. No new business decision: a task follows the rule for seeing it (`VisibleTaskScope`; Owner decisions "Chọn W1", "Chọn T1", "Làm S0.6"), as its API has since S0.16, S0.20 and S0.21.
+**Part 25 — S0.27: a hidden task on its web pages, as a dependency, in counts and in the v1 project answers (Owner instruction 2026-12-24, typed in the side session, verbatim "Làm tiếp việc còn mở"; closes the open items of Part 14 and one of Part 19; pushed 2026-12-25 on the Owner's typed "Đồng ý đẩy lên", fast-forward `a01cdf0d6..93914920d`).** No grant; nobody gains a view. No new business decision: a task follows the rule for seeing it (`VisibleTaskScope`; Owner decisions "Chọn W1", "Chọn T1", "Làm S0.6"), as its API has since S0.16, S0.20 and S0.21.
 - **The task's web pages** (found here, reproduced): `GET /app/tasks/{task}`, `/edit`, `/documents` and `/history` checked only the company, so any account of the company, even one without a role, could read any task by its address, with the names of its linked documents. They now open only for who may see the task; a hidden task is answered exactly like a missing one. The page and the edit page say "Công việc không tồn tại hoặc bạn không có quyền truy cập."; the page sends the user to the Tasks page (before, a missing task sent the user to an API address).
 - **The forms on that page:** `/block`, `/unblock` and `/assignee` answer a hidden task with the same 404 as a missing one (before: 403, or a redirect). Who may use them is unchanged.
 - **Dependencies:** opening a task (`GET api/tasks/{task}`, `api/zena/tasks/{id}`), its dependency list, and the answers after adding or removing one leave out tasks the user may not see. The links themselves stay.
@@ -841,6 +841,19 @@ Found, not changed:
 `INDEPENDENT_REVIEW`: round 1 asked for changes (the v1 project answers, real JSON in the test, two inexact sentences here), all made; round 2 `approved`, bound to the 15 file hashes committed as `fd92c99df`. Two remarks, nothing to change: the answer after creating a v1 project still loads its tasks without the rule (a new project has none); and a creator who is not the Owner finds the new project in the v1 list only once it leads it or is added, as in `api/projects` since S0.4.
 
 Full validation on the reviewed files (2026-12-25): Feature 2859 (34 skipped), Integration 31, Unit 960 with only the 5 known `EvidenceFreshnessLiveCheckTest` failures of this machine, API 825, Recovery on MySQL 8.0.46 763/763, parity 9, Dusk 26/26; PHPStan, SSOT and deptrac clean.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 26 — S0.28: predis upgrade for two new advisories (Owner instruction 2026-12-25, typed in the coordinating session and relayed here, verbatim "Vá Predis ngay"; local only).** The "Security Vulnerability Scan" on `93914920d` failed on two advisories for `predis/predis` before 3.8.2, both reported 2026-12-25: GHSA-wq5p-q267-q2qv (low: string client options can be called as PHP functions) and GHSA-694h-p8j6-pw4j (medium: TLS settings not applied to discovered cluster and replication nodes). S0.27 changed no dependency.
+
+- **Change:** `composer.lock` only: `predis/predis` 3.8.1 to 3.8.2, the smallest fixed version. `composer.json` already allows it (`^3.2`). No other package, no application code and no scan setting changes; no advisory is ignored.
+- **Exposure:** by default the app talks to Redis through the `phpredis` extension; predis is used only where `REDIS_CLIENT=predis` is set. No cluster or replication connection is configured in `config/database.php`. What a real server sets was not looked at.
+- **What else 3.8.2 changes:** it adds the configured key prefix to some commands that lacked it (such as `TOUCH`, `COPY`, `GETEX` and `WATCH`), and decodes a user name and password written inside a Redis address. The application's own code calls none of those commands.
+- **Who gains or loses something:** nobody; no permission or data changes.
+
+Evidence: `composer audit --locked` reports both advisories on the old lock file and none on the new one; `composer validate` passes. The app's cache, tags, locks, queue and the plain commands gave the same answers through predis 3.8.1 and 3.8.2 on a separate temporary Redis server. The automated suites do not use predis.
+
+`INDEPENDENT_REVIEW`: pending.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

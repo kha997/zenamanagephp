@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 /**
  * UAT RECOVERY 03b — S3b: the 7 project WRITE routes under `api/projects` whose controller already enforces a
@@ -38,6 +39,7 @@ use Tests\TestCase;
  */
 class UatRecovery03bProjectWriteRouteGateTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
 
     private Tenant $tenantA;
@@ -151,6 +153,8 @@ class UatRecovery03bProjectWriteRouteGateTest extends TestCase
     {
         $admin = $this->actor('System Admin');
         $p = $this->project();
+        $this->letViewProjects($admin); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($p, $admin);
 
         $this->assertSame(201, $this->call_as($admin, 'POST', '/api/projects', self::PAYLOAD)->getStatusCode(), 'store');
         $this->assertContains($this->call_as($admin, 'PUT', "/api/projects/{$p->id}", self::PAYLOAD)->getStatusCode(), [200]);
@@ -166,6 +170,8 @@ class UatRecovery03bProjectWriteRouteGateTest extends TestCase
     {
         $pm = $this->actor('Project Manager');
         $p = $this->project();
+        $this->letViewProjects($pm); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($p, $pm);
 
         $this->assertSame(201, $this->call_as($pm, 'POST', '/api/projects', self::PAYLOAD)->getStatusCode());
         $this->assertSame(200, $this->call_as($pm, 'PUT', "/api/projects/{$p->id}", self::PAYLOAD)->getStatusCode());
@@ -222,6 +228,8 @@ class UatRecovery03bProjectWriteRouteGateTest extends TestCase
         // legacy-valued PM that ALSO holds the permission: worked before, must work after.
         $pm = $this->actor('Project Manager', 'project_manager');
         $p = $this->project();
+        $this->letViewProjects($pm); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($p, $pm);
         $this->assertSame(201, $this->call_as($pm, 'POST', '/api/projects', self::PAYLOAD)->getStatusCode());
         $this->assertSame(200, $this->call_as($pm, 'PUT', "/api/projects/{$p->id}", self::PAYLOAD)->getStatusCode());
         $this->assertSame(200, $this->call_as($pm, 'POST', "/api/projects/{$p->id}/status", ['status' => 'active'])->getStatusCode());

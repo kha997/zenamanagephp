@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Src\RBAC\Models\Role;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\RecoveryTenantFixtures;
 
 /**
@@ -27,6 +28,7 @@ use Tests\Traits\RecoveryTenantFixtures;
 #[Group('uat-recovery-16')]
 class UatRecovery16bLegacyProjectRoutesTenantTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use RecoveryTenantFixtures;
 
@@ -113,7 +115,9 @@ class UatRecovery16bLegacyProjectRoutesTenantTest extends TestCase
         $this->actingAs($this->pmA)->putJson('/projects/' . $this->projectA->id, ['name' => 'Tên mới'])->assertOk();
         $this->assertSame('Tên mới', $this->storedName());
 
-        $this->actingAs($this->deleter($this->a))->deleteJson('/projects/' . $this->projectA->id)->assertOk();
+        $deleter = $this->deleter($this->a);
+        $this->joinProject($this->projectA, $deleter); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->actingAs($deleter)->deleteJson('/projects/' . $this->projectA->id)->assertOk();
         $this->assertNotNull(DB::table('projects')->where('id', $this->projectA->id)->value('deleted_at'));
     }
 }

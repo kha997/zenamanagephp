@@ -10,10 +10,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 class RouteOwnershipReconciliationTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -27,6 +29,8 @@ class RouteOwnershipReconciliationTest extends TestCase
             'tenant_id' => $tenant->id,
             'name' => 'Ownership HTML Project',
         ]);
+        $this->grantThroughTestRole($user, ['project.view'], 's29-project-reader-fixture');
+        $this->joinProject($project, $user);
 
         $response = $this->actingAs($user)->get("/app/projects/{$project->id}");
 
@@ -60,6 +64,8 @@ class RouteOwnershipReconciliationTest extends TestCase
             'tenant_id' => $tenant->id,
             'name' => 'Canonical Links Project',
         ]);
+        $this->grantThroughTestRole($user, ['project.view'], 's29-project-reader-fixture');
+        $this->joinProject($project, $user);
 
         $response = $this->actingAs($user)->get("/app/projects/{$project->id}");
 
@@ -117,6 +123,8 @@ class RouteOwnershipReconciliationTest extends TestCase
             'project_id' => $project->id,
             'assigned_to' => $user->id, // OWN-2026-024 S0.27: the task page opens for who may see the task
         ]);
+        $this->grantThroughTestRole($user, ['project.view'], 's29-project-reader-fixture');
+        $this->joinProject($project, $user);
 
         $response = $this->actingAs($user)->get("/app/tasks/{$task->id}");
 

@@ -54,6 +54,34 @@ final class ProjectPmAssignment
             || RbacProtection::hasOwnerAuthority($actor); // O16-1: canonical tenant Owner authority, same tenant (checked above)
     }
 
+    /**
+     * OWN-2026-024 S0.29 (Owner decision 2026-12-25, "Giới hạn sửa"): what of $data this actor may change in this project.
+     *
+     * Who may see the project (DashboardProjectScope): all of it, under the checks of the endpoint. A holder of
+     * project.assign_manager outside the project (O-16: System Admin): the PM only. Anyone else: null, and the endpoint answers
+     * as for a project that does not exist.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>|null
+     */
+    public static function editable(mixed $actor, Model $project, array $data): ?array
+    {
+        if (DashboardProjectScope::allowsFor($actor, (string) $project->getKey())) {
+            return $data;
+        }
+
+        return array_key_exists('pm_id', $data) && self::appointsFromOutside($actor, $project) ? ['pm_id' => $data['pm_id']] : null;
+    }
+
+    /** S0.29: may this actor change the PM of a project it may not see (O-16)? Then the PM is all it may change there. */
+    public static function appointsFromOutside(mixed $actor, Model $project): bool
+    {
+        return $actor instanceof User
+            && !DashboardProjectScope::allows($actor, (string) $project->getKey())
+            && $actor->hasPermission(self::PERMISSION)
+            && self::canChange($actor, $project);
+    }
+
     public static function allows(?Authenticatable $actor, Model $project, mixed $newPmId): bool
     {
         if (!$actor instanceof User || (string) $actor->tenant_id !== (string) $project->getAttribute('tenant_id')) {

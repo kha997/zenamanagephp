@@ -42,4 +42,25 @@ final class BaselineTenantBoundary
 
         return $baseline;
     }
+
+    /**
+     * A project's baselines (plan dates and cost) belong to the project: only who may see it reads or changes them (OWN-2026-024 S0.29).
+     *
+     * @throws ModelNotFoundException as for a missing project
+     */
+    public static function assertVisibleProject(mixed $actor, string $projectId): void
+    {
+        ComponentTenantBoundary::assertVisibleProject($actor, $projectId);
+    }
+
+    /** @throws ModelNotFoundException as for a missing baseline, also when the actor may not see its project (S0.29) */
+    public static function findVisible(mixed $actor, string $baselineId, string $tenantId): Baseline
+    {
+        $baseline = self::find($baselineId, $tenantId);
+        if (!DashboardProjectScope::allowsFor($actor, (string) $baseline->project_id)) {
+            throw (new ModelNotFoundException())->setModel(Baseline::class);
+        }
+
+        return $baseline;
+    }
 }

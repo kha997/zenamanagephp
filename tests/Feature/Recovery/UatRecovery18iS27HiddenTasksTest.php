@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Src\RBAC\Models\Permission;
 use Src\RBAC\Models\Role;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\RecoveryTenantFixtures;
 
 /**
@@ -30,6 +31,7 @@ use Tests\Traits\RecoveryTenantFixtures;
 #[Group('uat-recovery-18')]
 class UatRecovery18iS27HiddenTasksTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use RecoveryTenantFixtures;
 
@@ -289,17 +291,21 @@ class UatRecovery18iS27HiddenTasksTest extends TestCase
         }
         $this->assertSame(['Zt việc cạnh', 'Zt việc mở'], $names($this->callAs($this->pm, 'GET', $list), 'data.projects.0.tasks'));
 
-        // One project by its id still opens for the company (O-3), but only with the tasks the reader may see.
+        // One project by its id: only who may see the project (S0.29, Owner "Chọn Giới hạn"), with the tasks the reader may see.
         $one = '/api/v1/projects/';
         $this->assertSame(['Zt việc cạnh', 'Zt việc mở'], $names($this->callAs($this->member, 'GET', $one . $this->project->id), 'data.project.tasks'));
-        $this->assertSame([], $names($this->callAs($this->pm, 'GET', $one . $this->hidden->id), 'data.project.tasks'));
-        $this->assertSame(['Zt việc giao'], $names($this->callAs($assignee, 'GET', $one . $this->hidden->id), 'data.project.tasks'));
+        foreach ([$this->pm, $assignee] as $user) {
+            $this->assertStringNotContainsString('ZTKIN', (string) $this->callAs($user, 'GET', $one . $this->hidden->id)->assertNotFound()->getContent());
+        }
         $this->assertSame(['ZTKIN việc', 'Zt việc giao'], $names($this->callAs($this->owner, 'GET', $one . $this->hidden->id), 'data.project.tasks'));
 
         // So does the answer after a change.
         $extra = Role::query()->create(['name' => 'Zt project update', 'scope' => 'system', 'tenant_id' => (string) $this->company->id]);
         $extra->permissions()->sync(Permission::query()->where('code', 'project.update')->pluck('id')->all());
         $editor = $this->persona($this->company, ['Project Member', 'Zt project update']);
-        $this->assertSame([], $names($this->callAs($editor, 'PATCH', $one . $this->hidden->id, ['description' => 'zt']), 'data.project.tasks'));
+        $change = fn (Project $project): TestResponse => $this->callAs($editor, 'PATCH', $one . $project->id, ['description' => 'zt']);
+        $this->assertStringNotContainsString('ZTKIN', (string) $change($this->hidden)->assertNotFound()->getContent()); // S0.29 "Giới hạn sửa"
+        $this->joinProject($this->project, $editor);
+        $this->assertSame(['Zt việc cạnh', 'Zt việc mở'], $names($change($this->project), 'data.project.tasks'));
     }
 }

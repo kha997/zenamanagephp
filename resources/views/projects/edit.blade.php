@@ -5,10 +5,10 @@
 
 @section('content')
     <x-ui.page-header
-        title="Sửa dự án: {{ $projectData->name }}"
-        description="Cập nhật thông tin dự án."
+        title="{{ $managerOnly ? 'Bổ nhiệm quản lý dự án' : 'Sửa dự án' }}: {{ $projectData->name }}"
+        description="{{ $managerOnly ? 'Bạn không tham gia dự án này nên chỉ đổi được người quản lý.' : 'Cập nhật thông tin dự án.' }}"
     >
-        <x-ui.button-link href="/app/projects/{{ $projectData->id }}" variant="secondary">Quay lại</x-ui.button-link>
+        <x-ui.button-link href="{{ $managerOnly ? route('app.projects') : '/app/projects/' . $projectData->id }}" variant="secondary">Quay lại</x-ui.button-link>
     </x-ui.page-header>
 
     <x-ui.card title="Thông tin dự án">
@@ -26,6 +26,18 @@
             @csrf
             @method('PUT')
 
+            @if ($managerOnly)
+                {{-- OWN-2026-024 S0.29: someone outside the project who may appoint its manager (O-16) sees and changes nothing else. --}}
+                <div class="operator-field">
+                    <label for="pm_id">Quản lý dự án <span class="text-rose-600">*</span></label>
+                    <select id="pm_id" name="pm_id" class="operator-select" required>
+                        <option value="">Chọn người quản lý</option>
+                        @foreach ($users as $member)
+                            <option value="{{ $member->id }}" @selected(old('pm_id', (string) $projectData->pm_id) === (string) $member->id)>{{ $member->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @else
             <div class="operator-form-grid">
                 <div class="operator-field">
                     <label for="name">Tên dự án <span class="text-rose-600">*</span></label>
@@ -86,6 +98,7 @@
                 <label for="description">Mô tả</label>
                 <textarea id="description" name="description" class="operator-textarea">{{ old('description', $projectData->description) }}</textarea>
             </div>
+            @endif
 
             <button type="submit" class="operator-button operator-button-primary">Lưu thay đổi</button>
         </form>

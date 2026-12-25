@@ -64,9 +64,13 @@
             @endif
             @if ($opportunity->convertedProject)
                 <x-ui.field-value label="Dự án">
-                    <a href="/app/projects/{{ $opportunity->convertedProject->id }}" class="operator-link">
+                    @if (\App\Support\DashboardProjectScope::allowsFor(auth()->user(), (string) $opportunity->convertedProject->id))
+                        <a href="/app/projects/{{ $opportunity->convertedProject->id }}" class="operator-link">
+                            {{ $opportunity->convertedProject->name }} ({{ $opportunity->convertedProject->code }})
+                        </a>
+                    @else
                         {{ $opportunity->convertedProject->name }} ({{ $opportunity->convertedProject->code }})
-                    </a>
+                    @endif
                 </x-ui.field-value>
             @endif
         </div>

@@ -24,6 +24,9 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Controller xử lý các hoạt động CRUD cho Project.
+ *
+ * OWN-2026-024 S0.29 (Owner "Chọn Giới hạn"): the page, its edit page and its documents open only for the Owner, the PM and
+ * the participants (DashboardProjectScope); anyone else gets the same 404 as for a missing project.
  */
 class ProjectController extends Controller // Thêm extends Controller
 {
@@ -76,8 +79,10 @@ class ProjectController extends Controller // Thêm extends Controller
     {
         $user = Auth::user();
 
-        $projectData = Project::query()
+        $managerOnly = $this->managerOnlyProject($projectId);
+        $projectData = $managerOnly ?? Project::query()
             ->whereTenantId($user?->tenant_id)
+            ->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)))
             ->findOrFail($projectId);
 
         $users = User::query()
@@ -90,10 +95,20 @@ class ProjectController extends Controller // Thêm extends Controller
             'user' => $user,
             'tenant' => $user?->tenant,
             'projectData' => $projectData,
+            'managerOnly' => $managerOnly !== null,
             'users' => $users,
             // UAT-RECOVERY-04d (O-15): only an actor who may change the PM sees the PM selector.
             'canAssignManager' => \App\Support\ProjectPmAssignment::canChange($user, $projectData),
         ]);
+    }
+
+    /** S0.29: the project, when the user is outside it and may change only its manager (O-16); otherwise null. */
+    private function managerOnlyProject(string $projectId): ?Project
+    {
+        $user = Auth::user();
+        $project = $user instanceof User ? Project::query()->where('tenant_id', (string) $user->tenant_id)->whereKey($projectId)->first() : null;
+
+        return $project instanceof Project && \App\Support\ProjectPmAssignment::appointsFromOutside($user, $project) ? $project : null;
     }
 
     public function store(
@@ -149,6 +164,7 @@ class ProjectController extends Controller // Thêm extends Controller
                     'tasks',
                 ])
                 ->where('tenant_id', $user?->tenant_id)
+                ->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)))
                 ->findOrFail($projectId);
 
             $documentChecklist = $user?->hasPermission('work.view')
@@ -274,6 +290,7 @@ class ProjectController extends Controller // Thêm extends Controller
         $tenantId = (string) Auth::user()?->tenant_id;
         $project = AppProject::query()
             ->where('tenant_id', $tenantId)
+            ->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user())))
             ->findOrFail($projectId);
 
         app(\Src\CoreProject\Services\BaselineService::class)->createBaselineFromProject(
@@ -294,6 +311,16 @@ class ProjectController extends Controller // Thêm extends Controller
         string $projectId,
         \App\Http\Controllers\Api\ProjectController $apiController
     ): \Illuminate\Http\RedirectResponse {
+        // S0.29: the manager-only form sends the manager alone. The rules also want a name and dates; for this user the project
+        // endpoint keeps nothing but the manager (ProjectPmAssignment::editable), so these stand-ins are never stored.
+        if (($managerOnly = $this->managerOnlyProject($projectId)) !== null) {
+            $request->merge([
+                'name' => (string) $managerOnly->getAttribute('name'),
+                'start_date' => '2000-01-01',
+                'end_date' => '2000-01-02',
+            ]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -302,9 +329,9 @@ class ProjectController extends Controller // Thêm extends Controller
             'status' => ['nullable', 'string'],
             'priority' => ['nullable', 'string'],
             'budget_planned' => ['nullable', 'numeric', 'min:0'],
-            'pm_id' => ['nullable', 'string'],
+            'pm_id' => $managerOnly !== null ? ['required', 'string'] : ['nullable', 'string'],
             'client_id' => ['nullable', 'string'],
-        ]);
+        ], ['pm_id.required' => 'Hãy chọn quản lý dự án.']);
 
         try {
             $apiRequest = \App\Http\Requests\ProjectFormRequest::createFrom(
@@ -324,7 +351,7 @@ class ProjectController extends Controller // Thêm extends Controller
 
         return $this->handleMutationResponse(
             $response,
-            '/app/projects/' . $projectId,
+            \App\Support\DashboardProjectScope::landingUrl(Auth::user(), $projectId),
             'Đã cập nhật dự án'
         );
     }
@@ -422,7 +449,7 @@ class ProjectController extends Controller // Thêm extends Controller
     public function renderProjectDocument(string $projectId, string $template, DeliverableTemplateVersionService $versionService, DocumentContextRegistry $contextRegistry, DeliverablePdfExportService $pdfService): SymfonyResponse
     {
         $user = Auth::user();
-        $project = AppProject::query()->where('tenant_id', $user?->tenant_id)->findOrFail($projectId);
+        $project = AppProject::query()->where('tenant_id', $user?->tenant_id)->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)))->findOrFail($projectId);
 
         $tpl = DeliverableTemplate::query()
             ->where('tenant_id', $user?->tenant_id)

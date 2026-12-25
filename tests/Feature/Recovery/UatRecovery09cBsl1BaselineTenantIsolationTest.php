@@ -21,6 +21,7 @@ use Src\CoreProject\Services\BaselineService;
 use Src\RBAC\Models\Role;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -40,6 +41,7 @@ use Tests\Traits\TenantUserFactoryTrait;
 #[Group('uat-recovery-09')]
 class UatRecovery09cBsl1BaselineTenantIsolationTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -105,6 +107,7 @@ class UatRecovery09cBsl1BaselineTenantIsolationTest extends TestCase
         $this->b = Tenant::factory()->create();
         $this->pmA = $this->persona('Project Manager');
         $this->pA = $this->makeProject($this->a, 'A-OWN-PROJECT');
+        $this->joinProject($this->pA, $this->pmA); // OWN-2026-024 S0.29: baselines are read by who may see the project
         $this->pB = $this->makeProject($this->b, 'B-SECRET-PROJECT');
         $this->ownA = ['x' => $this->makeBaseline($this->pA, 'contract', 1, 'A-OWN-NOTE', 1111), 'y' => $this->makeBaseline($this->pA, 'contract', 2, 'A-OWN-NOTE-2', 2222)];
         // Contract baselines only: the report then needs no comparison; unrepaired, it answered 200 with B's figures (and the
@@ -206,7 +209,8 @@ class UatRecovery09cBsl1BaselineTenantIsolationTest extends TestCase
     public function test_the_legacy_surface_stays_inside_the_tenant_for_real_permission_holders(): void
     {
         $holder = $this->persona(null, 'admin');
-        $this->grantThroughTestRole($holder, ['baseline.view', 'baseline.create', 'baseline.edit', 'baseline.delete'], 's09c-legacy-holder');
+        $this->grantThroughTestRole($holder, ['project.view', 'baseline.view', 'baseline.create', 'baseline.edit', 'baseline.delete'], 's09c-legacy-holder');
+        $this->joinProject($this->pA, $holder); // OWN-2026-024 S0.29
         $holder = $holder->fresh();
         $before = $this->snapshot();
         foreach (self::LEGACY as [$m, $template]) {
@@ -276,7 +280,8 @@ class UatRecovery09cBsl1BaselineTenantIsolationTest extends TestCase
     public function test_revoking_the_grant_takes_effect_and_a_user_without_a_company_gets_nothing(): void
     {
         $actor = $this->persona(null, 'admin');
-        $this->grantThroughTestRole($actor, ['baseline.delete'], 's09c-revocable');
+        $this->grantThroughTestRole($actor, ['project.view', 'baseline.delete'], 's09c-revocable');
+        $this->joinProject($this->pA, $actor); // OWN-2026-024 S0.29
         $actor = $actor->fresh();
         $this->assertSame(200, $this->call_($actor, 'DELETE', "/api/baselines/{$this->ownA['y']}")->getStatusCode());
         UserRole::query()->where('user_id', (string) $actor->id)->delete();
@@ -329,13 +334,16 @@ class UatRecovery09cBsl1BaselineTenantIsolationTest extends TestCase
         $this->assertSame($this->ownA['y'], $report->json('data.report.contract_baseline.id'), $report->getContent());
 
         // Variance answers 200 only while no baseline of the requested type exists (default: execution).
-        foreach ([$this->pmA, $this->persona('Project Member')] as $reader) {
+        $member = $this->persona('Project Member');
+        $this->joinProject($this->pA, $member);
+        foreach ([$this->pmA, $member] as $reader) {
             $variance = $this->call_($reader, 'GET', "/api/v1/projects/{$this->pA->id}/variance");
             $this->assertSame(200, $variance->getStatusCode(), $variance->getContent());
             $this->assertSame((string) $this->pA->id, $variance->json('data.variance.project_id'));
         }
 
         $empty = $this->makeProject($this->a, 'A-EMPTY');
+        $this->joinProject($empty, $this->pmA);
         $this->assertSame(200, $this->call_($this->pmA, 'GET', "/api/v1/projects/{$empty->id}/baselines")->getStatusCode());
         $this->assertSame(404, $this->call_($this->pmA, 'GET', "/api/v1/projects/{$empty->id}/baselines/current")->getStatusCode());
 

@@ -404,12 +404,6 @@ class BulkOperationsService
                         $project = Project::query()->where('tenant_id', $tenantId)->whereKey((string) $update['id'])->firstOrFail();
                         $oldData = $project->toArray();
 
-                        // OWN-2026-024 BLK-1: a project never changes company or creator through a bulk edit.
-                        $refused = array_intersect(array_keys($update['data'] ?? []), self::PROJECT_UPDATE_FORBIDDEN_FIELDS);
-                        if ($refused !== []) {
-                            throw new \InvalidArgumentException('Fields not allowed in a bulk update: ' . implode(', ', $refused));
-                        }
-
                         // UAT-RECOVERY-04b (O-11): pm_id is PM authority; bulk edits obey the same rule as the project update endpoint.
                         // OWN-2026-024 B-1: `manager_id` is a model alias that writes pm_id (Project::setManagerIdAttribute), so it is
                         // the same PM change and goes through the same rule; it is normalised to pm_id before the write.
@@ -419,7 +413,18 @@ class BulkOperationsService
                         if (!$actor instanceof \App\Models\User || !$actor->hasPermission('project.update')) {
                             throw new \RuntimeException('Forbidden: project.update required');
                         }
-                        $data = $this->normalisedProjectPm($update['data'] ?? []);
+                        // OWN-2026-024 S0.29 ("Giới hạn sửa"): as the single update; a project the actor may not see is missing.
+                        $data = \App\Support\ProjectPmAssignment::editable($actor, $project, $this->normalisedProjectPm($update['data'] ?? []));
+                        if ($data === null) {
+                            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(Project::class);
+                        }
+
+                        // OWN-2026-024 BLK-1: a project never changes company or creator through a bulk edit.
+                        $refused = array_intersect(array_keys($update['data'] ?? []), self::PROJECT_UPDATE_FORBIDDEN_FIELDS);
+                        if ($refused !== []) {
+                            throw new \InvalidArgumentException('Fields not allowed in a bulk update: ' . implode(', ', $refused));
+                        }
+
                         if (array_key_exists('pm_id', $data) && !\App\Support\ProjectPmAssignment::allows($actor, $project, $data['pm_id'])) {
                             throw new \RuntimeException('Forbidden: pm_id change not permitted');
                         }
@@ -430,7 +435,9 @@ class BulkOperationsService
                             $project->update($data);
                             \App\Support\ProjectPmAssignment::audit($actor, $project, $oldPm, $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id'), 'bulk.project.update');
                         });
-                        $results['updated_projects'][] = $project;
+                        $results['updated_projects'][] = \App\Support\DashboardProjectScope::allowsFor($actor, (string) $project->id)
+                            ? $project
+                            : ['id' => (string) $project->id, 'pm_id' => $project->getAttribute('pm_id')];
                         $results['success']++;
 
                         // Log update

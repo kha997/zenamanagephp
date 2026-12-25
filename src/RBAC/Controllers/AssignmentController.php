@@ -323,7 +323,8 @@ class AssignmentController
     {
         $tenantId = TenantContext::id($request);
 
-        if ($tenantId === null || !Project::where('id', $project)->where('tenant_id', $tenantId)->exists()) {
+        // OWN-2026-024 S0.29: only for who may see the project.
+        if ($tenantId === null || !Project::where('id', $project)->where('tenant_id', $tenantId)->whereIn('id', \App\Support\DashboardProjectScope::idsFor($request->user()))->exists()) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Dự án không tồn tại',

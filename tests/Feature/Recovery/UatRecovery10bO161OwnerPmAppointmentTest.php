@@ -214,6 +214,9 @@ class UatRecovery10bO161OwnerPmAppointmentTest extends TestCase
     {
         $project = $this->makeProject($this->a, 'Web edit', ['pm_id' => (string) $this->pm1->id]);
         $member = $this->persona($this->a, ['Project Member']);
+        // OWN-2026-024 S0.29: the edit page opens for who takes part.
+        $this->addParticipant($project, $this->pm2);
+        $this->addParticipant($project, $member);
 
         $this->actingAs($this->owner)->get("/app/projects/{$project->id}/edit")->assertOk()->assertSee('id="pm_id"', false);
         $this->actingAs($this->pm2)->get("/app/projects/{$project->id}/edit")->assertOk()->assertDontSee('id="pm_id"', false);

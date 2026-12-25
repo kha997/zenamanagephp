@@ -146,7 +146,9 @@ class ExportController extends Controller
                 return $this->noCompanyResponse();
             }
 
-            $query = Project::query()->where('tenant_id', $trustedTenantId);
+            // OWN-2026-024 S0.29: only the projects the user may see; the Owner its whole company.
+            $query = Project::query()->where('tenant_id', $trustedTenantId)
+                ->where(static fn ($visible) => $visible->whereIn('id', \App\Support\DashboardProjectScope::idsFor($request->user())));
 
             if (!empty($projectIds)) {
                 $query->whereIn('id', $projectIds);

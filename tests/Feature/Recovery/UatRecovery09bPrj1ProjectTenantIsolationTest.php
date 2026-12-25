@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Src\CoreProject\Events\ProjectUpdated;
 use Src\RBAC\Models\Role;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -35,6 +36,7 @@ use Tests\Traits\TenantUserFactoryTrait;
 #[Group('uat-recovery-09')]
 class UatRecovery09bPrj1ProjectTenantIsolationTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -72,6 +74,7 @@ class UatRecovery09bPrj1ProjectTenantIsolationTest extends TestCase
         $this->pB = Project::factory()->create(['tenant_id' => $this->b->id, 'name' => 'B-SECRET-PROJECT', 'description' => 'B-SECRET-DESCRIPTION', 'status' => 'active', 'progress' => 10]);
         $this->emptyB = Project::factory()->create(['tenant_id' => $this->b->id, 'name' => 'B-EMPTY-PROJECT']);
         $this->takesPartInA($this->memberA);
+        $this->joinProject($this->pA, $this->managerA); // OWN-2026-024 S0.29: a project is changed by who may see it
         $this->cA = $this->makeComponent($this->pA, 'A-ROOT-COMPONENT');
         $this->makeComponent($this->pB, 'B-SECRET-COMPONENT');
     }
@@ -131,6 +134,7 @@ class UatRecovery09bPrj1ProjectTenantIsolationTest extends TestCase
         $this->assertSame('updated by A', DB::table('projects')->where('id', $this->pA->id)->value('description'));
 
         $empty = Project::factory()->create(['tenant_id' => $this->a->id, 'name' => 'A-EMPTY']);
+        $this->joinProject($empty, $this->managerA, $this->memberA);
         $this->assertSame(403, $this->call_($this->memberA, 'PATCH', "/api/v1/projects/{$empty->id}", ['description' => 'x'])->getStatusCode());
         $this->assertSame(403, $this->call_($this->memberA, 'DELETE', "/api/v1/projects/{$empty->id}")->getStatusCode());
         $res = $this->call_($this->managerA, 'DELETE', "/api/v1/projects/{$empty->id}");

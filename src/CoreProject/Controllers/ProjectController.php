@@ -22,7 +22,7 @@ use Src\Foundation\Utils\JSendResponse;
  * OWN-2026-024 PRJ-1: list, read, update and delete are bounded by the authenticated actor's own tenant (never a header or
  * another client-supplied value); a foreign id is a 404 like a missing one. Components are embedded only for component.read
  * holders and only inside the component tenant boundary.
- * OWN-2026-024 S0.27: the list holds the projects the actor may see (DashboardProjectScope), and every answer embeds only
+ * OWN-2026-024 S0.27/S0.29: the list, one project and its changes hold only projects the actor may see (DashboardProjectScope); answers embed only
  * the tasks the actor may see (VisibleTaskScope).
  * 
  * @package Src\CoreProject\Controllers
@@ -179,6 +179,7 @@ class ProjectController extends Controller // Thêm extends Controller
             $project = Project::with($relations)
                 ->where('id', $projectId)
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', DashboardProjectScope::idsFor($request->user()))
                 ->first();
 
             if ($project === null) {
@@ -205,7 +206,7 @@ class ProjectController extends Controller // Thêm extends Controller
         $tenantId = $this->actorTenantId($request->user());
 
         try {
-            $project = Project::query()->where('tenant_id', $tenantId)->findOrFail($projectId);
+            $project = Project::query()->where('tenant_id', $tenantId)->where(static fn ($query) => $query->whereIn('id', DashboardProjectScope::idsFor($request->user())))->findOrFail($projectId);
             $oldData = $project->toArray();
             
             $project->update($request->validated());
@@ -243,7 +244,7 @@ class ProjectController extends Controller // Thêm extends Controller
         $tenantId = $this->actorTenantId(request()->user());
 
         try {
-            $project = Project::query()->where('tenant_id', $tenantId)->findOrFail($projectId);
+            $project = Project::query()->where('tenant_id', $tenantId)->where(static fn ($query) => $query->whereIn('id', DashboardProjectScope::idsFor(request()->user())))->findOrFail($projectId);
 
             // Kiểm tra xem project có components không
             if ($project->components()->exists()) {

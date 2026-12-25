@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -26,6 +27,7 @@ use Tests\Traits\TenantUserFactoryTrait;
  */
 class ProjectOppmOverlayTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -51,6 +53,7 @@ class ProjectOppmOverlayTest extends TestCase
             'tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Quận 7', 'code' => 'P-OPPM', 'status' => 'active',
             'budget_total' => 0, 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'pm_id' => (string) $this->pm->id,
         ]);
+        $this->joinProject($this->project, $this->viewer, $this->editor);
     }
 
     protected function tearDown(): void

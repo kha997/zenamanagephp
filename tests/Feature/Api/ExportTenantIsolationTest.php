@@ -16,10 +16,12 @@ use Illuminate\Support\Facades\Storage;
 use Src\CoreProject\Models\Project as CoreProject;
 use Src\CoreProject\Models\Task as CoreTask;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 class ExportTenantIsolationTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -810,6 +812,7 @@ class ExportTenantIsolationTest extends TestCase
     {
         $projectA = $this->createCoreProject(['tenant_id' => $this->tenantA->id]);
         $projectA->forceFill(['client_id' => $this->userB->id, 'pm_id' => $this->userB->id, 'created_by' => $this->userB->id])->save();
+        $this->joinProject(\App\Models\Project::query()->findOrFail($projectA->id), $this->userA); // S0.29: the exporter no longer leads it
         $persisted = CoreProject::query()->findOrFail($projectA->id);
         $this->assertSame((string) $this->userB->id, (string) $persisted->getAttribute('client_id'));
         $this->assertSame((string) $this->userB->id, (string) $persisted->getAttribute('pm_id'));
@@ -1089,7 +1092,7 @@ class ExportTenantIsolationTest extends TestCase
     /** @test */
     public function project_json_fetches_children_once_for_multiple_projects(): void
     {
-        $projects = CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenantA->id]);
+        $projects = CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenantA->id, 'pm_id' => $this->userA->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
         foreach ($projects as $project) {
             $this->createCoreTask(['tenant_id' => $this->tenantA->id, 'project_id' => $project->getKey()]);
         }

@@ -73,6 +73,35 @@ final class ComponentTenantBoundary
     }
 
     /**
+     * OWN-2026-024 S0.29 ("Giới hạn sửa"): a change to a component also changes its project (progress, cost), so it needs a project
+     * the actor may see.
+     *
+     * @throws ModelNotFoundException as for a missing project
+     */
+    public static function assertVisibleProject(mixed $actor, string $projectId): void
+    {
+        if (!DashboardProjectScope::allowsFor($actor, $projectId)) {
+            throw (new ModelNotFoundException())->setModel(\App\Models\Project::class, [$projectId]);
+        }
+    }
+
+    /**
+     * @template TModel of Model
+     * @param class-string<TModel> $modelClass
+     * @return TModel
+     * @throws ModelNotFoundException as for a missing component, also when the actor may not see its project (S0.29)
+     */
+    public static function findVisible(mixed $actor, string $modelClass, string $componentId, string $tenantId): Model
+    {
+        $component = self::find($modelClass, $componentId, $tenantId);
+        if (!DashboardProjectScope::allowsFor($actor, (string) $component->getAttribute('project_id'))) {
+            throw (new ModelNotFoundException())->setModel($modelClass);
+        }
+
+        return $component;
+    }
+
+    /**
      * Validation rule for a referenced component id: foreign and missing ids give the same message.
      * With $projectId the component must also belong to that project.
      */

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 /**
  * O-15 SECURITY GATE (planning evidence only — NO runtime change in this round).
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 class UatRecovery04cO15GateTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -53,6 +55,8 @@ class UatRecovery04cO15GateTest extends TestCase
         $this->member = $this->actor('Project Member');
         $this->managed = Project::factory()->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->pm->id, 'name' => 'managed']);
         $this->unmanaged = Project::factory()->create(['tenant_id' => $this->tenant->id, 'pm_id' => null, 'name' => 'unmanaged']);
+        $this->letViewProjects($this->pm, $this->other, $this->admin, $this->member); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($this->unmanaged, $this->pm, $this->other, $this->admin, $this->member);
     }
 
     private function actor(string $role): User

@@ -47,7 +47,7 @@ class V1ProjectAndChangeRequestRoutesTest extends TestCase
         parent::setUp();
         $this->tenant = Tenant::factory()->create();
         // OWN-2026-024 H3 fixture: the super_admin role-name bypass is gone; grant exactly the codes these routes are gated on.
-        $this->user = $this->createTenantUser($this->tenant, [], null, ['project.update', 'project.delete']);
+        $this->user = $this->createTenantUser($this->tenant, [], null, ['project.view', 'project.update', 'project.delete']); // project.view: OWN-2026-024 S0.29
         $this->grantThroughTestRole($this->user, ['change_request.create']); // not held by the Owner role (D3)
         $this->headers = array_merge(
             $this->apiHeadersForTenant((string) $this->tenant->id),

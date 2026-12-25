@@ -306,8 +306,8 @@ class UatRecovery01IdentityRbacTest extends TestCase
     /**
      * OWNER DECISION O-3: project visibility. ProjectPolicy::view is tenant+permission only.
      * OWN-2026-024 S0.5 (Owner "Chọn W1", 2026-12-12): the Tasks page (and Projects page) now need project.view and list only
-     * the projects the user leads or takes part in. A same-tenant non-member holding project.view still opens the project page
-     * (unchanged), but no longer sees that project's tasks in the Tasks list. Name kept: 00-decision-package.md cites it.
+     * the projects the user leads or takes part in. S0.29 (Owner "Chọn Giới hạn", 2026-12-25) replaces O-3 for the project page:
+     * a same-tenant non-member holding project.view no longer opens it either. Name kept: 00-decision-package.md cites it.
      */
     #[Group('uat-recovery-01-char')]
     public function test_CHAR_same_tenant_non_member_can_read_project_and_task_list(): void
@@ -318,14 +318,15 @@ class UatRecovery01IdentityRbacTest extends TestCase
         $this->grantThroughTestRole($outsider, ['project.view'], 's05-project-reader-fixture');
         $this->assertSame(0, DB::table('project_team_members')->where('project_id', $project->id)->count());
 
-        $this->actingAs($outsider)->get("/app/projects/{$project->id}")->assertOk();
+        $this->actingAs($outsider)->get("/app/projects/{$project->id}")->assertNotFound();
         $this->actingAs($outsider)->get('/app/tasks')->assertOk()->assertDontSee($seen->name);
 
-        // Control: once the same user takes part in the project, the task is listed.
+        // Control: once the same user takes part in the project, the project opens and the task is listed.
         DB::table('project_user_roles')->insert([
             'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $project->id, 'user_id' => (string) $outsider->id,
             'role_id' => (string) DB::table('roles')->where('name', 'Project Member')->value('id'), 'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->actingAs($outsider)->get("/app/projects/{$project->id}")->assertOk();
         $this->actingAs($outsider)->get('/app/tasks')->assertOk()->assertSee($seen->name);
     }
 

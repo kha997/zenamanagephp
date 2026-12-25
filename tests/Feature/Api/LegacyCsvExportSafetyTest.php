@@ -477,7 +477,7 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function project_csv_written_row_count_matches_parsed_data_rows(): void
     {
-        CoreProject::factory()->count(2)->create(['tenant_id' => $this->tenant->id]);
+        CoreProject::factory()->count(2)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
 
         $response = $this->postCsv('/api/projects/bulk/export', ['format' => 'csv']);
         $response->assertOk();
@@ -604,7 +604,7 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function project_csv_successful_row_count_is_exact(): void
     {
-        CoreProject::factory()->count(4)->create(['tenant_id' => $this->tenant->id]);
+        CoreProject::factory()->count(4)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
 
         $response = $this->postCsv('/api/projects/bulk/export', ['format' => 'csv']);
         $response->assertOk();
@@ -615,7 +615,7 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function project_excel_successful_row_count_is_exact(): void
     {
-        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id]);
+        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
 
         $response = $this->postCsv('/api/projects/bulk/export', ['format' => 'excel']);
         $response->assertOk();
@@ -652,7 +652,7 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function project_csv_large_dataset_does_not_amplify_memory_with_full_string(): void
     {
-        CoreProject::factory()->count(50)->create(['tenant_id' => $this->tenant->id]);
+        CoreProject::factory()->count(50)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
 
         $response = $this->postCsv('/api/projects/bulk/export', ['format' => 'csv']);
         $response->assertOk();
@@ -691,7 +691,7 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function project_csv_publish_failure_cleans_up(): void
     {
-        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id]);
+        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
 
         $this->cleanExportDirectory();
 
@@ -750,7 +750,7 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function project_csv_storage_put_false_cleans_up(): void
     {
-        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id]);
+        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
 
         $this->cleanExportDirectory();
 
@@ -767,7 +767,7 @@ class LegacyCsvExportSafetyTest extends TestCase
     /** @test */
     public function project_csv_storage_move_false_cleans_up(): void
     {
-        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id]);
+        CoreProject::factory()->count(3)->create(['tenant_id' => $this->tenant->id, 'pm_id' => $this->user->id]); // OWN-2026-024 S0.29: the export holds the projects the user may see
 
         $this->cleanExportDirectory();
 

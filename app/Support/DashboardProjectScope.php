@@ -10,7 +10,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * OWN-2026-024 DASH-1 — which projects a role dashboard may show.
+ * OWN-2026-024 DASH-1 — which projects a role dashboard may show, and since S0.29 (Owner "Chọn Giới hạn") which one opens.
  *
  * A live project of the user's company, only with the canonical `project.view`, and only when the user is its current PM or an
  * active participant. The company Owner (canonical Owner authority, never the role name alone) sees the whole company.
@@ -59,6 +59,12 @@ final class DashboardProjectScope
     public static function allowsFor(mixed $user, string $projectId): bool
     {
         return $user instanceof User && self::allows($user, $projectId);
+    }
+
+    /** The project's page, or the project list for who may not open that page (OWN-2026-024 S0.29). */
+    public static function landingUrl(mixed $user, string $projectId): string
+    {
+        return self::allowsFor($user, $projectId) ? '/app/projects/' . $projectId : route('app.projects');
     }
 
     public static function allows(User $user, string $projectId): bool

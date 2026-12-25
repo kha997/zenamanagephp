@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 /**
  * UAT RECOVERY 04c — (1) remaining task-mutation surfaces, (2) CoreProject model bridge, (3) O-15 (PM self-appointment).
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class UatRecovery04cSurfaceAndPmTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
 
     private Tenant $tenantA;
@@ -261,6 +263,8 @@ class UatRecovery04cSurfaceAndPmTest extends TestCase
     #[Group('uat-recovery-04c-o15')]
     public function test_O15_no_pm_can_lock_out_another_by_claiming_a_pm_less_project(): void
     {
+        $this->letViewProjects($this->pm1, $this->pm2); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($this->unmanaged, $this->pm1, $this->pm2);
         $this->api($this->pm2, 'PUT', "/api/projects/{$this->unmanaged->id}", $this->projectPayload(['pm_id' => $this->pm2->id]));
         $this->api($this->pm1, 'PUT', "/api/projects/{$this->unmanaged->id}", $this->projectPayload(['pm_id' => $this->pm1->id]));
 
@@ -271,6 +275,8 @@ class UatRecovery04cSurfaceAndPmTest extends TestCase
     #[Group('uat-recovery-04c-o15')]
     public function test_O15_PROPOSED_a_plain_project_update_holder_cannot_appoint_themselves_pm(): void
     {
+        $this->letViewProjects($this->pm2); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($this->unmanaged, $this->pm2);
         $this->api($this->pm2, 'PUT', "/api/projects/{$this->unmanaged->id}", $this->projectPayload(['pm_id' => $this->pm2->id]));
 
         $this->assertNull(DB::table('projects')->where('id', $this->unmanaged->id)->value('pm_id'), 'PROPOSED rule: only the project creator / an explicit project-assignment authority may set the first PM');
@@ -279,12 +285,16 @@ class UatRecovery04cSurfaceAndPmTest extends TestCase
     #[Group('uat-recovery-04c-o15')]
     public function test_O15_guards_hold_today_other_actors_and_scenarios(): void
     {
+        $this->letViewProjects($this->pm1); // OWN-2026-024 S0.29: a project is changed by who may see it
         $t = $this->task($this->projectX, $this->memberA);
         $before = $this->state($t);
         // F: without changing pm_id the second PM has no authority
         $this->web($this->pm2, 'PUT', "/app/tasks/{$t->id}", ['name' => $t->name, 'status' => 'completed']);
         $this->api($this->pm2, 'POST', "/api/dashboard/tasks/{$t->id}/assignments", ['user_id' => $this->memberB->id, 'role' => 'assignee']);
         $this->assertSame($before, $this->state($t));
+        $this->letViewProjects($this->pm2);
+        $this->joinProject($this->projectX, $this->pm2);
+        $this->joinProject($this->unmanaged, $this->pm2);
         // G: cannot set a DIFFERENT PM on a managed project it does not manage
         $this->api($this->pm2, 'PUT', "/api/projects/{$this->projectX->id}", $this->projectPayload(['pm_id' => $this->memberB->id]));
         $this->assertSame($this->pm1->id, DB::table('projects')->where('id', $this->projectX->id)->value('pm_id'));

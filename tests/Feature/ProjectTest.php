@@ -12,12 +12,14 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 /**
  * Feature tests for Project management endpoints.
  */
 class ProjectTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
 
     private User $user;
@@ -216,6 +218,7 @@ class ProjectTest extends TestCase
     public function test_update_project(): void
     {
         $project = Project::factory()->create(['tenant_id' => $this->tenant->id]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $updateData = [
             'name' => 'Updated Project Name',
@@ -251,6 +254,7 @@ class ProjectTest extends TestCase
     public function test_delete_project(): void
     {
         $project = Project::factory()->create(['tenant_id' => $this->tenant->id]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $response = $this->apiDeleteTenant($this->user, (string) $this->tenant->id, "/api/projects/{$project->id}", $this->token);
 

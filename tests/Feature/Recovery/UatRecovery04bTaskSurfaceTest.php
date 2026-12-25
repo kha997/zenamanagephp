@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 /**
  * UAT RECOVERY 04b — remaining task-mutation surfaces + project pm_id persistence (D6, pm_id only).
@@ -29,6 +30,7 @@ use Tests\TestCase;
  */
 class UatRecovery04bTaskSurfaceTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
 
     private Tenant $tenantA;
@@ -473,6 +475,7 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
     #[Group('uat-recovery-04b-red')]
     public function test_cross_tenant_pm_id_is_rejected_on_create_and_update(): void
     {
+        $this->letViewProjects($this->pm); // OWN-2026-024 S0.29: a project is changed by who may see it
         $foreignUser = $this->actor('Project Manager', null, $this->tenantB);
         $creator = $this->actor('Project Manager');
         $count = DB::table('projects')->count();
@@ -489,6 +492,7 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
     #[Group('uat-recovery-04b-guard')]
     public function test_update_without_pm_id_does_not_erase_it_and_the_current_pm_may_transfer(): void
     {
+        $this->letViewProjects($this->pm); // OWN-2026-024 S0.29: a project is changed by who may see it
         $this->api($this->pm, 'PUT', "/api/projects/{$this->project->id}", ['name' => 'renamed', 'start_date' => '2026-12-01', 'end_date' => '2027-02-01']);
         $this->assertSame($this->pm->id, DB::table('projects')->where('id', $this->project->id)->value('pm_id'), 'omitted pm_id preserved');
 
@@ -500,6 +504,8 @@ class UatRecovery04bTaskSurfaceTest extends TestCase
     #[Group('uat-recovery-04b-red')]
     public function test_pm_authority_cannot_be_taken_by_editing_pm_id(): void
     {
+        $this->letViewProjects($this->otherPm, $this->admin); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($this->project, $this->otherPm, $this->admin);
         $before = DB::table('projects')->where('id', $this->project->id)->value('pm_id');
         foreach ([[$this->otherPm, $this->otherPm->id], [$this->admin, $this->admin->id]] as [$actor, $self]) {
             $this->api($actor, 'PUT', "/api/projects/{$this->project->id}", self::PROJECT + ['pm_id' => $self]);

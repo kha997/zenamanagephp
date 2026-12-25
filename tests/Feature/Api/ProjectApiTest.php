@@ -13,12 +13,14 @@ use Illuminate\Foundation\Testing\WithFaker;
 use Tests\TestCase;
 use Tests\Traits\AuthenticationTrait;
 use Tests\Traits\DatabaseTrait;
+use Tests\Traits\JoinsProjects;
 
 /**
  * Feature tests cho Project API endpoints.
  */
 class ProjectApiTest extends TestCase
 {
+    use JoinsProjects;
     use DatabaseTrait;
     use AuthenticationTrait;
     use WithFaker;
@@ -165,6 +167,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $user->tenant_id,
             'name' => 'Specific Test Project',
         ]);
+        $this->joinProject($project, $user);
 
         $response = $this->getJson("/api/projects/{$project->id}");
 
@@ -227,6 +230,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $user->tenant_id,
             'name' => 'Original Name',
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $updateData = [
             'name' => 'Updated Project Name',
@@ -265,6 +269,7 @@ class ProjectApiTest extends TestCase
         $project = Project::factory()->create([
             'tenant_id' => $user->tenant_id,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $response = $this->deleteJson("/api/projects/{$project->id}");
 
@@ -290,6 +295,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $this->user->tenant_id,
             'status' => Project::STATUS_PLANNING,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $response = $this->postJson("/api/projects/{$project->id}/status", [
             'status' => Project::STATUS_ACTIVE,
@@ -410,6 +416,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $this->tenant->id,
             'progress' => 5.0,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $this->createRootComponent($project, [
             'planned_cost' => 100.0,
@@ -479,6 +486,7 @@ class ProjectApiTest extends TestCase
             'budget_actual' => 50.0,
             'actual_cost' => 50.0,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $this->createRootComponent($project, [
             'actual_cost' => 125.5,

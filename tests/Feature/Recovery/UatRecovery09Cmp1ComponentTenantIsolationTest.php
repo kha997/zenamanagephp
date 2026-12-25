@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Src\CoreProject\Events\ComponentProgressUpdated;
 use Src\RBAC\Models\Role;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -38,6 +39,7 @@ use Tests\Traits\TenantUserFactoryTrait;
 #[Group('uat-recovery-09')]
 class UatRecovery09Cmp1ComponentTenantIsolationTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -231,7 +233,8 @@ class UatRecovery09Cmp1ComponentTenantIsolationTest extends TestCase
         $this->assertSame(403, $this->call_($this->plainA, 'DELETE', "/api/components/{$this->cA}")->getStatusCode());
         // A holder of component.delete in tenant A cannot reach tenant B.
         $deleter = $this->persona($this->a, null, 'admin');
-        $this->grantThroughTestRole($deleter, ['component.delete'], 's09-component-deleter');
+        $this->grantThroughTestRole($deleter, ['project.view', 'component.delete'], 's09-component-deleter');
+        $this->joinProject($this->pA, $deleter); // OWN-2026-024 S0.29: a component is changed by who may see its project
         $this->assertSame(404, $this->call_($deleter->fresh(), 'DELETE', "/api/components/{$this->childB}")->getStatusCode());
         $this->assertSame(404, $this->call_($deleter->fresh(), 'DELETE', "/api/v1/components/{$this->childB}")->getStatusCode());
         $this->assertSame($before, $this->snapshot());
@@ -352,7 +355,8 @@ class UatRecovery09Cmp1ComponentTenantIsolationTest extends TestCase
         // Delete needs component.delete, which the seeded PM does not hold (no new grant is made here).
         $this->assertSame(403, $this->call_($this->pmA, 'DELETE', "/api/v1/components/{$childId}")->getStatusCode());
         $deleter = $this->persona($this->a, null, null);
-        $this->grantThroughTestRole($deleter, ['component.delete'], 's09-component-deleter');
+        $this->grantThroughTestRole($deleter, ['project.view', 'component.delete'], 's09-component-deleter');
+        $this->joinProject($this->pA, $deleter); // OWN-2026-024 S0.29: a component is changed by who may see its project
         $this->assertSame(200, $this->call_($deleter->fresh(), 'DELETE', "/api/v1/components/{$childId}")->getStatusCode());
         $this->assertFalse(DB::table('components')->where('id', $childId)->exists());
     }

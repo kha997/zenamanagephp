@@ -609,6 +609,8 @@ $legacyCompanyProject = static function (string $projectId): Project {
 
 Route::get('/projects/{project}', function (string $project) use ($legacyCompanyProject) {
     $project = $legacyCompanyProject($project);
+    // OWN-2026-024 S0.29: only for who may see the project; anyone else gets the 404 of a missing one.
+    abort_unless(\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $project->id), 404);
 
     return response()->json([
         'id' => $project->id,
@@ -620,6 +622,7 @@ Route::get('/projects/{project}', function (string $project) use ($legacyCompany
 
 Route::put('/projects/{project}', function (Request $request, string $project) use ($legacyCompanyProject) {
     $project = $legacyCompanyProject($project);
+    abort_unless(\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $project->id), 404); // OWN-2026-024 S0.29
     $data = $request->only(['name', 'description', 'code', 'status', 'budget_total']);
     $project->update(array_filter($data, fn ($value) => $value !== null));
 
@@ -631,6 +634,7 @@ Route::put('/projects/{project}', function (Request $request, string $project) u
 
 Route::delete('/projects/{project}', function (string $project) use ($legacyCompanyProject) {
     $project = $legacyCompanyProject($project);
+    abort_unless(\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $project->id), 404); // OWN-2026-024 S0.29
     $project->delete();
 
     return response()->json([

@@ -21,6 +21,7 @@ class StoreComponentRequest extends BaseApiRequest
         // OWN-2026-024 CMP-1: decided BEFORE validation, so no rule can reveal anything about another company's data.
         $tenantId = ComponentTenantBoundary::authorize($this->user(), 'component.create');
         ComponentTenantBoundary::assertProject($this->routeProjectId(), $tenantId);
+        ComponentTenantBoundary::assertVisibleProject($this->user(), $this->routeProjectId()); // S0.29
 
         return true;
     }

@@ -8,7 +8,9 @@
         title="Công việc theo mẫu"
         :description="'Dự án: ' . $project->name"
     >
-        <x-ui.button-link :href="route('app.projects.show', $project->id)" variant="secondary">Quay lại dự án</x-ui.button-link>
+        @if (\App\Support\DashboardProjectScope::allowsFor(auth()->user(), (string) $project->id))
+            <x-ui.button-link :href="route('app.projects.show', $project->id)" variant="secondary">Quay lại dự án</x-ui.button-link>
+        @endif
     </x-ui.page-header>
 
     <x-ui.card>

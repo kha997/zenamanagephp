@@ -18,6 +18,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
 use Src\RBAC\Models\Role;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\RecoveryTenantFixtures;
 
 /**
@@ -34,6 +35,7 @@ use Tests\Traits\RecoveryTenantFixtures;
 #[Group('uat-recovery-10')]
 class UatRecovery10cB1BulkPmAliasTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use RecoveryTenantFixtures;
 
@@ -130,6 +132,8 @@ class UatRecovery10cB1BulkPmAliasTest extends TestCase
         $actor = $this->owner->fresh();
         $this->assertFalse(RbacProtection::hasOwnerAuthority($actor));
         $this->assertFalse(ProjectPmAssignment::canChange($actor, $project));
+
+        $this->joinProject($project, $actor); // OWN-2026-024 S0.29: without the Owner authority it changes only projects it takes part in
 
         // The row is processed (not a route-level 403), so the refusal below is the PM rule, not the bulk gate.
         $ok = $this->bulk($actor, $project, ['name' => 'still editable']);

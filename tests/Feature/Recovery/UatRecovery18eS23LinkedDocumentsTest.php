@@ -180,9 +180,11 @@ class UatRecovery18eS23LinkedDocumentsTest extends TestCase
             $this->assertSame([$visible], $this->shown($this->pm, $chung, $path), "$page PM");
             $this->assertSame([$visible], $this->shown($this->member, $chung, $path), "$page member");
             $this->assertSame([], $this->shown($this->noDocuments, $chung, $path, 'Ze bản vẽ Chung'), "$page without document.view");
-            $this->assertSame([], $this->shown($this->pm, $rieng, $path, 'Ze bản vẽ kín'), "$page removed from the project");
-            $this->assertSame(self::sorted([$own, $approves]), $this->shown($this->member, $rieng, $path, 'Ze bản vẽ kín'), "$page removed: its own documents");
-            $this->assertSame([], $this->shown($this->noDocuments, $rieng, $path, 'Ze bản vẽ kín'), "$page removed, without document.view");
+            // S0.29 (Owner "Chọn Giới hạn"): who was removed no longer opens the project at all, so no document shows there.
+            foreach ([$this->pm, $this->member, $this->noDocuments] as $removed) {
+                $res = $this->callAs($removed, 'GET', $rieng)->assertNotFound();
+                $this->assertStringNotContainsString('Ze ', (string) json_encode($res->json(), JSON_UNESCAPED_UNICODE), "$page removed from the project");
+            }
             $this->assertSame([$visible], $this->shown($this->owner, $chung, $path), "$page the Owner");
             $this->assertSame(self::sorted([$hidden, $own, $approves, $recorded]), $this->shown($this->owner, $rieng, $path, 'Ze đã xóa'), "$page the Owner");
         }

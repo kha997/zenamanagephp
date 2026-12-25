@@ -23,7 +23,7 @@ class UpdateComponentRequest extends BaseApiRequest
     {
         // OWN-2026-024 CMP-1: permission and tenant boundary first, so validation never speaks about a foreign component.
         $tenantId = ComponentTenantBoundary::authorize($this->user(), 'component.update');
-        $this->component = ComponentTenantBoundary::find(Component::class, (string) $this->route('id'), $tenantId);
+        $this->component = ComponentTenantBoundary::findVisible($this->user(), Component::class, (string) $this->route('id'), $tenantId);
 
         return true;
     }

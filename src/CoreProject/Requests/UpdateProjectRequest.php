@@ -24,7 +24,8 @@ class UpdateProjectRequest extends BaseApiRequest
     {
         $tenantId = (string) ($this->user()?->tenant_id ?? '');
         abort_if($tenantId === '', 403);
-        Project::query()->where('tenant_id', $tenantId)->findOrFail((string) $this->route('project'));
+        // S0.29: a project the actor may not see is missing too.
+        Project::query()->where('tenant_id', $tenantId)->where(fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($this->user())))->findOrFail((string) $this->route('project'));
 
         return true;
     }

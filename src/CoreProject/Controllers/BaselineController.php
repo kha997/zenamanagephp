@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
  *
  * OWN-2026-024 BSL-1: every action first requires the canonical baseline.* permission and resolves its project or baseline
  * inside the actor's tenant ({@see BaselineTenantBoundary}), before validation and outside the try blocks, so a foreign id
- * is a 404 identical to a missing one.
+ * is a 404 identical to a missing one. S0.29: the project must be one the actor may see.
  * 
  * @package Src\CoreProject\Controllers
  */
@@ -50,6 +50,7 @@ class BaselineController
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
         BaselineTenantBoundary::assertProject($projectId, $tenantId);
+        BaselineTenantBoundary::assertVisibleProject(Auth::user(), $projectId);
 
         try {
             $query = Baseline::where('project_id', $projectId)
@@ -88,6 +89,7 @@ class BaselineController
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.create');
         BaselineTenantBoundary::assertProject($projectId, $tenantId);
+        BaselineTenantBoundary::assertVisibleProject(Auth::user(), $projectId);
 
         try {
             $validator = Validator::make($request->all(), [
@@ -139,7 +141,7 @@ class BaselineController
     public function show(Request $request, string $id): JsonResponse
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
-        $baseline = BaselineTenantBoundary::find($id, $tenantId)->load(['creator', 'project']);
+        $baseline = BaselineTenantBoundary::findVisible(Auth::user(), $id, $tenantId)->load(['creator', 'project']);
 
         try {
             return JSendResponse::success([
@@ -162,7 +164,7 @@ class BaselineController
     public function update(Request $request, string $id): JsonResponse
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.edit');
-        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+        $baseline = BaselineTenantBoundary::findVisible(Auth::user(), $id, $tenantId);
 
         try {
             $validator = Validator::make($request->all(), [
@@ -200,7 +202,7 @@ class BaselineController
     public function destroy(Request $request, string $id): JsonResponse
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.delete');
-        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+        $baseline = BaselineTenantBoundary::findVisible(Auth::user(), $id, $tenantId);
 
         try {
             $baseline->delete();
@@ -221,8 +223,8 @@ class BaselineController
     public function compare(Request $request, string $id1, string $id2): JsonResponse
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
-        $baseline1 = BaselineTenantBoundary::find($id1, $tenantId);
-        $baseline2 = BaselineTenantBoundary::find($id2, $tenantId);
+        $baseline1 = BaselineTenantBoundary::findVisible(Auth::user(), $id1, $tenantId);
+        $baseline2 = BaselineTenantBoundary::findVisible(Auth::user(), $id2, $tenantId);
 
         try {
             $comparison = $this->baselineService->compareBaselines($baseline1, $baseline2);
@@ -244,6 +246,7 @@ class BaselineController
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.create');
         BaselineTenantBoundary::assertProject($projectId, $tenantId);
+        BaselineTenantBoundary::assertVisibleProject(Auth::user(), $projectId);
 
         try {
             $validator = Validator::make($request->all(), [
@@ -281,6 +284,7 @@ class BaselineController
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
         BaselineTenantBoundary::assertProject($projectId, $tenantId);
+        BaselineTenantBoundary::assertVisibleProject(Auth::user(), $projectId);
 
         try {
             $report = $this->baselineService->getProjectBaselineReport($projectId, $tenantId);
@@ -305,7 +309,7 @@ class BaselineController
     public function rebaseline(Request $request, string $id): JsonResponse
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.edit');
-        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+        $baseline = BaselineTenantBoundary::findVisible(Auth::user(), $id, $tenantId);
 
         try {
             $validator = Validator::make($request->all(), [
@@ -353,6 +357,7 @@ class BaselineController
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
         BaselineTenantBoundary::assertProject($projectId, $tenantId);
+        BaselineTenantBoundary::assertVisibleProject(Auth::user(), $projectId);
 
         try {
             $baselineType = $request->get('baseline_type', 'execution');
@@ -378,7 +383,7 @@ class BaselineController
     public function getHistory(Request $request, string $id): JsonResponse
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
-        $baseline = BaselineTenantBoundary::find($id, $tenantId);
+        $baseline = BaselineTenantBoundary::findVisible(Auth::user(), $id, $tenantId);
 
         try {
             $history = $baseline->history()->with('creator')->orderBy('created_at', 'desc')->get();
@@ -404,6 +409,7 @@ class BaselineController
     {
         $tenantId = BaselineTenantBoundary::authorize(Auth::user(), 'baseline.view');
         BaselineTenantBoundary::assertProject($projectId, $tenantId);
+        BaselineTenantBoundary::assertVisibleProject(Auth::user(), $projectId);
 
         try {
             $type = $request->get('type', 'execution');

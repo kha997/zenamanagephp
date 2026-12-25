@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\DashboardProjectScope;
 use App\Support\ProjectMembership;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,8 +82,11 @@ class ProjectMemberController extends Controller
             return true;
         });
 
+        // OWN-2026-024 S0.29: who removed himself can no longer open the project page he came from.
+        $next = DashboardProjectScope::allows($actor, (string) $model->getKey()) ? back() : redirect()->route('app.projects');
+
         return $removed
-            ? back()->with('status', 'Đã gỡ nhân viên khỏi dự án.')
+            ? $next->with('status', 'Đã gỡ nhân viên khỏi dự án.')
             : back()->withErrors(['user_id' => 'Không gỡ được nhân viên này khỏi dự án.']);
     }
 }

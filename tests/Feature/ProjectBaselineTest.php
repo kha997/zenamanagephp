@@ -10,10 +10,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 class ProjectBaselineTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -43,6 +45,7 @@ class ProjectBaselineTest extends TestCase
             'start_date' => '2026-07-01',
             'end_date' => '2026-12-31',
         ]);
+        $this->joinProject($this->project, $this->manager);
 
         // Real session for CSRF (TestCase refuses to fabricate one — 2026-07-15 note).
         $this->get('/login');

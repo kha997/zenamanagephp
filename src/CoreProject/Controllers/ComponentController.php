@@ -124,7 +124,7 @@ class ComponentController
     public function destroy(string $id): JsonResponse
     {
         $tenantId = ComponentTenantBoundary::authorize(request()->user(), 'component.delete');
-        ComponentTenantBoundary::find(Component::class, $id, $tenantId);
+        ComponentTenantBoundary::findVisible(request()->user(), Component::class, $id, $tenantId);
 
         try {
             $componentService = new ComponentService();

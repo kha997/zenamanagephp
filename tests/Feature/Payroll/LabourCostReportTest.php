@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -31,6 +32,7 @@ use Tests\Traits\TenantUserFactoryTrait;
  */
 class LabourCostReportTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -65,6 +67,7 @@ class LabourCostReportTest extends TestCase
             'tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Q7', 'code' => 'P-LC', 'status' => 'active',
             'budget_total' => 0, 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'pm_id' => (string) $this->pm->id,
         ]);
+        $this->joinProject($this->project, $this->accountant, $this->viewer);
         app(StaffService::class)->create($this->owner, ['code' => 'NV01', 'name' => 'Kỹ sư A', 'staff_type' => 'employee', 'user_id' => (string) $this->worker->id, 'start_date' => '2025-01-01']);
     }
 

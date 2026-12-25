@@ -16,10 +16,12 @@ use App\Services\DeliverablePdfExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 class DocumentTemplateRenderTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -142,6 +144,7 @@ class DocumentTemplateRenderTest extends TestCase
         $project = \App\Models\Project::factory()->create([
             'tenant_id' => (string) $tenant->id,
         ]);
+        $this->joinProject($project, $user);
 
         $html = '<h1>{{project_name}}</h1>';
         $htmlPath = 'deliverable-templates/' . $tenant->id . '/test-project/render.html';
@@ -321,6 +324,7 @@ class DocumentTemplateRenderTest extends TestCase
         $headers = ['X-Tenant-ID' => (string) $tenant->id];
 
         $project = \App\Models\Project::factory()->create(['tenant_id' => (string) $tenant->id]);
+        $this->joinProject($project, $user);
 
         $template = DeliverableTemplate::factory()->create([
             'tenant_id' => (string) $tenant->id,

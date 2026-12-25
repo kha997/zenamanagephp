@@ -48,7 +48,7 @@ class ComponentController extends Controller
     public function update(Request $request, string $id): JsonResponse
     {
         $tenantId = ComponentTenantBoundary::authorize(Auth::user(), 'component.update');
-        ComponentTenantBoundary::find(Component::class, $id, $tenantId);
+        ComponentTenantBoundary::findVisible(Auth::user(), Component::class, $id, $tenantId);
 
         return $this->unavailable();
     }
@@ -57,7 +57,7 @@ class ComponentController extends Controller
     {
         $tenantId = ComponentTenantBoundary::authorize(Auth::user(), 'component.delete');
         /** @var Component $component */
-        $component = ComponentTenantBoundary::find(Component::class, $id, $tenantId);
+        $component = ComponentTenantBoundary::findVisible(Auth::user(), Component::class, $id, $tenantId);
 
         if ($component->children()->exists()) {
             return $this->failure('Cannot delete component with child components', 400);

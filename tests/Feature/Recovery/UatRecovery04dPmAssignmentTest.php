@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 /**
  * UAT RECOVERY 04d — O-15 "A-minimal" (Owner-approved): independent authority to appoint / replace / clear a project's PM.
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class UatRecovery04dPmAssignmentTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
 
     private Tenant $tenant;
@@ -262,6 +264,9 @@ class UatRecovery04dPmAssignmentTest extends TestCase
     #[Group('uat-recovery-04d')]
     public function test_non_holders_cannot_appoint_on_any_path_and_nothing_is_audited(): void
     {
+        $this->letViewProjects($this->other, $this->member); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($this->pmLess, $this->other, $this->member);
+        $this->joinProject($this->managed, $this->other, $this->member);
         foreach ([$this->other, $this->member] as $who) {
             $this->putAs($who, $this->pmLess, ['pm_id' => $who->id]);
             $this->putAs($who, $this->managed, ['pm_id' => $who->id]);
@@ -271,6 +276,8 @@ class UatRecovery04dPmAssignmentTest extends TestCase
         // bulk path: EXPLICIT FIXTURE with bulk + project.update but WITHOUT project.assign_manager (legacy value only passes the parameterless gate)
         $bulkUser = $this->assigner(['auth.bulk.manage', 'project.update']);
         $bulkUser->forceFill(['role' => 'admin'])->save();
+        $this->letViewProjects($bulkUser);
+        $this->joinProject($this->pmLess, $bulkUser);
         Sanctum::actingAs($bulkUser);
         $this->withHeaders(['X-Tenant-ID' => (string) $this->tenant->id])->postJson('/api/auth/bulk/projects/update', ['updates' => [['id' => $this->pmLess->id, 'data' => ['pm_id' => $bulkUser->id]]]]);
 
@@ -282,6 +289,8 @@ class UatRecovery04dPmAssignmentTest extends TestCase
     #[Group('uat-recovery-04d')]
     public function test_the_current_pm_can_hand_over_or_clear_and_it_is_audited_with_before_and_after(): void
     {
+        $this->letViewProjects($this->pm, $this->other); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($this->managed, $this->pm);
         $this->putAs($this->pm, $this->managed, ['pm_id' => $this->other->id]);
 
         $this->assertSame($this->other->id, $this->pmOf($this->managed));
@@ -299,6 +308,8 @@ class UatRecovery04dPmAssignmentTest extends TestCase
     #[Group('uat-recovery-04d')]
     public function test_metadata_edits_without_a_pm_change_need_no_extra_authority_and_write_no_pm_audit(): void
     {
+        $this->letViewProjects($this->pm, $this->other); // OWN-2026-024 S0.29: a project is changed by who may see it
+        $this->joinProject($this->pmLess, $this->other);
         $this->putAs($this->other, $this->pmLess, ['description' => 'edited']);
 
         $this->assertSame('edited', DB::table('projects')->where('id', $this->pmLess->id)->value('description'));
@@ -338,7 +349,13 @@ class UatRecovery04dPmAssignmentTest extends TestCase
     #[Group('uat-recovery-04d')]
     public function test_the_edit_form_shows_the_pm_selector_only_to_actors_who_may_change_it(): void
     {
-        $holder = $this->assigner(['project.update', 'project.assign_manager']);
+        $holder = $this->assigner(['project.view', 'project.update', 'project.assign_manager']);
+        // S0.29: the edit page opens for who may see the project; the canonical Project Manager holds project.view (production:rbac).
+        DB::table('role_permissions')->insertOrIgnore([
+            'role_id' => DB::table('roles')->where('name', 'Project Manager')->whereNull('tenant_id')->value('id'),
+            'permission_id' => DB::table('permissions')->where('code', 'project.view')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->joinProject($this->pmLess, $holder, $this->other);
         $selector = '<select id="pm_id"';
 
         $this->assertStringNotContainsString($selector, $this->actingAs($this->other)->get("/app/projects/{$this->pmLess->id}/edit")->getContent(), 'a plain PM cannot appoint → no selector');

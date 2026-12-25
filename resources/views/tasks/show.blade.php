@@ -23,7 +23,11 @@
             <x-ui.field-value label="Kết thúc" :value="$task->end_date ? \Illuminate\Support\Carbon::parse($task->end_date)->format('d/m/Y') : '—'" />
             <x-ui.field-value label="Dự án">
                 @if ($task->project)
-                    <a href="/app/projects/{{ $task->project->id }}" class="operator-link">{{ $task->project->name }}</a>
+                    @if (\App\Support\DashboardProjectScope::allowsFor(auth()->user(), (string) $task->project->id))
+                        <a href="/app/projects/{{ $task->project->id }}" class="operator-link">{{ $task->project->name }}</a>
+                    @else
+                        {{ $task->project->name }}
+                    @endif
                 @else
                     —
                 @endif

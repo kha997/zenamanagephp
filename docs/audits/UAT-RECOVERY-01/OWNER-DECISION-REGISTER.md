@@ -891,15 +891,44 @@ Unchanged, recorded:
 - Existed before: the baseline list, current baseline and variance answer 500 when a baseline exists, to everybody who may read them (an undefined constant and a wrong number type); changing a baseline on `api/v1` stores the change and then answers 500 for the same reason.
 - A company-made role that may appoint managers but lacks `project.view` lands on a 403 page after saving; the change itself is stored.
 - An account without a role is sent away by the older role check on some pages (302), the same for a hidden and a missing project.
-- Pages and changes with their own permission keep it: treasury, work templates and work instances, inspections, contracts, and change requests, whose reading, approving and rejecting stay possible for a Project Manager outside the project (name and costs show there).
+- Pages and changes with their own permission keep it: treasury, work templates and work instances, inspections and contracts. Change requests did too; they follow the project since S0.30 (Part 28).
 - `/operator/reports` names every project of the company to who holds `report.view`, and its export writes their status, progress, budget, cost and dates to who holds `report.export` (of the staff roles only System Admin). Existed before, not changed.
 - `POST api/zena/projects/{id}/apply-template` answers 403 for a hidden project and 404 for a missing one; nothing is written.
 - The demo pages `/app/projects/{id}/design` and `/construction` show no data of a project. `api/projects/statistics` and `/dropdown` were not examined.
 - Existed before, not changed: `GET api/realtime/projects/{project}/activity-feed` and `/activity-statistics` answer 500 to everybody who passes their gate (a missing import), so they show nothing; if they are ever repaired, they need this rule too.
 
-Full validation of the reviewed files on 2026-12-25, before the commit: Feature 2872 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 776, MySQL parity 9, Dusk 26 of 26, all without a failure; Unit 960 with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures; PHPStan, SSOT lint and deptrac clean. CI has not run on this commit.
+Full validation of the reviewed files on 2026-12-25, before the commit: Feature 2872 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 776, MySQL parity 9, Dusk 26 of 26, all without a failure; Unit 960 with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures; PHPStan, SSOT lint and deptrac clean. Pushed on 2026-12-25 on the Owner's typed "Đồng ý đẩy lên" (head `1cf98ebfa`).
 
 `INDEPENDENT_REVIEW` by a separate agent: rounds 1 and 2 `changes_requested` (findings fixed), round 3 `approved`, bound to file hashes. The code and tests are committed as `3a8849919`, identical to the approved files. After the approval this register gained only this result, the validation figures and the sentence that the manager form cannot leave the manager empty.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 28 — S0.30: change requests follow the project (Owner decision of 2026-12-25, typed in this session: "Giới hạn"; local only).** The Owner was asked whether change requests are limited too, because a Project Manager outside a project could still read their name and cost and approve or reject them (Part 27). The choice offered: only the Owner, the project's PM and the people who take part in it read, approve or reject a change request, with the permission as today; a Project Manager who helps to approve for another project must be added to it. No grant; nobody gains a view. The rule is the existing one (`DashboardProjectScope`, through `VisibleRecordScope::listChangeRequests`); anyone else is answered exactly as for a change request that does not exist.
+
+- **Reads:** the list and page `/operator/change-requests`, and on `api/zena/change-requests` the list, one change request and its timeline.
+- **Changes:** on the same addresses submit, approve, reject, apply, edit, delete, and attaching or removing a link. Approving can raise the project's budget and move its end date, so this also closes that way to change a project from outside.
+- **Creating** (follows from the decision; not named in the question): `api/zena/change-requests`, the web form and `api/v1/change-requests` accept only a project the user may see; any other is refused like a missing one. The form already offered only those (S0.9); without this a person could create a change request and then not open it.
+- **Around it:** linking a document to a change request needs a change request the user may see; the number of waiting changes on `/operator` is the number its own link opens.
+- **Who loses something:** of the production role set, only a Project Manager, for projects it neither leads nor takes part in. The same holds for a System Admin or a company-made role that has these permissions, and for whoever asked for a change request and no longer takes part. Also a Project Member whose old account field `users.role` is `admin`, who could create one in any project through `api/v1/change-requests`. The Owner keeps every change request, also those of a deleted project, and only can no longer create a new one in a deleted project; the project's PM and participants no longer open those of a deleted project.
+
+Evidence: new test `UatRecovery18kS30ChangeRequestScopeTest` (11 tests, 337 assertions; SQLite and MySQL 8.0.46; 8 of 11 failed before the change, the other three show what stays: the route inventory, what the Owner, PM and participants keep, and O-17i for the Owner). Every route of both change-request controllers is in its table. Mutations: 20 of 21 caught; the one left is `getImpactAnalysis`, which no route reaches.
+
+Assertions changed, only because of this decision:
+- `UatRecovery06` `test_change_request_apply_requires_the_full_task_creation_contract`: a System Admin outside the project now gets 404 (before: 403). The O-17i refusal is therefore no longer logged for a person who may not see the project. The rule itself still holds for the Owner, who sees every change request but applies one only as a participant; the new test covers that.
+- `UatRecovery18eS23LinkedDocumentsTest`: people removed from a project now get 404 on its change request (before: opened, with only their own documents). Submittals are unchanged.
+
+Fixtures changed, no assertion changed, each because its actor lacked `project.view` or did not take part in the project: `Api\ChangeRequestApiTest`, `Api\ChangeRequestStakeholderNotificationTest`, `Api\DocumentManagementTest`, `AudChangeRequestEndDateIncrementTest`, `BusinessNotificationsTest`, `OperatorChangeRequestUiTest`, `ZenaAuditInvariantTest`, and the recovery tests 06 and 09g.
+
+Unchanged, recorded:
+- Notices keep their recipients: who asked for the change request, or is named to approve it, is told its title also when they no longer take part; the page then answers 404. The company's Slack message about an applied change request keeps its link.
+- One change request still lists its linked tasks and work groups to whoever may open it, also tasks hidden from that person (S0.27 did not cover this list).
+- Submittals, RFIs, inspections, contracts and treasury keep their own rules.
+- Whoever uploaded a document can still remove its link to a change request they may not see (S0.15); nothing of the change request shows.
+- **Fault found, existed before, not changed:** creating a change request fails (500) for many projects with a Vietnamese name. The number starts with the first three bytes of the name, and an accented letter takes two or three: when the cut falls inside a letter the creation fails ("Dự án A", "Nhà B", "Đà Nẵng"), otherwise it works ("Tòa nhà C", "Ấp Bắc"). It also fails for the first change request of a second project whose name starts with the same three bytes, because the numbers must differ across all companies. Reproduced on SQLite, where the row stays stored despite the error, and on MySQL 8.0.46, where it does not.
+
+Full validation of the reviewed files on 2026-12-25, before the commit: Feature 2883 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 787, MySQL parity 9, Dusk 26 of 26, all without a failure; Unit 960 with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures; PHPStan, SSOT lint and deptrac clean.
+
+`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (a missing test and the wording here; no fault in the production code), round 2 `approved`, bound to file hashes. The code and tests are committed as `d39d48caf`, identical to the approved files. After the approval this register gained only this result and the validation figures.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -848,12 +848,14 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 - **Change:** `composer.lock` only: `predis/predis` 3.8.1 to 3.8.2, the smallest fixed version. `composer.json` already allows it (`^3.2`). No other package, no application code and no scan setting changes; no advisory is ignored.
 - **Exposure:** by default the app talks to Redis through the `phpredis` extension; predis is used only where `REDIS_CLIENT=predis` is set. No cluster or replication connection is configured in `config/database.php`. What a real server sets was not looked at.
-- **What else 3.8.2 changes:** it adds the configured key prefix to some commands that lacked it (such as `TOUCH`, `COPY`, `GETEX` and `WATCH`), and decodes a user name and password written inside a Redis address. The application's own code calls none of those commands.
+- **What else 3.8.2 changes:** it adds the configured key prefix to some commands that lacked it (such as `TOUCH`, `COPY`, `GETEX` and keys watched inside a transaction), and decodes a user name and password written inside a Redis address. The application's own code calls none of those commands.
 - **Who gains or loses something:** nobody; no permission or data changes.
 
 Evidence: `composer audit --locked` reports both advisories on the old lock file and none on the new one; `composer validate` passes. The app's cache, tags, locks, queue and the plain commands gave the same answers through predis 3.8.1 and 3.8.2 on a separate temporary Redis server. The automated suites do not use predis.
 
-`INDEPENDENT_REVIEW`: pending.
+`INDEPENDENT_REVIEW`: `approved` in round 1, bound to the 3 file hashes committed as `98d6d1a8e`; one wording remark, applied above after the review.
+
+Full validation on the reviewed files (2026-12-25): Feature 2859 (34 skipped), Integration 31, Unit 960 with only the 5 known `EvidenceFreshnessLiveCheckTest` failures of this machine, API 825, Recovery on MySQL 8.0.46 763/763, parity 9, Dusk 26/26; PHPStan, SSOT and deptrac clean. CI on `93914920d` ended 36 of 37: only the Security Vulnerability Scan failed, on these two advisories.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

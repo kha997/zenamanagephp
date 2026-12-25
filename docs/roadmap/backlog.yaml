@@ -428,10 +428,11 @@ epics:
       - id: S0.28
         title: "Upgrade predis/predis 3.8.1 to 3.8.2 for advisories GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j (OWN-2026-024)"
         priority: P1
-        status: accepted
+        status: done
         updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 98d6d1a8e; independent review approved (round 1); full validation green (register Part 26)"
         owner_decision: "Owner typed \"Vá Predis ngay\" in the coordinating session (2026-12-25; register Part 26)"
-        start_gate: "Local only; independent review pending; no push without the owner's OK (register Part 26)."
+        start_gate: "Committed locally; no push without the owner's OK (register Part 26)."
         acceptance_criteria:
           - "composer.lock resolves predis/predis 3.8.2; no other package, application code or scan setting changes."
           - "composer audit finds no advisory, with none ignored."

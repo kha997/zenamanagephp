@@ -17,6 +17,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Services\ErrorEnvelopeService;
 use App\Services\ZenaAuditLogger;
+use App\Support\ChangeRequestNumber;
 use App\Support\DashboardProjectScope;
 use App\Support\TaskCreationAuthority;
 use App\Support\VisibleRecordScope;
@@ -203,7 +204,7 @@ class ChangeRequestController extends BaseApiController
                 return $this->validationError($validator->errors());
             }
 
-            $changeRequest = ChangeRequest::create([
+            $changeRequest = ChangeRequestNumber::assign((string) $request->input('project_id'), static fn (string $number): ChangeRequest => ChangeRequest::create([
                 'tenant_id' => $tenantId,
                 'project_id' => $request->input('project_id'),
                 'title' => $request->input('title'),
@@ -218,8 +219,8 @@ class ChangeRequestController extends BaseApiController
                 'status' => 'draft',
                 'requested_at' => now(),
                 'requested_by' => $user->id,
-                'change_number' => $this->generateChangeRequestNumber($request->input('project_id'), $tenantId),
-            ]);
+                'change_number' => $number,
+            ]));
 
             $changeRequest->load(['project:id,name', 'requestedBy:id,name']);
 
@@ -1029,28 +1030,6 @@ class ChangeRequestController extends BaseApiController
         } catch (\Exception $e) {
             return $this->serverError('Failed to retrieve impact analysis: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * Generate unique change request number.
-     */
-    private function generateChangeRequestNumber(string $projectId, string $tenantId): string
-    {
-        $project = Project::query()
-            ->where('tenant_id', $tenantId)
-            ->whereKey($projectId)
-            ->first();
-        $projectCode = $project ? strtoupper(substr($project->name, 0, 3)) : 'PRJ';
-
-        $lastChangeRequest = ChangeRequest::where('tenant_id', $tenantId)
-            ->where('project_id', $projectId)
-            ->orderBy('created_at', 'desc')
-            ->first();
-
-        $sequence = $lastChangeRequest ? (int) substr($lastChangeRequest->change_number, -4) + 1 : 1;
-        $sequenceString = (string) $sequence;
-
-        return $projectCode . '-CR-' . str_pad($sequenceString, 4, '0', STR_PAD_LEFT);
     }
 
     /**

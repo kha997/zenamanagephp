@@ -13,6 +13,7 @@ use Src\Foundation\EventBus;
 use Carbon\Carbon;
 use RuntimeException;
 use App\Services\TenantContext;
+use App\Support\ChangeRequestNumber;
 
 /**
  * Service xử lý business logic cho Change Request
@@ -69,11 +70,6 @@ class ChangeRequestService
      */
     public function createChangeRequest(array $data, string $createdBy): ChangeRequest
     {
-        // Tạo mã CR tự động
-        $changeNumber = $this->generateChangeRequestCode($data['project_id']);
-        $data['code'] = $changeNumber;
-        $data['change_number'] = $changeNumber;
-
         $tenantId = TenantContext::id();
 
         if (empty($tenantId)) {
@@ -87,7 +83,11 @@ class ChangeRequestService
         $data['requested_by'] = $createdBy;
         $data['status'] = ChangeRequest::STATUS_DRAFT;
 
-        $changeRequest = ChangeRequest::create($data);
+        // Tạo mã CR tự động
+        $changeRequest = ChangeRequestNumber::assign(
+            (string) $data['project_id'],
+            static fn (string $number): ChangeRequest => ChangeRequest::create(['code' => $number, 'change_number' => $number] + $data)
+        );
 
         // Dispatch event
         $event = new ChangeRequestCreated(
@@ -277,14 +277,5 @@ class ChangeRequestService
             'total_impact_cost' => $baseQuery->byStatus(ChangeRequest::STATUS_APPROVED)->sum('impact_cost'),
             'total_impact_days' => $baseQuery->byStatus(ChangeRequest::STATUS_APPROVED)->sum('impact_days'),
         ];
-    }
-
-    /**
-     * Tạo mã CR tự động
-     */
-    private function generateChangeRequestCode(string $projectId): string
-    {
-        $count = ChangeRequest::where('project_id', $projectId)->count() + 1;
-        return sprintf('CR-%03d', $count);
     }
 }

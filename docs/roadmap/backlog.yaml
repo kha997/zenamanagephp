@@ -432,12 +432,27 @@ epics:
         updated_at: 2026-12-25
         done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 98d6d1a8e; independent review approved (round 1); full validation green (register Part 26)"
         owner_decision: "Owner typed \"Vá Predis ngay\" in the coordinating session (2026-12-25; register Part 26)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 26)."
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 26)."
         acceptance_criteria:
           - "composer.lock resolves predis/predis 3.8.2; no other package, application code or scan setting changes."
           - "composer audit finds no advisory, with none ignored."
         notes:
           - "CI on 93914920d: the Security Vulnerability Scan failed on these two advisories only, both reported 2026-12-25."
+      - id: S0.29
+        title: "Only the Owner, the PM and participants open or change a project, its one-page summary, milestones and baselines (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 3a8849919; independent review approved (round 3); full validation green (register Part 27)"
+        owner_decision: "Owner typed \"Chọn Giới hạn\" in the coordinating session (2026-12-25), then \"Giới hạn sửa\" in the side session (2026-12-25; register Part 27); replaces O-3 for opening and changing one project"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 27)."
+        acceptance_criteria:
+          - "A project the reader may not see is answered exactly like a missing one, on every page, read and change listed in register Part 27."
+          - "A System Admin can still appoint the manager of any project of the company (O-16), through a form that shows only its name and manager, and changes nothing else there."
+          - "The Owner, the PM and participants keep every page; no permission is granted."
+          - "No page links or sends a reader to a project the reader may not open."
+        notes:
+          - "Also fixed: changing the progress of a work group failed in any project with participants."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

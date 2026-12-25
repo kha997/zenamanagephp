@@ -460,12 +460,25 @@ epics:
         updated_at: 2026-12-25
         done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; d39d48caf; independent review approved (round 2); full validation green (register Part 28)"
         owner_decision: "Owner typed \"Giới hạn\" in the side session (2026-12-25; register Part 28)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 28)."
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 28)."
         acceptance_criteria:
           - "A change request of a project the user may not see is answered exactly like a missing one, on every page and route listed in register Part 28, and nothing is written."
           - "The Owner, the PM and participants keep every action their permissions allow; no permission is granted."
         notes:
           - "Found, not changed: creating a change request fails for many projects with a Vietnamese name (the number is cut from the first three bytes of the name), and for a second project whose name starts with the same three."
+      - id: S0.31
+        title: "A change request can be created in every project, whatever its name (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 404970f9b; independent review approved (round 2); full validation (register Part 29)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-25; register Part 29)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 29)."
+        acceptance_criteria:
+          - "Creating a change request works for every project name, on both addresses, and for projects whose names start alike."
+          - "Numbers already given do not change; no permission or data changes."
+        notes:
+          - "Found, not changed: RFI and submittal numbers are cut from the project's name in the same way."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

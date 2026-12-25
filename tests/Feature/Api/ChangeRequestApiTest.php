@@ -57,7 +57,8 @@ class ChangeRequestApiTest extends TestCase
         // the persona the project's PM (O-17i: the task-creation relationship rule applies to apply).
         $applyPermissionIds = [];
         // OWN-2026-024 H3 fixture: plus exactly the change-request route codes (the super_admin role-name bypass is gone).
-        $routeCodes = ['change-request.view', 'change-request.create', 'change-request.update', 'change-request.delete', 'change-request.submit', 'change-request.approve', 'change-request.reject'];
+        // S0.30: and project.view, so this PM sees its project.
+        $routeCodes = ['project.view', 'change-request.view', 'change-request.create', 'change-request.update', 'change-request.delete', 'change-request.submit', 'change-request.approve', 'change-request.reject'];
         foreach (['change-request.apply' => ['change-request', 'apply'], 'task.create' => ['task', 'create']] + array_fill_keys($routeCodes, null) as $code => $parts) {
             [$module, $action] = $parts ?? explode('.', $code, 2);
             $applyPermissionIds[] = \App\Models\Permission::firstOrCreate(

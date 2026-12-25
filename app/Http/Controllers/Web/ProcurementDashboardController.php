@@ -53,6 +53,8 @@ class ProcurementDashboardController extends Controller
 
         $changeRequestPendingCount = ChangeRequest::query()
             ->where('tenant_id', $tenantId)
+            // OWN-2026-024 S0.30: the number the linked list shows.
+            ->tap(static fn (\Illuminate\Database\Eloquent\Builder $visible) => \App\Support\VisibleRecordScope::listChangeRequests($visible, Auth::user()))
             ->where('status', 'submitted')
             ->count();
 

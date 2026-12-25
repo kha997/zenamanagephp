@@ -212,7 +212,7 @@ class BusinessNotificationsTest extends TestCase
         $this->enableSlack();
         // O-17i fixture (UAT-RECOVERY 06): apply creates a task, so the applier also needs task.create and an active
         // participation in the project (kept as a participant, not PM, so the PM stays the second recipient).
-        $applier = $this->createTenantUser($this->tenant, [], ['bn_cr_applier'], ['change-request.view', 'change-request.apply', 'task.create']);
+        $applier = $this->createTenantUser($this->tenant, [], ['bn_cr_applier'], ['project.view', 'change-request.view', 'change-request.apply', 'task.create']);
         \Illuminate\Support\Facades\DB::table('project_user_roles')->insert([
             'id' => (string) \Illuminate\Support\Str::ulid(),
             'project_id' => (string) $this->project->id,

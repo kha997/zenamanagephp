@@ -46,11 +46,13 @@ class AudChangeRequestEndDateIncrementTest extends TestCase
             'change-request.view',
             'change-request.approve',
             'change-request.reject',
+            'project.view', // OWN-2026-024 S0.30 fixture: the approver is the project's PM and sees it
         ]);
 
         $project = Project::factory()->create([
             'tenant_id' => (string) $tenant->id,
             'created_by' => (string) $approver->id,
+            'pm_id' => (string) $approver->id,
             'end_date' => '2026-07-23',
         ]);
 

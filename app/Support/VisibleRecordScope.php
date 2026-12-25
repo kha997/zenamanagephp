@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\ChangeRequest;
 use App\Models\DesignItem;
 use App\Models\Document;
 use App\Models\SiteDiary;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
  * - a site diary: its project is one the user leads or takes part in (DashboardProjectScope);
  * - a design item: as a site diary, or it is assigned to the user;
  * - a document: as a site diary, or the user uploaded it or is its designated approver.
+ * - a change request (S0.30, Owner "Giới hạn"): as a site diary; who asked for it or decides it has no access of their own.
  * The company Owner (canonical Owner authority) opens any record of its own company. Anything that is not a User opens none.
  * The caller answers a record that fails this exactly like a missing one.
  *
@@ -46,6 +48,16 @@ final class VisibleRecordScope
 
     /** @param Builder<SiteDiary> $query */
     public static function listSiteDiaries(Builder $query, mixed $user): void
+    {
+        self::narrow($query, $user, []);
+    }
+
+    /**
+     * S0.30: the one rule for reading, changing and deciding change requests; the permission of the action comes on top.
+     *
+     * @param Builder<ChangeRequest> $query
+     */
+    public static function listChangeRequests(Builder $query, mixed $user): void
     {
         self::narrow($query, $user, []);
     }

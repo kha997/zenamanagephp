@@ -683,10 +683,11 @@ class UatRecovery06O17TaskCreationAuthorityTest extends TestCase
 
         // 4. holder of change-request.apply (+ task.create) who is neither PM nor participant of the same-tenant project p2
         $this->participate($this->admin, $this->p1); // participant elsewhere does not help
-        $assertDenied($this->admin, $crIn($this->p2), 'nonparticipant System Admin on another project');
+        // OWN-2026-024 S0.30 (Owner "Giới hạn"): answered like a missing change request (before: 403).
+        $assertDenied($this->admin, $crIn($this->p2), 'nonparticipant System Admin on another project', [404]);
 
         // change-request.apply without task.create, even as a participant
-        $crOnly = $this->user($this->a, $this->customRole('O17 CR Applier', ['change-request.apply']), 'team_member');
+        $crOnly = $this->user($this->a, $this->customRole('O17 CR Applier', ['change-request.apply', 'project.view']), 'team_member');
         $this->participate($crOnly, $this->p2);
         $assertDenied($crOnly, $crIn($this->p2), 'change-request.apply without task.create');
 
@@ -701,7 +702,7 @@ class UatRecovery06O17TaskCreationAuthorityTest extends TestCase
         $assertDenied($this->admin, $crIn($this->pB), 'cross-tenant change request', [403, 404]);
 
         // the full contract (PM of p2 holding both grants via an explicit fixture role) is allowed and audited
-        DB::table('user_roles')->insert(['user_id' => $this->pm2->id, 'role_id' => $this->customRole('O17 PM CR Applier', ['change-request.apply']), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('user_roles')->insert(['user_id' => $this->pm2->id, 'role_id' => $this->customRole('O17 PM CR Applier', ['change-request.apply', 'project.view']), 'created_at' => now(), 'updated_at' => now()]);
         $ok = $crIn($this->p2);
         $res = $this->send($this->pm2, 'api', "/api/zena/change-requests/{$ok->id}/apply", []);
         $this->assertSame(200, $res->getStatusCode(), $res->getContent());

@@ -37,6 +37,7 @@ class UatRecovery09gCr1ChangeRequestCreateIsolationTest extends TestCase
         // Passes the parameterless gate by the legacy role name and holds change_request.create through Project Member.
         $actor = $this->persona($a, ['Project Member'], 'admin');
         $own = $this->makeProject($a, 'A-OWN-PROJECT');
+        $this->addParticipant($own, $actor); // S0.30: only in a project the creator may see
         $deleted = $this->makeProject($a, 'A-DELETED');
         DB::table('projects')->where('id', $deleted->id)->update(['deleted_at' => now()]);
         $foreign = $this->makeProject($b, 'B-SECRET-PROJECT', ['description' => 'B-SECRET-DESCRIPTION']);

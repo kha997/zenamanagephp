@@ -910,6 +910,11 @@ class SimpleDocumentController extends Controller
             $query->where('project_id', $document->project_id);
         }
 
+        // OWN-2026-024 S0.30: a change request the user may not see is not there to link to.
+        if ($modelClass === ChangeRequest::class) {
+            \App\Support\VisibleRecordScope::listChangeRequests($query, Auth::user());
+        }
+
         return $query->first();
     }
 

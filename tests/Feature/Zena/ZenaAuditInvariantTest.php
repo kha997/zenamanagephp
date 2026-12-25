@@ -147,7 +147,8 @@ class ZenaAuditInvariantTest extends TestCase
         $token = $this->loginAndReturnToken($tenant, $user->email, $password);
 
         // O-17i fixture (UAT-RECOVERY 06): apply creates a task, so the actor also needs task.create and the PM relationship.
-        foreach (['change-request.submit', 'change-request.approve', 'change-request.reject', 'change-request.apply', 'task.create'] as $permission) {
+        // S0.30: and project.view, so the PM sees its project.
+        foreach (['project.view', 'change-request.submit', 'change-request.approve', 'change-request.reject', 'change-request.apply', 'task.create'] as $permission) {
             $this->grantPermissionToUser($user, $permission);
         }
         $project->forceFill(['pm_id' => $user->id])->save();

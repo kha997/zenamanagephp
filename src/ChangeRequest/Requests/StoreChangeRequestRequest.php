@@ -44,6 +44,8 @@ class StoreChangeRequestRequest extends FormRequest
                 Rule::exists('projects', 'id')
                     ->where('tenant_id', (string) ($this->user()?->tenant_id ?? ''))
                     ->whereNull('deleted_at')
+                    // S0.30: and one the user may see.
+                    ->where(fn (\Illuminate\Database\Query\Builder $query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($this->user())))
             ],
             'impact_days' => [
                 'nullable',

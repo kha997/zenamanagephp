@@ -64,6 +64,7 @@ class ChangeRequestStakeholderNotificationTest extends TestCase
             'change-request.approve',
             'change-request.reject',
             'change-request.apply',
+            'project.view', // OWN-2026-024 S0.30 fixture: a change request opens only for who may see its project
             'task.create', // O-17i fixture (UAT-RECOVERY 06): apply creates a task
         ]);
 
@@ -159,6 +160,7 @@ class ChangeRequestStakeholderNotificationTest extends TestCase
             'created_by' => (string) $this->approver->id,
             'pm_id' => (string) $this->requester->id,
         ]);
+        $this->approverParticipates($project); // OWN-2026-024 S0.30 fixture
 
         $cr = ChangeRequest::create([
             'tenant_id' => (string) $this->tenant->id,

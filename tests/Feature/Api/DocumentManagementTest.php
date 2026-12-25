@@ -23,11 +23,13 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 use Tests\Traits\AuthenticationTestTrait;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\RouteNameTrait;
 
 class DocumentManagementTest extends TestCase
 {
     use AuthenticationTestTrait;
+    use JoinsProjects;
     use RefreshDatabase;
     use RouteNameTrait;
 
@@ -209,6 +211,10 @@ class DocumentManagementTest extends TestCase
 
     public function test_canonical_document_can_attach_to_change_request_on_document_owner_path(): void
     {
+        // OWN-2026-024 S0.30 fixture: only a change request of a project the user may see can be linked.
+        \App\Models\Permission::query()->firstOrCreate(['code' => 'project.view'], ['name' => 'project.view', 'module' => 'project', 'action' => 'view']);
+        $this->letViewProjects($this->user);
+        $this->joinProject($this->project, $this->user);
         $document = $this->createDocument();
         $changeRequest = ChangeRequest::factory()->create([
             'tenant_id' => $this->tenant->id,

@@ -17,7 +17,10 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Services\ErrorEnvelopeService;
 use App\Services\ZenaAuditLogger;
+use App\Support\DashboardProjectScope;
 use App\Support\TaskCreationAuthority;
+use App\Support\VisibleRecordScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -80,6 +83,19 @@ class ChangeRequestController extends BaseApiController
     }
 
     /**
+     * OWN-2026-024 S0.30 (Owner decision "Giới hạn"): the change requests of the company whose project the user may see. Every
+     * read and change of an existing one starts here, so any other is answered like a missing one.
+     *
+     * @return Builder<ChangeRequest>
+     */
+    private function visibleChangeRequests(string $tenantId): Builder
+    {
+        return ChangeRequest::query()
+            ->where('tenant_id', $tenantId)
+            ->tap(static fn (Builder $query) => VisibleRecordScope::listChangeRequests($query, Auth::user()));
+    }
+
+    /**
      * Display a listing of change requests.
      */
     public function index(Request $request): JsonResponse
@@ -102,8 +118,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $query = ChangeRequest::with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name']);
-            $query->where('tenant_id', $tenantId);
+            $query = $this->visibleChangeRequests($tenantId)->with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name']);
 
             // Filter by project if specified
             if ($request->has('project_id')) {
@@ -168,7 +183,10 @@ class ChangeRequestController extends BaseApiController
                 'project_id' => [
                     'required',
                     'string',
-                    Rule::exists('projects', 'id')->where('tenant_id', $tenantId),
+                    // OWN-2026-024 S0.30: a project the user may see; any other reads like a missing one.
+                    Rule::exists('projects', 'id')
+                        ->where('tenant_id', $tenantId)
+                        ->where(static fn (\Illuminate\Database\Query\Builder $query) => $query->whereIn('id', DashboardProjectScope::idsFor($user))),
                 ],
                 'title' => 'required|string|max:255',
                 'description' => 'required|string',
@@ -234,8 +252,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name'])
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)->with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name'])
                 ->whereKey($id)
                 ->first();
 
@@ -272,8 +289,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -357,8 +373,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -423,8 +438,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -483,8 +497,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -546,8 +559,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -586,8 +598,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -657,8 +668,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -777,8 +787,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -867,8 +876,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -990,8 +998,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 

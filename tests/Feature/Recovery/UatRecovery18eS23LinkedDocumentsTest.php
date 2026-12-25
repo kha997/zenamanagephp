@@ -228,9 +228,17 @@ class UatRecovery18eS23LinkedDocumentsTest extends TestCase
         $this->assertSame([$visible], $this->shown($this->pm, $page . $chung, $path), 'PM');
         $this->assertSame([$visible], $this->shown($this->member, $page . $chung, $path), 'member');
         $this->assertSame([], $this->shown($this->noDocuments, $page . $chung, $path, 'Ze bản vẽ Chung'), 'without document.view');
-        $this->assertSame([], $this->shown($this->pm, $page . $rieng, $path, 'Ze bản vẽ kín'), 'takes no part in the project');
-        $this->assertSame([$own], $this->shown($this->member, $page . $rieng, $path, 'Ze bản vẽ kín'), 'takes no part: its own upload');
-        $this->assertSame([], $this->shown($this->noDocuments, $page . $rieng, $path, 'Ze bản vẽ kín'), 'neither');
+        if ($type === Document::ENTITY_TYPE_CR) {
+            // S0.30 (Owner "Giới hạn"): who takes no part in the project no longer opens its change request, so no document shows.
+            foreach ([$this->pm, $this->member, $this->noDocuments] as $removed) {
+                $res = $this->callAs($removed, 'GET', $page . $rieng)->assertNotFound();
+                $this->assertStringNotContainsString('Ze ', (string) json_encode($res->json(), JSON_UNESCAPED_UNICODE), 'takes no part in the project');
+            }
+        } else {
+            $this->assertSame([], $this->shown($this->pm, $page . $rieng, $path, 'Ze bản vẽ kín'), 'takes no part in the project');
+            $this->assertSame([$own], $this->shown($this->member, $page . $rieng, $path, 'Ze bản vẽ kín'), 'takes no part: its own upload');
+            $this->assertSame([], $this->shown($this->noDocuments, $page . $rieng, $path, 'Ze bản vẽ kín'), 'neither');
+        }
         $this->assertSame(self::sorted([$hidden, $own]), $this->shown($this->owner, $page . $rieng, $path), 'the Owner');
     }
 

@@ -968,7 +968,7 @@ Full validation on 2026-12-25 and 26, before the commit: Feature 2898 (34 skippe
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 31 — S0.33: photos of site diaries, inspections and defects (Owner "Làm phần ảnh", typed in this session on 2026-12-26; local only).** The Owner was offered: whoever may write a diary, carry out an inspection or record a defect may add photos; whoever may open the record sees them. No permission code and no grant is new; the table approved on 2026-12-19 is applied.
+**Part 31 — S0.33: photos of site diaries, inspections and defects (Owner "Làm phần ảnh", typed in this session on 2026-12-26).** The Owner was offered: whoever may write a diary, carry out an inspection or record a defect may add photos; whoever may open the record sees them. No permission code and no grant is new; the table approved on 2026-12-19 is applied.
 
 | Record | Who adds a photo | Until | Who removes one |
 |---|---|---|---|
@@ -986,13 +986,32 @@ Evidence: new test `UatRecovery18nS33SitePhotosTest` (14 tests, 634 assertions; 
 
 Full validation on 2026-12-26, before the commit: Feature 2912 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 816, MySQL parity 9, Dusk 26 of 26; Unit 960 with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures; PHPStan, SSOT lint and deptrac clean. After that run began, small display corrections were made in four page templates and the new test; the diary, inspection and photo tests (SQLite and MySQL), PHPStan and SSOT lint were run again on the approved files, all without a failure.
 
-`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (eight small points, among them a refusal that was not shown and repeated queries; no access or data fault), rounds 2 and 3 `approved`, bound to file hashes. The code and the test are committed as `ca4beec4a`, identical to the approved files. After the approval this register gained only this result, the validation figures and the first point below.
+`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (eight small points, among them a refusal that was not shown and repeated queries; no access or data fault), rounds 2 and 3 `approved`, bound to file hashes. The code and the test are committed as `ca4beec4a`, identical to the approved files. After the approval this register gained only this result, the validation figures and the first point below. Pushed on 2026-12-26 on the Owner's typed "Đồng ý đẩy lên" (`6aec5755c..a5c353911`, fast-forward); CI on `a5c353911` was green (37 of 37 checks).
 
 Unchanged, recorded:
 - Known, small: when a record is closed while its page is open and the person then sends a file that is not a picture, nothing is stored but no message says why.
 - The project baseline API answers 500 on every list, read, compare, create and update call, on SQLite and MySQL; only deleting by id works, and no page uses it. Repair or retire it is still the Owner's decision (BSL-Q1).
 - The inspection page shows its creation time in UTC, seven hours behind; photos show the time at the site.
 - `scripts/backup-files.sh` now names the photo folder; it still leaves out `storage/app/treasury` (treasury evidence). `backup:run` packs all of `storage/app`.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 32 — S0.34: pages show the system's own times in Vietnamese time (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-26; local only).** The database keeps UTC, and most pages printed it unchanged: "Duyệt lúc", "Ngày tạo", "Ngày gửi" and the like were seven hours behind, and between midnight and seven in the morning a day behind.
+
+- **Now:** one rule, `App\Support\SiteTime::format()`, prints the moments the system records (created, approved, sent, answered, blocked, decided, published, last used) in the time of Asia/Ho_Chi_Minh: on the pages except the timesheet, in the CSV of RFIs, material requests and defects, in the invitation mails, and as "today" and the approval date in printed contracts, quotes, projects and payment certificates. A test refuses a page or mail that prints such a column directly.
+- **Treasury:** the days its reports derive from a recorded moment (an advance's payment day and what is due from it, the settlement day and month in the timeline, the day of a self-approval, a wallet's last activity, a route's day in a fund chain) are now days at the site, in the pages, the CSV and the treasury API alike.
+- **Not changed:** the stored data, the timestamps in the API and what a person typed (diary date, appointment, deadline, payment date, working times).
+- **Also:** the known point of Part 31 is fixed (a file that is no picture, sent to a record closed meanwhile, now gets its message), and `scripts/backup-files.sh` also names `storage/app/treasury`.
+
+Committed locally as `17c96e07b`, not pushed. Full validation of these files on 2026-12-26: Feature 2916 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 819 of 819, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
+
+`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (treasury days still in UTC, the wording of this part, the invitation mails, the reach of the scan test); round 2 `approved` the 67 committed files (hash list sha256 `af1e29d37f27a061f06099c7ede9a06b90de149aef9767ce279165fdfd3b87fc`). It noted that the treasury days are guarded by a test of the services, not of the pages.
+
+Unchanged, recorded, for a later change:
+- **Timesheet:** the timer stores UTC and a typed working time is stored as typed, in one column. An entry of the timer is therefore shown seven hours early, and an overlap between a timer entry and a typed one is judged wrongly. Pages of the timesheet are unchanged here, because changing only the display would shift the typed entries.
+- Rules and default dates that ask for "today" (overdue, latest allowed date, the date filled in on a form) use the UTC day (except site diaries and the two morning reminders), so before seven in the morning they still mean yesterday. An appointment or a deadline is compared with the current UTC time.
+- An OPPM snapshot stores its own "lập lúc" as text; snapshots made before this change keep the UTC text.
+- `PUT api/v1/tasks/{id}` answers 500 when a non-empty list of dependencies is sent, or actual hours without estimated hours. Its only page, `tasks/form.blade.php`, is not reached by any route.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

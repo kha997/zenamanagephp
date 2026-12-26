@@ -6,6 +6,7 @@ namespace App\Support;
 
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Support\Carbon;
 
 /**
  * OWN-2026-024 S0.34 — how a page shows a moment the system recorded (created, approved, sent at): in the time of the
@@ -27,5 +28,14 @@ final class SiteTime
 
         // An immutable copy: the model keeps its own value. A string without a zone is UTC, as stored.
         return CarbonImmutable::parse($moment, 'UTC')->setTimezone(self::ZONE)->format($format);
+    }
+
+    /**
+     * S0.35 — what the clock at the site shows at a moment (default: now), as a plain date and time to store beside, and
+     * compare with, times that somebody typed. It is not a moment any more: never pass it to format().
+     */
+    public static function wallClock(?DateTimeInterface $moment = null): Carbon
+    {
+        return Carbon::parse((string) self::format($moment ?? Carbon::now(), 'Y-m-d H:i:s'));
     }
 }

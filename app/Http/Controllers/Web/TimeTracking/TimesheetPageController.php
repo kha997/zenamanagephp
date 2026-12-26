@@ -12,6 +12,7 @@ use App\Services\TimeTracking\TimeEntryService;
 use App\Services\TimeTracking\TimeReportService;
 use App\Services\TimeTracking\TimeReviewService;
 use App\Services\TimeTracking\TimeRuleViolation;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class TimesheetPageController extends Controller
     {
         $user = $this->user();
         $week = self::weekStart((string) $request->query('week', ''));
+        $running = $this->entries->running($user); // first: it closes or corrects a timer the week then lists
         $rows = $this->entries->week($user, $week);
         $days = [];
         foreach (range(0, 6) as $offset) {
@@ -46,7 +48,7 @@ class TimesheetPageController extends Controller
             'entries' => $rows,
             'days' => $days,
             'total' => array_sum($days),
-            'running' => $this->entries->running($user),
+            'running' => $running,
             'tasks' => $tasks,
             'categories' => TimeEntry::CATEGORIES,
             'statuses' => TimeEntry::STATUSES,
@@ -142,7 +144,7 @@ class TimesheetPageController extends Controller
     {
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
-        return ($date === false ? Carbon::now() : Carbon::instance($date))->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+        return ($date === false ? SiteTime::wallClock() : Carbon::instance($date))->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
     }
 
     private function user(): User

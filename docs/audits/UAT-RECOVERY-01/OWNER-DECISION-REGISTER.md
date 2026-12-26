@@ -1009,13 +1009,13 @@ Committed as `17c96e07b`; pushed on 2026-12-26 on the Owner's typed "Đồng ý 
 
 Unchanged, recorded, for a later change:
 - **Timesheet:** the timer stores UTC and a typed working time is stored as typed, in one column. An entry of the timer is therefore shown seven hours early, and an overlap between a timer entry and a typed one is judged wrongly. Pages of the timesheet are unchanged here, because changing only the display would shift the typed entries.
-- Rules and default dates that ask for "today" (overdue, latest allowed date, the date filled in on a form) use the UTC day (except site diaries and the two morning reminders), so before seven in the morning they still mean yesterday. An appointment or a deadline is compared with the current UTC time.
+- Rules and default dates that ask for "today" (overdue, latest allowed date, the date filled in on a form) use the UTC day (except site diaries and the two morning reminders), so before seven in the morning they still mean yesterday (fixed in S0.36, Part 34). An appointment or a deadline is compared with the current UTC time.
 - An OPPM snapshot stores its own "lập lúc" as text; snapshots made before this change keep the UTC text.
 - `PUT api/v1/tasks/{id}` answers 500 when a non-empty list of dependencies is sent, or actual hours without estimated hours. Its only page, `tasks/form.blade.php`, is not reached by any route.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 33 — S0.35: one time in the timesheet (Owner "Đồng ý sửa", typed in this session on 2026-12-26; local only).** The timer stored UTC and a typed entry the time as typed, in the same columns. The timer was therefore shown seven hours early, an overlap between the two was missed or wrongly refused, a timer started before seven in the morning was booked on the day before (on the first of a month: in the month before, which payroll counts), and the automatic stop at 23:59 came at 06:59 the next morning.
+**Part 33 — S0.35: one time in the timesheet (Owner "Đồng ý sửa", typed in this session on 2026-12-26).** The timer stored UTC and a typed entry the time as typed, in the same columns. The timer was therefore shown seven hours early, an overlap between the two was missed or wrongly refused, a timer started before seven in the morning was booked on the day before (on the first of a month: in the month before, which payroll counts), and the automatic stop at 23:59 came at 06:59 the next morning.
 
 - **Now:** `work_date`, `started_at` and `ended_at` of a time entry are the clock at the site, for the timer as for a typed entry (`SiteTime::wallClock()`). Typed entries were already so and keep their meaning. "Today" in the timesheet (the latest allowed date, the date filled in, the current week of timesheet and review, the current month of the report) is the day at the site.
 - **Existing entries are not changed.** A closed entry of the timer from before this change still shows seven hours early; one started before seven in the morning is also booked on the day before. Its length in minutes, which reports and payroll use, was right unless the wrong comparison or the early stop had cut it. Such an entry can be told apart: `source` is `timer` and `started_at` lies next to `created_at` (the row may be written shortly after the start was read), not seven hours after it. Correcting them would change stored data and needs the Owner's decision.
@@ -1023,9 +1023,28 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - No migration, permission or grant.
 - **Tests:** new `UatRecovery18pS35TimesheetSiteTimeTest`. In `TimeEntryTest` and `OperatorMobileLayoutTest` only the frozen clock is now set in the time at the site, which is what their expected times mean; no assertion was changed. `MonthCloseConcurrencyTest` gained a case: on MySQL, two people who type time at once, with no timer running, do not wait for each other.
 
-Committed locally as `1de0fef36`, not pushed. Full validation of these files on 2026-12-26: Feature 2923 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 825 of 825, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; the timesheet tests and `MonthCloseConcurrencyTest` (7 of 7) also passed on MySQL. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
+Committed as `1de0fef36` (records `6d0ccfe31`); pushed fast-forward `185cecf5e..6d0ccfe31` on the Owner's typed "Đồng ý đẩy lên" (2026-12-26). CI on the exact head `6d0ccfe31`: 37 of 37 checks passed. Full validation of these files on 2026-12-26: Feature 2923 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 825 of 825, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; the timesheet tests and `MonthCloseConcurrencyTest` (7 of 7) also passed on MySQL. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
 
 `INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (a timer running during the upgrade was shown in two times and compared in UTC; the report's month had no test), round 2 `approved` with a note on a lock between two people, which was then fixed, round 3 `approved` the 10 committed files (hash list sha256 `753bfd87c1abcdf8fe3a18e85538d1b58b7cb86ab8bc013097c7fd33fbd57f3d`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 34 — S0.36: "today" is the day at the site (Owner "Đồng ý sửa", typed in this session on 2026-12-26; local only).** The system took "today" from the UTC clock, so before seven in the morning it was still yesterday: a form filled in yesterday's date, a date of today was refused as "in the future", an item was not yet overdue, and on the first of a month pages opened on the month before.
+
+- **Now** (`SiteTime::today()`, and `SiteTime::dayBounds()` for a moment the system recorded): treasury (dates filled in, latest allowed date, reconciliation, route legs, period lock, ageing, report month), milestones, overdue and due-soon tasks, project delay and OPPM, evidence dates of a price, "from today" rules of projects, RFIs, submittals and tickets, dates written by a change request, a contract payment, a baseline or a template, staff still active, the current month of cash flow, overhead, payroll and P&L, and the date or year inside new codes and quote numbers. "Done today" counts the day at the site.
+- **At any hour, not only in the early morning:** the activity feed's day filter left out what was recorded between midnight and seven, and the monthly revenue put a deal won in those hours of the first of a month in the month before. Both follow the site now.
+- Stored data is not changed: a date already written stays. No migration, permission or grant.
+- **Tests:** new `UatRecovery18qS36SiteDayTest` (8 tests; the first seven all failed on the old code), with a scan that refuses the usual ways to take "today" from the UTC clock outside a list of named files. All Feature, Unit and Integration tests were also run with the clock at 04:00 at the site, and at 06:30 on 1 January 2027. That found 14 existing tests which take their dates from the UTC clock, and one (`ProjectBaselineTest`) which would have failed from 2027-01-01 with or without this change, because its project ends on a fixed 2026-12-31. In these only the input dates, the frozen clock or the day the expected value is built from now follow the site; no check was loosened or removed.
+
+Known and left as it is:
+
+- Many lists compare a deadline with the current moment, so an item counts as overdue already on its last day (from seven in the morning). Tasks, milestones and OPPM count it from the day after. Which of the two is meant is a rule for the Owner.
+- An appointment typed with a time is compared with the UTC time.
+- `GET api/v1/rbac/audit-log` and the user export compare a date sent to them with the UTC moment. The old mock layout and code no route reaches keep the UTC day; names of exported files keep the UTC time.
+
+Committed locally as `930c46342`, not pushed. Full validation on 2026-12-26: Feature 2931 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 833 of 833, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures. After it only three test files changed (`BusinessKpiServiceTest`, `QuoteModelTest`, `ProjectBaselineTest`); they passed at the present time and at the New Year clock.
+
+`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (activity feed and monthly revenue were missed), round 2 `changes_requested` (one existing test would fail on the last evening of a month), round 3 `approved` the 84 committed files (hash list sha256 `8815e9bfd05df116ad60f859d19f3c3c5746a2e2bb1a827d8dcc5829b515bb66`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

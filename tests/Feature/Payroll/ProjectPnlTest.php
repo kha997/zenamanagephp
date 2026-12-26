@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -37,6 +38,7 @@ use Tests\Traits\TenantUserFactoryTrait;
  */
 class ProjectPnlTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -73,6 +75,7 @@ class ProjectPnlTest extends TestCase
             'tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Q7', 'code' => 'P-PNL', 'status' => 'active',
             'budget_total' => 0, 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'pm_id' => (string) $this->pm->id,
         ]);
+        $this->joinProject($this->p1, $this->accountant, $this->viewer);
         $this->p2 = Project::factory()->create(['tenant_id' => (string) $this->tenant->id, 'name' => 'Biệt thự Thảo Điền']);
         $staff = app(StaffService::class);
         $staff->create($this->owner, ['code' => 'NV01', 'name' => 'Kỹ sư A', 'staff_type' => 'employee', 'user_id' => (string) $this->worker->id, 'start_date' => '2025-01-01']);

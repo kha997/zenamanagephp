@@ -8,7 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Task;
 use App\Services\ErrorEnvelopeService;
-use Carbon\Carbon;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -182,7 +182,7 @@ class ProjectManagerController extends Controller
             $pendingTasks = Task::whereIn('project_id', $projectIds)->whereIn('status', [Task::STATUS_PENDING, Task::STATUS_IN_PROGRESS, 'todo'])->count();
             $overdueTasks = Task::whereIn('project_id', $projectIds)
                 ->whereNotNull('end_date')
-                ->whereDate('end_date', '<', Carbon::today())
+                ->whereDate('end_date', '<', SiteTime::today())
                 ->whereNotIn('status', [Task::STATUS_COMPLETED, 'done', 'cancelled'])
                 ->count();
 

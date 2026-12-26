@@ -64,6 +64,22 @@ class ButtonAuthorizationTest extends TestCase
         // suite expects to reach /app/team (super_admin/admin/pm); designer/
         // engineer/guest are deliberately left without it so their existing
         // "team access should be denied" assertions keep holding.
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): /app/projects and /app/tasks need project.view; the legacy role string alone
+        // no longer opens them. Every persona here is expected to reach those pages, so each holds project.view through a
+        // test-owned role (nothing else).
+        $projectViewPermission = Permission::firstOrCreate(
+            ['code' => 'project.view'],
+            ['name' => 'project.view', 'module' => 'project', 'action' => 'view']
+        );
+        $projectReader = Role::firstOrCreate(
+            ['name' => 'Button Auth Test project reader ' . uniqid()],
+            ['scope' => 'tenant', 'allow_override' => false, 'is_active' => true]
+        );
+        $projectReader->permissions()->syncWithoutDetaching($projectViewPermission->id);
+        foreach ($this->users as $user) {
+            $user->roles()->syncWithoutDetaching($projectReader->id);
+        }
+
         $teamViewPermission = Permission::firstOrCreate(
             ['code' => 'team.view'],
             ['name' => 'team.view', 'module' => 'team', 'action' => 'view']
@@ -184,15 +200,19 @@ class ButtonAuthorizationTest extends TestCase
     }
 
     /**
-     * Test super_admin access to all functions.
+     * Test super_admin access to tenant functions.
+     *
+     * OWN-2026-024 H3 (Owner Gate 2, Option B): SUPERSEDED in part. The original first assertion — "super_admin has full access",
+     * i.e. `getFollowingRedirects('/admin/dashboard')->assertStatus(200)` — asserted the removed role-name bypass itself
+     * (/admin/dashboard is a host page gated on platform.ops.view). It is replaced by the explicit security guard below; the
+     * tenant-function assertions are unchanged. Original preserved in docs/audits/UAT-RECOVERY-01/104-o17h-h3-review.md.
      */
     public function test_super_admin_has_full_access(): void
     {
         $this->actingAs($this->users['super_admin']);
 
-        // Test admin access
-        $response = $this->getFollowingRedirects('/admin/dashboard');
-        $response->assertStatus(200);
+        // Security guard (replaces the bypass assertion): the tenant Owner role name never opens the host console.
+        $this->getJson('/admin/dashboard')->assertForbidden();
 
         // Test project access
         $response = $this->getFollowingRedirects('/projects');

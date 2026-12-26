@@ -28,6 +28,8 @@ DIRECTORIES_TO_BACKUP=(
     "storage/app/public"
     "storage/app/documents"
     "storage/app/uploads"
+    "storage/app/site-photos"
+    "storage/app/treasury"
     "public/uploads"
     ".env.${ENVIRONMENT}"
 )

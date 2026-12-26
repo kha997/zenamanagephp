@@ -11,6 +11,7 @@ use App\Models\Treasury\TreasuryFundChain as Chain;
 use App\Models\Treasury\TreasuryFundChainMember as Member;
 use App\Models\Treasury\TreasuryPaymentRoute as Route;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -242,7 +243,7 @@ class TreasuryFundChainService
             ])->values()->all(),
             'routes' => $routes->map(static fn ($route): array => [
                 'id' => (string) data_get($route, 'id'),
-                'label' => 'Tuyến ' . self::day(data_get($route, 'created_at')) . ' — ' . number_format((float) data_get($route, 'total_allocated_amount'), 0, ',', '.'),
+                'label' => 'Tuyến ' . SiteTime::format(data_get($route, 'created_at'), 'd/m/Y') . ' — ' . number_format((float) data_get($route, 'total_allocated_amount'), 0, ',', '.'),
             ])->values()->all(),
         ];
     }
@@ -303,7 +304,7 @@ class TreasuryFundChainService
                 'fund_chain_id' => (string) data_get($member, 'fund_chain_id'),
                 'kind' => 'route',
                 'target_id' => $routeId,
-                'date' => self::isoDay(data_get($route, 'created_at')),
+                'date' => SiteTime::format(data_get($route, 'created_at'), 'Y-m-d'),
                 'label' => 'Tuyến tiền',
                 'status' => (string) data_get($route, 'status'),
                 'amount' => (string) data_get($route, 'total_allocated_amount'),

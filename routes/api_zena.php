@@ -482,6 +482,7 @@ Route::group(['prefix' => 'zena', 'as' => 'api.zena.'], function () {
             Route::put('/{id}', [\App\Http\Controllers\Api\SiteDiaryController::class, 'update'])->middleware('rbac:site_diary.create')->name('site-diaries.update');
             Route::post('/{id}/submit', [\App\Http\Controllers\Api\SiteDiaryController::class, 'submit'])->middleware('rbac:site_diary.create')->name('site-diaries.submit');
             Route::post('/{id}/approve', [\App\Http\Controllers\Api\SiteDiaryController::class, 'approve'])->middleware('rbac:site_diary.approve')->name('site-diaries.approve');
+            Route::post('/{id}/return', [\App\Http\Controllers\Api\SiteDiaryController::class, 'return'])->middleware('rbac:site_diary.approve')->name('site-diaries.return');
         });
 
         // Material Receipts (delivery + acceptance checklist)
@@ -521,6 +522,10 @@ Route::group(['prefix' => 'zena', 'as' => 'api.zena.'], function () {
             Route::post('/{id}/apply', [\App\Http\Controllers\Api\ChangeRequestController::class, 'apply'])->middleware('rbac:change-request.apply')->name('change-requests.apply');
         });
 
+        // OWN-2026-024 S0.19: recording a defect and moving it forward use the site staff's inspection.conduct (its inspector,
+        // the project's manager, its assignee); who may act on which record is InspectionAuthority's rule.
+        Route::post('/qc-plans', [\App\Http\Controllers\Api\InspectionController::class, 'storePlan'])->middleware('rbac:inspection.create')->name('qc-plans.store');
+
         // Inspections routes
         Route::group(['prefix' => 'inspections'], function () {
             Route::get('/', [\App\Http\Controllers\Api\InspectionController::class, 'index'])->middleware('rbac:inspection.view')->name('inspections.index');
@@ -532,9 +537,10 @@ Route::group(['prefix' => 'zena', 'as' => 'api.zena.'], function () {
             Route::post('/{id}/conduct', [\App\Http\Controllers\Api\InspectionController::class, 'conduct'])->middleware('rbac:inspection.conduct')->name('inspections.conduct');
             Route::post('/{id}/complete', [\App\Http\Controllers\Api\InspectionController::class, 'complete'])->middleware('rbac:inspection.complete')->name('inspections.complete');
             Route::get('/{inspection}/ncrs', [\App\Http\Controllers\Api\InspectionController::class, 'listNcrs'])->middleware('rbac:inspection.view')->name('inspections.ncrs.index');
-            Route::post('/{inspection}/ncrs', [\App\Http\Controllers\Api\InspectionController::class, 'storeNcr'])->middleware('rbac:inspection.create')->name('inspections.ncrs.store');
+            Route::post('/{inspection}/ncrs', [\App\Http\Controllers\Api\InspectionController::class, 'storeNcr'])->middleware('rbac:inspection.conduct')->name('inspections.ncrs.store');
             Route::get('/{inspection}/ncrs/{ncr}', [\App\Http\Controllers\Api\InspectionController::class, 'showNcr'])->middleware('rbac:inspection.view')->name('inspections.ncrs.show');
-            Route::patch('/{inspection}/ncrs/{ncr}/status', [\App\Http\Controllers\Api\InspectionController::class, 'updateNcrStatus'])->middleware('rbac:inspection.edit')->name('inspections.ncrs.update-status');
+            Route::patch('/{inspection}/ncrs/{ncr}/status', [\App\Http\Controllers\Api\InspectionController::class, 'updateNcrStatus'])->middleware('rbac:inspection.conduct')->name('inspections.ncrs.update-status');
+            Route::patch('/{inspection}/ncrs/{ncr}/assignee', [\App\Http\Controllers\Api\InspectionController::class, 'updateNcrAssignee'])->middleware('rbac:inspection.edit')->name('inspections.ncrs.update-assignee');
             Route::post('/{inspection}/ncrs/{ncr}/capa-tasks', [\App\Http\Controllers\Api\InspectionController::class, 'storeNcrCapaTask'])->middleware(['rbac:inspection.edit', 'rbac:task.create'])->name('inspections.ncrs.capa-tasks.store');
         });
 

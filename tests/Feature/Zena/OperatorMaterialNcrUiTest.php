@@ -42,13 +42,16 @@ class OperatorMaterialNcrUiTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['material.view', 'material.create', 'inspection.view', 'inspection.create', 'inspection.edit']
+            // OWN-2026-024 S0.19 (Owner, 2026-12-19, "Đồng ý bảng quyền trên"): recording and moving a defect use inspection.conduct.
+            ['material.view', 'material.create', 'inspection.view', 'inspection.create', 'inspection.edit', 'inspection.conduct']
         );
 
         $this->project = Project::factory()->create([
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Material NCR UI Project',
             'code' => 'PRJ-MN-001',
+            // S0.19: the project's manager records and closes a defect.
+            'pm_id' => (string) $this->user->id,
         ]);
 
         $this->qcPlan = QcPlan::query()->create([
@@ -112,6 +115,8 @@ class OperatorMaterialNcrUiTest extends TestCase
                 'title' => 'Concrete honeycomb at column C5',
                 'description' => 'Voids observed on formwork removal.',
                 'severity' => 'high',
+                // S0.19: only its assignee moves a defect forward; here the manager takes it on.
+                'assigned_to' => (string) $this->user->id,
             ], $headers);
 
         $create->assertRedirect(route('operator.inspections.show', $this->inspection->id));

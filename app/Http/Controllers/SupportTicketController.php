@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\SupportTicketCreated;
 use App\Notifications\SupportTicketResolved;
 use App\Notifications\SupportTicketUpdated;
+use App\Support\SiteTime;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -198,7 +199,7 @@ class SupportTicketController extends Controller
             'priority' => 'required|in:low,medium,high,urgent',
             'status' => 'required|in:open,in_progress,pending_customer,resolved,closed',
             'assigned_to' => 'nullable|exists:users,id',
-            'due_date' => 'nullable|date|after:today',
+            'due_date' => 'nullable|date|after:' . SiteTime::today()->toDateString(),
         ]);
 
         $oldStatus = $ticket->status;
@@ -321,7 +322,7 @@ class SupportTicketController extends Controller
     private function generateTicketNumber()
     {
         do {
-            $number = 'TKT-' . date('Y') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $number = 'TKT-' . SiteTime::today()->format('Y') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
         } while (SupportTicket::where('ticket_number', $number)->exists());
 
         return $number;

@@ -66,7 +66,7 @@
                     </div>
                     <div class="operator-field">
                         <label for="r_date">Ngày đối soát <span class="text-rose-600">*</span></label>
-                        <input id="r_date" type="date" name="reconciled_at" class="operator-input" value="{{ old('reconciled_at', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required>
+                        <input id="r_date" type="date" name="reconciled_at" class="operator-input" value="{{ old('reconciled_at', \App\Support\SiteTime::today()->toDateString()) }}" max="{{ \App\Support\SiteTime::today()->toDateString() }}" required>
                     </div>
                 </div>
                 <button type="submit" class="operator-button operator-button-primary">Đối soát các giao dịch đã chọn</button>

@@ -11,7 +11,9 @@ use App\Models\QcPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 use Tests\Traits\AuthenticationTestTrait;
 
@@ -40,7 +42,9 @@ class InspectionNcrNotificationTest extends TestCase
     {
         parent::setUp();
 
-        $permissions = ['inspection.view', 'inspection.create', 'inspection.edit'];
+        // OWN-2026-024 S0.19 (Owner, 2026-12-19, "Đồng ý bảng quyền trên"): recording a defect and moving it forward use
+        // inspection.conduct, and the assignee takes part in the project. The creator is the project's manager.
+        $permissions = ['inspection.view', 'inspection.create', 'inspection.edit', 'inspection.conduct'];
         $this->tenant = Tenant::factory()->create();
         $this->creator = $this->createTenantUser($this->tenant, [], ['admin'], $permissions);
         $this->assignee = $this->createTenantUser($this->tenant, [], ['admin'], $permissions);
@@ -52,6 +56,10 @@ class InspectionNcrNotificationTest extends TestCase
             'tenant_id' => (string) $this->tenant->id,
             'created_by' => (string) $this->creator->id,
             'pm_id' => (string) $this->creator->id,
+        ]);
+        DB::table('project_user_roles')->insert([
+            'id' => (string) Str::ulid(), 'project_id' => (string) $project->id, 'user_id' => (string) $this->assignee->id,
+            'role_id' => (string) DB::table('roles')->value('id'), 'created_at' => now(), 'updated_at' => now(),
         ]);
         $plan = QcPlan::factory()->create([
             'tenant_id' => (string) $this->tenant->id,

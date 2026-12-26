@@ -168,7 +168,7 @@
             <x-ui.data-table :headers="['Ngày', 'Loại', 'Số tiền', 'Chi phí', 'Thao tác']">
                 @foreach ($advance['settlements'] as $settlement)
                     <tr data-testid="treasury-advance-settlement-row">
-                        <td class="text-sm">{{ \Illuminate\Support\Carbon::parse($settlement['created_at'])->format('d/m/Y') }}</td>
+                        <td class="text-sm">{{ \App\Support\SiteTime::format($settlement['created_at'], 'd/m/Y') }}</td>
                         <td class="text-sm">
                             {{ $settlement['settlement_type'] === 'approved_expense' ? 'Quyết toán bằng chi phí' : 'Nộp lại tiền' }}{{ $settlement['direction'] === 'reverse' ? ' — gỡ / đảo' : '' }}
                             @if ($settlement['removed']) <span class="ml-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">Đã gỡ</span>@endif
@@ -201,7 +201,7 @@
         <x-ui.data-table :headers="['Thời điểm', 'Bước', 'Người thực hiện', 'Ghi chú']">
             @foreach ($advance['events'] as $event)
                 <tr data-testid="treasury-advance-event-row">
-                    <td class="text-sm">{{ \Illuminate\Support\Carbon::parse($event['created_at'])->format('d/m/Y H:i') }}</td>
+                    <td class="text-sm">{{ \App\Support\SiteTime::format($event['created_at'], 'd/m/Y H:i') }}</td>
                     <td class="text-sm">{{ $eventLabels[$event['event']] ?? $event['event'] }}@if (data_get($event, 'context.approval_mode') === 'self_approval') <span class="ml-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Tự duyệt</span>@endif</td>
                     <td class="text-sm text-slate-600">{{ $users[$event['actor_id']] ?? '—' }}</td>
                     <td class="text-sm text-slate-600">{{ $event['note'] ?? '—' }}</td>

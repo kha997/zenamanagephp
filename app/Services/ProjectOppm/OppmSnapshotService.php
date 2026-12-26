@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Project;
 use App\Models\ProjectOppm\OppmSnapshot;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,7 +35,7 @@ class OppmSnapshotService
         }
 
         $data = $this->oppm->forProject($project);
-        $data['generated_at'] = $data['generated_at']->format('d/m/Y H:i');
+        $data['generated_at'] = SiteTime::format($data['generated_at']);
         // Same encoding as the model's array cast, so the stored text and the hash always agree.
         $payload = (array) json_decode((string) json_encode([
             'schema' => 1,

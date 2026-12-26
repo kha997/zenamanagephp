@@ -6,8 +6,8 @@ namespace App\Services;
 
 use App\Models\Baseline;
 use App\Models\Project;
+use App\Support\SiteTime;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Carbon;
 
 /**
  * Đánh giá trạng thái trễ tiến độ của dự án so với kế hoạch gốc đã chốt
@@ -35,7 +35,7 @@ class ProjectDelayStatus
             return ['state' => self::STATE_NO_BASELINE, 'days_late' => null, 'baseline' => null];
         }
 
-        $today = self::dateOnly(Carbon::now());
+        $today = self::dateOnly(SiteTime::today());
         $committedEnd = self::dateOnly($baseline->end_date);
 
         if ($today->greaterThan($committedEnd)) {

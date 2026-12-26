@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\QcInspection;
 use App\Models\Rfi;
 use App\Models\Task;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -463,7 +464,7 @@ class SiteEngineerDashboardController extends Controller
         }
 
         $projectId = $request->input('project_id');
-        $date = $request->input('date', now()->format('Y-m-d'));
+        $date = $request->input('date', SiteTime::today()->format('Y-m-d'));
 
         // Get site engineer's projects
         $projects = Project::whereHas('users', function ($q) use ($user) {

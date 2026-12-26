@@ -205,6 +205,7 @@ class TeamCollaborationTest extends TestCase
             'user_id' => $user1->id,
             'assignment_type' => TaskAssignment::TYPE_USER,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'assigned_hours' => 8.0,
             'status' => TaskAssignment::STATUS_ASSIGNED,
             'assigned_at' => now(),
@@ -217,6 +218,7 @@ class TeamCollaborationTest extends TestCase
             'team_id' => $this->team->id,
             'assignment_type' => TaskAssignment::TYPE_TEAM,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'assigned_hours' => 16.0,
             'status' => TaskAssignment::STATUS_ASSIGNED,
             'assigned_at' => now(),
@@ -230,6 +232,7 @@ class TeamCollaborationTest extends TestCase
             'user_id' => $user1->id,
             'assignment_type' => TaskAssignment::TYPE_USER,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
         ]);
 
         $this->assertDatabaseHas('task_assignments', [
@@ -238,6 +241,7 @@ class TeamCollaborationTest extends TestCase
             'team_id' => $this->team->id,
             'assignment_type' => TaskAssignment::TYPE_TEAM,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
         ]);
 
         // Test assignment relationships
@@ -282,6 +286,7 @@ class TeamCollaborationTest extends TestCase
             'user_id' => $user->id,
             'assignment_type' => TaskAssignment::TYPE_USER,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'assigned_hours' => 8.0,
             'status' => TaskAssignment::STATUS_ASSIGNED,
             'assigned_at' => now(),
@@ -460,6 +465,7 @@ class TeamCollaborationTest extends TestCase
             'team_id' => $this->team->id,
             'assignment_type' => TaskAssignment::TYPE_TEAM,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'status' => TaskAssignment::STATUS_ASSIGNED,
             'assigned_at' => now(),
             'created_by' => $this->user->id,
@@ -521,6 +527,7 @@ class TeamCollaborationTest extends TestCase
             'team_id' => $this->team->id,
             'assignment_type' => TaskAssignment::TYPE_TEAM,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'assigned_hours' => 8.0,
             'actual_hours' => 6.0,
             'status' => TaskAssignment::STATUS_IN_PROGRESS,
@@ -534,6 +541,7 @@ class TeamCollaborationTest extends TestCase
             'team_id' => $this->team->id,
             'assignment_type' => TaskAssignment::TYPE_TEAM,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'assigned_hours' => 12.0,
             'actual_hours' => 12.0,
             'status' => TaskAssignment::STATUS_COMPLETED,
@@ -714,6 +722,7 @@ class TeamCollaborationTest extends TestCase
             'team_id' => $this->team->id,
             'assignment_type' => TaskAssignment::TYPE_TEAM,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'assigned_hours' => 16.0,
             'status' => TaskAssignment::STATUS_ASSIGNED,
             'assigned_at' => now(),
@@ -726,6 +735,7 @@ class TeamCollaborationTest extends TestCase
             'user_id' => $reviewer->id,
             'assignment_type' => TaskAssignment::TYPE_USER,
             'role' => TaskAssignment::ROLE_REVIEWER,
+            'split_percent' => 0.0, // OWN-2026-024 M4: a share is always recorded (reviewer: no workload share)
             'assigned_hours' => 4.0,
             'status' => TaskAssignment::STATUS_ASSIGNED,
             'assigned_at' => now(),

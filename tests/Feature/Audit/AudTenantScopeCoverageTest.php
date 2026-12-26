@@ -153,6 +153,7 @@ class AudTenantScopeCoverageTest extends TestCase
             'user_id' => $user->id,
             'assignment_type' => TaskAssignment::TYPE_USER,
             'role' => TaskAssignment::ROLE_ASSIGNEE,
+            'split_percent' => 100.0, // OWN-2026-024 M4: a share is always recorded
             'assigned_at' => now(),
         ]);
 

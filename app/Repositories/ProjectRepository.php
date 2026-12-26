@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\Project;
 use App\Models\Tenant;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
@@ -46,6 +47,12 @@ class ProjectRepository
             $query->where('tenant_id', $filters['tenant_id']);
         }
 
+        // OWN-2026-024 S0.4 (Owner "Chọn S0.4-A"): only the projects this user may see — its PM or an active participant;
+        // the company Owner (canonical Owner authority) sees every project of its company. Same rule as the dashboards.
+        if (isset($filters['visible_to']) && $filters['visible_to'] instanceof \App\Models\User) {
+            $query->whereIn('id', \App\Support\DashboardProjectScope::ids($filters['visible_to']));
+        }
+
         if (isset($filters['status'])) {
             $query->where('status', $filters['status']);
         }
@@ -73,7 +80,15 @@ class ProjectRepository
             $query->where('end_date', '<=', $filters['end_date']);
         }
 
-        return $query->with($this->defaultWith())->paginate($perPage);
+        $query->with($this->defaultWith());
+
+        // OWN-2026-024 S0.23: the projects listed to a user carry only the documents that user may open (VisibleRecordScope).
+        if (isset($filters['visible_to'])) {
+            $viewer = $filters['visible_to'];
+            $query->with(['documents' => static fn (\Illuminate\Database\Eloquent\Relations\Relation $documents) => \App\Support\VisibleRecordScope::listLinkedDocuments($documents->getQuery(), $viewer)]);
+        }
+
+        return $query->paginate($perPage);
     }
 
     /**
@@ -497,11 +512,11 @@ class ProjectRepository
         }
 
         $progress = $completedTasks / $totalTasks;
-        $daysElapsed = now()->diffInDays($project->start_date);
+        $daysElapsed = SiteTime::wallClock()->diffInDays($project->start_date);
         $estimatedTotalDays = $daysElapsed / $progress;
         $remainingDays = $estimatedTotalDays - $daysElapsed;
 
-        return now()->addDays($remainingDays)->toDateString();
+        return SiteTime::wallClock()->addDays($remainingDays)->toDateString();
     }
 
     /**

@@ -41,7 +41,7 @@
                             <div class="text-sm text-slate-500">{{ $boq->project?->code ?? '' }}</div>
                         </td>
                         <td class="text-sm text-slate-600">{{ $boq->line_items_count }}</td>
-                        <td class="text-sm text-slate-600">{{ optional($boq->created_at)->format('d/m/Y') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($boq->created_at, 'd/m/Y') }}</td>
                         <td>
                             <a href="{{ route('operator.boqs.show', $boq->id) }}" class="operator-button operator-button-inline">Chi tiết</a>
                         </td>

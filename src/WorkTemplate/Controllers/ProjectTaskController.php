@@ -2,6 +2,9 @@
 
 namespace Src\WorkTemplate\Controllers;
 
+use App\Support\ComponentTenantBoundary;
+use App\Support\DashboardProjectScope;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
@@ -42,6 +45,8 @@ class ProjectTaskController extends Controller
      */
     public function index(Request $request, string $projectId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $query = ProjectTask::query()
             ->with(['phase', 'template'])
             ->byProject($projectId);
@@ -94,6 +99,8 @@ class ProjectTaskController extends Controller
      */
     public function show(string $projectId, string $taskId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $task = ProjectTask::with(['phase', 'template', 'project'])
             ->byProject($projectId)
             ->find($taskId);
@@ -117,6 +124,8 @@ class ProjectTaskController extends Controller
      */
     public function update(UpdateTaskRequest $request, string $projectId, string $taskId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $task = ProjectTask::byProject($projectId)->find($taskId);
         
         if (!$task) {
@@ -151,6 +160,8 @@ class ProjectTaskController extends Controller
      */
     public function toggleConditional(ToggleConditionalRequest $request, string $projectId, string $taskId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $task = ProjectTask::byProject($projectId)->find($taskId);
         
         if (!$task) {
@@ -194,6 +205,8 @@ class ProjectTaskController extends Controller
      */
     public function updateProgress(Request $request, string $projectId, string $taskId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $request->validate([
             'progress_percent' => 'required|numeric|min:0|max:100'
         ]);
@@ -227,6 +240,8 @@ class ProjectTaskController extends Controller
      */
     public function conditionalTags(string $projectId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $tags = ProjectTask::byProject($projectId)
             ->whereNotNull('conditional_tag')
             ->distinct()
@@ -245,6 +260,8 @@ class ProjectTaskController extends Controller
      */
     public function conditionalTasks(string $projectId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $tasks = ProjectTask::with('phase')
             ->byProject($projectId)
             ->whereNotNull('conditional_tag')
@@ -271,12 +288,28 @@ class ProjectTaskController extends Controller
      */
     public function statistics(string $projectId): JsonResponse
     {
+        $this->assertOwnProject($projectId);
+
         $stats = $this->taskService->getProjectTaskStatistics($projectId);
         
         return $this->successResponse(
             $stats,
             'Task statistics retrieved successfully'
         );
+    }
+
+    /**
+     * OWN-2026-024 WTPT-1: the URL project must be a live project of the caller's company; otherwise it is a missing one.
+     * OWN-2026-024 S0.20: and a project the caller may see (DashboardProjectScope: its PM or an active participant; the company
+     * Owner every project of its company); otherwise it is answered exactly like a missing one.
+     */
+    private function assertOwnProject(string $projectId): void
+    {
+        $user = request()->user();
+        ComponentTenantBoundary::assertProject($projectId, (string) ($user?->tenant_id ?? ''));
+        if (!DashboardProjectScope::allowsFor($user, $projectId)) {
+            throw (new ModelNotFoundException())->setModel(\App\Models\Project::class, [$projectId]);
+        }
     }
 
     /**

@@ -13,9 +13,11 @@ use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Facades\Hash;
 use Src\CoreProject\Models\Project;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 class ProjectApiTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use WithFaker;
 
@@ -74,6 +76,7 @@ class ProjectApiTest extends TestCase
         // Tạo permissions
         $permissions = [
             'project.create',
+            'project.view', // O-8 B1 (QĐ-O8-1c): GET api/projects and api/projects/{project} need it
             'project.read',
             'project.write',
             'project.update',
@@ -199,6 +202,7 @@ class ProjectApiTest extends TestCase
         $project = Project::factory()->create([
             'tenant_id' => $this->tenant->id,
         ]);
+        $this->joinProject(\App\Models\Project::query()->findOrFail($project->id), $this->user);
 
         $response = $this->withHeaders($this->apiHeaders())
                          ->getJson("/api/projects/{$project->id}");
@@ -238,6 +242,7 @@ class ProjectApiTest extends TestCase
         $project = Project::factory()->create([
             'tenant_id' => $this->tenant->id,
         ]);
+        $this->joinProject(\App\Models\Project::query()->findOrFail($project->id), $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $updateData = [
             'name' => 'Updated Project Name',
@@ -271,6 +276,7 @@ class ProjectApiTest extends TestCase
         $project = Project::factory()->create([
             'tenant_id' => $this->tenant->id,
         ]);
+        $this->joinProject(\App\Models\Project::query()->findOrFail($project->id), $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $response = $this->withHeaders($this->apiHeaders())
                          ->deleteJson("/api/projects/{$project->id}");

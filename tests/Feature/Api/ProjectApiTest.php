@@ -13,12 +13,14 @@ use Illuminate\Foundation\Testing\WithFaker;
 use Tests\TestCase;
 use Tests\Traits\AuthenticationTrait;
 use Tests\Traits\DatabaseTrait;
+use Tests\Traits\JoinsProjects;
 
 /**
  * Feature tests cho Project API endpoints.
  */
 class ProjectApiTest extends TestCase
 {
+    use JoinsProjects;
     use DatabaseTrait;
     use AuthenticationTrait;
     use WithFaker;
@@ -46,8 +48,10 @@ class ProjectApiTest extends TestCase
         $user = $this->user;
 
         // Tạo test projects cho tenant của user
+        // OWN-2026-024 S0.4: the list shows only projects the user belongs to, so the user leads them.
         Project::factory()->count(3)->create([
             'tenant_id' => $user->tenant_id,
+            'pm_id' => $user->id,
         ]);
 
         // Tạo projects cho tenant khác (không được trả về)
@@ -163,6 +167,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $user->tenant_id,
             'name' => 'Specific Test Project',
         ]);
+        $this->joinProject($project, $user);
 
         $response = $this->getJson("/api/projects/{$project->id}");
 
@@ -225,6 +230,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $user->tenant_id,
             'name' => 'Original Name',
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $updateData = [
             'name' => 'Updated Project Name',
@@ -263,6 +269,7 @@ class ProjectApiTest extends TestCase
         $project = Project::factory()->create([
             'tenant_id' => $user->tenant_id,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $response = $this->deleteJson("/api/projects/{$project->id}");
 
@@ -288,6 +295,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $this->user->tenant_id,
             'status' => Project::STATUS_PLANNING,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $response = $this->postJson("/api/projects/{$project->id}/status", [
             'status' => Project::STATUS_ACTIVE,
@@ -392,8 +400,9 @@ class ProjectApiTest extends TestCase
         ]);
 
         $response->assertForbidden()
-            ->assertJsonPath('error.code', 'RBAC_ACCESS_DENIED')
-            ->assertJsonPath('error.message', 'You do not have sufficient RBAC assignments to access this resource');
+            // O-9 (UAT-RECOVERY-03b): denial now comes from the route's own rbac:project.update gate.
+            ->assertJsonPath('error.code', 'E403.AUTHORIZATION')
+            ->assertJsonPath('error.message', 'You do not have permission to access this resource');
 
         $this->assertDatabaseHas('projects', [
             'id' => $project->id,
@@ -407,6 +416,7 @@ class ProjectApiTest extends TestCase
             'tenant_id' => $this->tenant->id,
             'progress' => 5.0,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $this->createRootComponent($project, [
             'planned_cost' => 100.0,
@@ -462,8 +472,9 @@ class ProjectApiTest extends TestCase
         $response = $this->postJson("/api/projects/{$project->id}/recalculate-progress");
 
         $response->assertForbidden()
-            ->assertJsonPath('error.code', 'RBAC_ACCESS_DENIED')
-            ->assertJsonPath('error.message', 'You do not have sufficient RBAC assignments to access this resource');
+            // O-9 (UAT-RECOVERY-03b): denial now comes from the route's own rbac:project.update gate.
+            ->assertJsonPath('error.code', 'E403.AUTHORIZATION')
+            ->assertJsonPath('error.message', 'You do not have permission to access this resource');
 
         $this->assertSame(15.0, (float) $project->fresh()->getAttribute('progress'));
     }
@@ -475,6 +486,7 @@ class ProjectApiTest extends TestCase
             'budget_actual' => 50.0,
             'actual_cost' => 50.0,
         ]);
+        $this->joinProject($project, $this->user); // OWN-2026-024 S0.29: a project is changed by who takes part in it
 
         $this->createRootComponent($project, [
             'actual_cost' => 125.5,
@@ -533,8 +545,9 @@ class ProjectApiTest extends TestCase
         $response = $this->postJson("/api/projects/{$project->id}/recalculate-actual-cost");
 
         $response->assertForbidden()
-            ->assertJsonPath('error.code', 'RBAC_ACCESS_DENIED')
-            ->assertJsonPath('error.message', 'You do not have sufficient RBAC assignments to access this resource');
+            // O-9 (UAT-RECOVERY-03b): denial now comes from the route's own rbac:project.update gate.
+            ->assertJsonPath('error.code', 'E403.AUTHORIZATION')
+            ->assertJsonPath('error.message', 'You do not have permission to access this resource');
 
         $this->assertSame(75.0, (float) $project->fresh()->getAttribute('budget_actual'));
     }

@@ -7,12 +7,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\BaseApiController as ApiBaseController;
 use App\Models\Ncr;
 use App\Models\Notification;
+use App\Models\Project;
 use App\Models\QcInspection;
 use App\Models\QcPlan;
 use App\Models\Task;
 use App\Models\WorkInstanceFieldValue;
 use App\Models\WorkInstanceStep;
 use App\Services\ZenaAuditLogger;
+use App\Support\InspectionAuthority;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -27,6 +29,46 @@ use Symfony\Component\HttpFoundation\InputBag;
 
 class InspectionController extends ApiBaseController
 {
+    /** OWN-2026-024 S0.19: Vietnamese answers, shared with the web pages. */
+    public const FORBIDDEN = 'Bạn không có quyền thực hiện thao tác này.';
+
+    public const PLAN_NOT_MANAGED = 'Chỉ chọn kế hoạch QC của dự án bạn quản lý.';
+
+    public const PROJECT_NOT_MANAGED = 'Chỉ lập kế hoạch QC cho dự án bạn quản lý.';
+
+    public const INSPECTOR_NOT_ELIGIBLE = 'Người kiểm định phải là quản lý hoặc thành viên của dự án.';
+
+    public const ASSIGNEE_NOT_ELIGIBLE = 'Người xử lý phải là quản lý hoặc thành viên của dự án.';
+
+    public const STATUS_PROHIBITED = 'Trạng thái chỉ đổi qua bước kiểm định và hoàn tất.';
+
+    public const WRONG_INSPECTION_STATUS = 'Phiên kiểm định không ở trạng thái cho phép thao tác này.';
+
+    public const WRONG_NCR_STATUS = 'NCR không ở trạng thái cho phép thao tác này.';
+
+    public const NCR_CLOSED = 'NCR đã đóng, không đổi được người xử lý.';
+
+    public const PLAN_HAS_DEFECTS = 'Phiên kiểm định đã có NCR nên không chuyển sang kế hoạch của dự án khác.';
+
+    /** @var array<string, string> */
+    public const MESSAGES = [
+        'required' => 'Vui lòng nhập :attribute.',
+        'string' => ':attribute không hợp lệ.',
+        'max' => ':attribute không được dài quá :max ký tự.',
+        'date' => ':attribute không phải là ngày hợp lệ.',
+        'after_or_equal' => ':attribute phải từ :date trở đi.',
+        'in' => ':attribute không hợp lệ.',
+        'array' => ':attribute không hợp lệ.',
+    ];
+
+    /** @var array<string, string> */
+    public const ATTRIBUTES = [
+        'project_id' => 'dự án', 'qc_plan_id' => 'kế hoạch QC', 'title' => 'tiêu đề', 'description' => 'mô tả',
+        'inspection_date' => 'ngày kiểm định', 'inspector_id' => 'người kiểm định', 'start_date' => 'ngày bắt đầu',
+        'end_date' => 'ngày kết thúc', 'assigned_to' => 'người xử lý', 'severity' => 'mức độ', 'status' => 'trạng thái',
+        'findings' => 'phát hiện', 'recommendations' => 'đề xuất',
+    ];
+
     public function __construct(private ZenaAuditLogger $auditLogger)
     {
     }
@@ -57,6 +99,8 @@ class InspectionController extends ApiBaseController
 
         $query = QcInspection::query()
             ->where('tenant_id', $this->tenantId());
+        // S0.19: only an inspection the user may see; any other one is answered like a missing one.
+        InspectionAuthority::listInspections($query, Auth::user());
 
         if (!empty($relations)) {
             $query->with($relations);
@@ -82,7 +126,8 @@ class InspectionController extends ApiBaseController
                 'capaTasks:id,ncr_id,name,title,status,end_date,assigned_to',
             ])
             ->where('tenant_id', $this->tenantId())
-            ->where('inspection_id', (string) $inspection->id);
+            ->where('inspection_id', (string) $inspection->id)
+            ->tap(static fn (Builder $query) => InspectionAuthority::listDefects($query, Auth::user(), $inspection));
     }
 
     private function ncrForInspection(QcInspection $inspection, string $ncrId): Ncr
@@ -164,23 +209,28 @@ class InspectionController extends ApiBaseController
             }
 
             $validator = Validator::make($request->all(), [
-                'qc_plan_id' => 'required|exists:qc_plans,id',
+                'qc_plan_id' => 'required|string',
                 'title' => 'required|string|max:255',
                 'description' => 'nullable|string',
                 'inspection_date' => 'required|date',
-                'inspector_id' => 'required|exists:users,id',
+                'inspector_id' => 'required|string',
                 'work_instance_step_id' => 'nullable|string',
                 'checklist_results' => 'nullable|array',
-            ]);
+            ], self::MESSAGES, self::ATTRIBUTES);
 
             if ($validator->fails()) {
                 return $this->validationError($validator->errors());
             }
 
-            $plan = $this->qcPlanForTenant($request->input('qc_plan_id'));
-
-            if (!$plan) {
-                return $this->notFound('QC plan not found');
+            // S0.19: a plan of a project the user manages (its manager or the Owner); any other plan, of this company or
+            // not, gets the same answer. The inspector takes part in that project.
+            $plan = $this->qcPlanForTenant((string) $request->input('qc_plan_id'));
+            $project = $plan?->getRelationValue('project');
+            if (!$plan || !$project instanceof Project || !InspectionAuthority::managesProject($user, $project)) {
+                return $this->validationError(['qc_plan_id' => [self::PLAN_NOT_MANAGED]]);
+            }
+            if (!InspectionAuthority::eligible($project, $request->input('inspector_id'))) {
+                return $this->validationError(['inspector_id' => [self::INSPECTOR_NOT_ELIGIBLE]]);
             }
 
             $linkedStep = $this->resolveInspectionStepForPlan($plan, $request->input('work_instance_step_id'));
@@ -278,17 +328,21 @@ class InspectionController extends ApiBaseController
             }
 
             $inspection = $this->inspectionForTenant($id);
+            if (!InspectionAuthority::manages($user, $inspection)) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
 
             $validator = Validator::make($request->all(), [
-                'qc_plan_id' => 'sometimes|exists:qc_plans,id',
+                'qc_plan_id' => 'sometimes|string',
                 'title' => 'sometimes|string|max:255',
                 'description' => 'nullable|string',
                 'inspection_date' => 'nullable|date',
-                'inspector_id' => 'sometimes|exists:users,id',
-                'status' => 'sometimes|in:scheduled,in_progress,completed,failed',
+                'inspector_id' => 'sometimes|string',
+                // S0.19: the status moves only through conduct and complete.
+                'status' => 'prohibited',
                 'work_instance_step_id' => 'nullable|string',
                 'checklist_results' => 'nullable|array',
-            ]);
+            ], self::MESSAGES + ['prohibited' => self::STATUS_PROHIBITED], self::ATTRIBUTES);
 
             if ($validator->fails()) {
                 return $this->validationError($validator->errors());
@@ -299,17 +353,29 @@ class InspectionController extends ApiBaseController
                 'description',
                 'inspection_date',
                 'inspector_id',
-                'status',
             ]);
 
+            $project = InspectionAuthority::project($inspection);
             if ($request->has('qc_plan_id')) {
-                $plan = $this->qcPlanForTenant($request->input('qc_plan_id'));
+                $plan = $this->qcPlanForTenant((string) $request->input('qc_plan_id'));
+                $project = $plan?->getRelationValue('project');
 
-                if (!$plan) {
-                    return $this->notFound('QC plan not found');
+                if (!$plan || !$project instanceof Project || !InspectionAuthority::managesProject($user, $project)) {
+                    return $this->validationError(['qc_plan_id' => [self::PLAN_NOT_MANAGED]]);
+                }
+
+                // Review F2: its defects carry the project; an inspection with defects stays in its project.
+                $current = InspectionAuthority::project($inspection);
+                if ((string) $current?->getKey() !== (string) $project->getKey()
+                    && Ncr::query()->where('inspection_id', (string) $inspection->getKey())->exists()) {
+                    return $this->validationError(['qc_plan_id' => [self::PLAN_HAS_DEFECTS]]);
                 }
 
                 $data['qc_plan_id'] = $plan->id;
+            }
+            $inspector = $request->input('inspector_id', $inspection->getAttribute('inspector_id'));
+            if (($request->has('inspector_id') || $request->has('qc_plan_id')) && !InspectionAuthority::eligible($project, $inspector)) {
+                return $this->validationError(['inspector_id' => [self::INSPECTOR_NOT_ELIGIBLE]]);
             }
 
             if ($request->has('work_instance_step_id')) {
@@ -359,7 +425,7 @@ class InspectionController extends ApiBaseController
     /**
      * Remove the specified inspection.
      */
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         try {
             $user = Auth::user();
@@ -369,6 +435,9 @@ class InspectionController extends ApiBaseController
             }
 
             $inspection = $this->inspectionForTenant($id);
+            if (!InspectionAuthority::manages($user, $inspection)) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
 
             $projectId = $inspection->qcPlan?->project_id;
             $inspection->delete();
@@ -392,7 +461,7 @@ class InspectionController extends ApiBaseController
     }
 
     /**
-     * Schedule an inspection.
+     * Reschedule an inspection that has not started (S0.19: the project's manager or the Owner).
      */
     public function schedule(Request $request, string $id): JsonResponse
     {
@@ -404,19 +473,29 @@ class InspectionController extends ApiBaseController
             }
 
             $inspection = $this->inspectionForTenant($id);
+            if (!InspectionAuthority::manages($user, $inspection)) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
 
             $validator = Validator::make($request->all(), [
                 'inspection_date' => 'required|date',
-            ]);
+            ], self::MESSAGES, self::ATTRIBUTES);
 
             if ($validator->fails()) {
                 return $this->validationError($validator->errors());
             }
 
-            $inspection->update([
-                'status' => 'scheduled',
+            // A started or finished inspection is not sent back to "scheduled".
+            $changed = $this->changeWhile($inspection, ['scheduled'], fn (QcInspection $locked): array => [
                 'inspection_date' => $request->input('inspection_date'),
-            ]);
+            ], static fn (QcInspection $locked): bool => InspectionAuthority::manages($user, $locked));
+            if ($changed === 'forbidden') {
+                return $this->forbidden(self::FORBIDDEN);
+            }
+            if ($changed !== 'ok') {
+                return $this->errorResponse(self::WRONG_INSPECTION_STATUS, 422, ['current_status' => (string) $inspection->fresh()?->getAttribute('status')]);
+            }
+            $inspection = $inspection->fresh() ?? $inspection;
 
             $inspection->load([
                 'qcPlan:id,title,project_id',
@@ -444,9 +523,25 @@ class InspectionController extends ApiBaseController
     }
 
     /**
-     * Conduct an inspection.
+     * Conduct an inspection (S0.19: its inspector or the project's manager; from scheduled or in progress).
      */
     public function conduct(Request $request, string $id): JsonResponse
+    {
+        return $this->carryOut($request, $id, ['scheduled', 'in_progress'], 'in_progress', 'zena.inspection.conduct', 'Inspection conducted successfully');
+    }
+
+    /**
+     * Complete an inspection (S0.19: its inspector or the project's manager; only once it is in progress).
+     */
+    public function complete(Request $request, string $id): JsonResponse
+    {
+        return $this->carryOut($request, $id, ['in_progress'], 'completed', 'zena.inspection.complete', 'Inspection completed successfully');
+    }
+
+    /**
+     * @param list<string> $from
+     */
+    private function carryOut(Request $request, string $id, array $from, string $to, string $action, string $message): JsonResponse
     {
         try {
             $user = Auth::user();
@@ -456,45 +551,56 @@ class InspectionController extends ApiBaseController
             }
 
             $inspection = $this->inspectionForTenant($id);
+            if (!InspectionAuthority::carriesOut($user, $inspection)) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
 
             $validator = Validator::make($request->all(), [
                 'findings' => 'nullable|string',
                 'recommendations' => 'nullable|string',
                 'checklist_results' => 'nullable|array',
                 'photos' => 'nullable|array',
-            ]);
+            ], self::MESSAGES, self::ATTRIBUTES);
 
             if ($validator->fails()) {
                 return $this->validationError($validator->errors());
             }
 
-            $inspection = DB::transaction(function () use ($inspection, $request): QcInspection {
-                $checklistResults = $request->input('checklist_results');
+            $changed = $this->changeWhile($inspection, $from, function (QcInspection $locked) use ($request, $to): array {
+                $checklistResults = $request->input('checklist_results', $locked->checklist_results);
+                $step = $locked->workInstanceStep;
 
-                if ($inspection->workInstanceStep) {
-                    $checklistResults = is_array($checklistResults)
-                        ? $this->normalizeChecklistResults($inspection->workInstanceStep, $checklistResults)
-                        : $inspection->checklist_results;
+                if ($step) {
+                    $checklistResults = is_array($request->input('checklist_results'))
+                        ? $this->normalizeChecklistResults($step, $request->input('checklist_results'))
+                        : $locked->checklist_results;
                 }
 
-                $inspection->update([
-                    'status' => 'in_progress',
-                    'findings' => $request->input('findings'),
-                    'recommendations' => $request->input('recommendations'),
+                if ($step && is_array($checklistResults)) {
+                    $this->syncChecklistValuesToStep($step, $checklistResults);
+                    $step->update(array_filter([
+                        'status' => $to,
+                        'started_at' => $step->started_at ?? now(),
+                        'completed_at' => $to === 'completed' ? now() : null,
+                    ], static fn ($value) => $value !== null));
+                }
+
+                // Leaving a field out keeps what was written before.
+                return [
+                    'status' => $to,
+                    'findings' => $request->input('findings', $locked->getAttribute('findings')),
+                    'recommendations' => $request->input('recommendations', $locked->getAttribute('recommendations')),
                     'checklist_results' => $checklistResults,
-                    'photos' => $request->input('photos'),
-                ]);
-
-                if ($inspection->workInstanceStep && is_array($checklistResults)) {
-                    $this->syncChecklistValuesToStep($inspection->workInstanceStep, $checklistResults);
-                    $inspection->workInstanceStep->update([
-                        'status' => 'in_progress',
-                        'started_at' => $inspection->workInstanceStep->started_at ?? now(),
-                    ]);
-                }
-
-                return $inspection;
-            });
+                    'photos' => $request->input('photos', $locked->getAttribute('photos')),
+                ];
+            }, static fn (QcInspection $locked): bool => InspectionAuthority::carriesOut($user, $locked));
+            if ($changed === 'forbidden') {
+                return $this->forbidden(self::FORBIDDEN);
+            }
+            if ($changed !== 'ok') {
+                return $this->errorResponse(self::WRONG_INSPECTION_STATUS, 422, ['current_status' => (string) $inspection->fresh()?->getAttribute('status')]);
+            }
+            $inspection = $inspection->fresh() ?? $inspection;
 
             $inspection->load([
                 'qcPlan:id,title,project_id',
@@ -505,99 +611,51 @@ class InspectionController extends ApiBaseController
 
             $this->auditLogger->log(
                 $request,
-                'zena.inspection.conduct',
+                $action,
                 'inspection',
-                (string) $inspection->id,
+                (string) $inspection->getKey(),
                 200,
-                $inspection->qcPlan?->project_id,
+                InspectionAuthority::project($inspection)?->getKey(),
                 $this->tenantId()
             );
 
-            return $this->successResponse($this->transformInspection($inspection), 'Inspection conducted successfully');
+            return $this->successResponse($this->transformInspection($inspection), $message);
         } catch (ModelNotFoundException $e) {
             return $this->notFound('Inspection not found');
         } catch (\Exception $e) {
-            return $this->serverError('Failed to conduct inspection: ' . $e->getMessage());
+            return $this->serverError('Failed to update inspection: ' . $e->getMessage());
         }
     }
 
     /**
-     * Complete an inspection.
+     * Applies the changes only while the inspection, read again under a row lock, is in one of $from and the user may still act
+     * on it (S0.19). Answers 'ok', 'status' or 'forbidden'.
+     *
+     * @param list<string> $from
+     * @param callable(QcInspection): array<string, mixed> $changes
+     * @param callable(QcInspection): bool $stillAllowed
      */
-    public function complete(Request $request, string $id): JsonResponse
+    private function changeWhile(QcInspection $inspection, array $from, callable $changes, callable $stillAllowed): string
     {
-        try {
-            $user = Auth::user();
-
-            if (!$user) {
-                return $this->unauthorized('Authentication required');
+        return DB::transaction(static function () use ($inspection, $from, $changes, $stillAllowed): string {
+            $query = QcInspection::query()->whereKey($inspection->getKey());
+            $query->lockForUpdate();
+            $locked = $query->first();
+            if (!$locked instanceof QcInspection) {
+                return 'status';
             }
-
-            $inspection = $this->inspectionForTenant($id);
-
-            $validator = Validator::make($request->all(), [
-                'findings' => 'nullable|string',
-                'recommendations' => 'nullable|string',
-                'checklist_results' => 'nullable|array',
-                'photos' => 'nullable|array',
-            ]);
-
-            if ($validator->fails()) {
-                return $this->validationError($validator->errors());
+            // Review F3: who may act is read again too (the inspector or the plan may have changed meanwhile).
+            $locked->load('qcPlan.project');
+            if (!$stillAllowed($locked)) {
+                return 'forbidden';
             }
+            if (!in_array((string) $locked->getAttribute('status'), $from, true)) {
+                return 'status';
+            }
+            $locked->update($changes($locked));
 
-            $inspection = DB::transaction(function () use ($inspection, $request): QcInspection {
-                $checklistResults = $request->input('checklist_results');
-
-                if ($inspection->workInstanceStep) {
-                    $checklistResults = is_array($checklistResults)
-                        ? $this->normalizeChecklistResults($inspection->workInstanceStep, $checklistResults)
-                        : $inspection->checklist_results;
-                }
-
-                $inspection->update([
-                    'status' => 'completed',
-                    'findings' => $request->input('findings'),
-                    'recommendations' => $request->input('recommendations'),
-                    'checklist_results' => $checklistResults,
-                    'photos' => $request->input('photos'),
-                ]);
-
-                if ($inspection->workInstanceStep && is_array($checklistResults)) {
-                    $this->syncChecklistValuesToStep($inspection->workInstanceStep, $checklistResults);
-                    $inspection->workInstanceStep->update([
-                        'status' => 'completed',
-                        'started_at' => $inspection->workInstanceStep->started_at ?? now(),
-                        'completed_at' => now(),
-                    ]);
-                }
-
-                return $inspection;
-            });
-
-            $inspection->load([
-                'qcPlan:id,title,project_id',
-                'inspector:id,name',
-                'workInstanceStep.workInstance.templateVersion.template',
-                'workInstanceStep.values',
-            ]);
-
-            $this->auditLogger->log(
-                $request,
-                'zena.inspection.complete',
-                'inspection',
-                (string) $inspection->id,
-                200,
-                $inspection->qcPlan?->project_id,
-                $this->tenantId()
-            );
-
-            return $this->successResponse($this->transformInspection($inspection), 'Inspection completed successfully');
-        } catch (ModelNotFoundException $e) {
-            return $this->notFound('Inspection not found');
-        } catch (\Exception $e) {
-            return $this->serverError('Failed to complete inspection: ' . $e->getMessage());
-        }
+            return 'ok';
+        });
     }
 
     public function listNcrs(Request $request, string $inspection): JsonResponse
@@ -640,24 +698,27 @@ class InspectionController extends ApiBaseController
             }
 
             $inspectionModel = $this->inspectionForTenant($inspection, ['qcPlan:id,project_id,title']);
+            if (!InspectionAuthority::carriesOut($user, $inspectionModel)) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
 
             $validator = Validator::make($request->all(), [
                 'title' => 'required|string|max:255',
                 'description' => 'required|string',
                 'severity' => 'nullable|in:low,medium,high,critical',
-                'assigned_to' => 'nullable|exists:users,id',
+                'assigned_to' => 'nullable|string',
                 'root_cause' => 'nullable|string',
                 'corrective_action' => 'nullable|string',
                 'preventive_action' => 'nullable|string',
                 'resolution' => 'nullable|string',
-            ]);
+            ], self::MESSAGES, self::ATTRIBUTES);
 
             if ($validator->fails()) {
                 return $this->validationError($validator->errors());
             }
 
-            if ($request->filled('assigned_to') && !$this->userBelongsToTenant((string) $request->input('assigned_to'))) {
-                return $this->forbidden('Assigned user not available in this tenant');
+            if ($request->filled('assigned_to') && !InspectionAuthority::eligible(InspectionAuthority::project($inspectionModel), $request->input('assigned_to'))) {
+                return $this->validationError(['assigned_to' => [self::ASSIGNEE_NOT_ELIGIBLE]]);
             }
 
             $ncr = Ncr::create([
@@ -733,6 +794,10 @@ class InspectionController extends ApiBaseController
 
             $inspectionModel = $this->inspectionForTenant($inspection, ['qcPlan:id,project_id,title']);
             $ncrModel = $this->ncrForInspection($inspectionModel, $ncr);
+            // S0.19: the corrective task is the manager's; the task rule (O-17) then applies as before.
+            if (!InspectionAuthority::manages(Auth::user(), $inspectionModel)) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
 
             if ($ncrModel->getAttribute('status') === 'closed') {
                 return $this->errorResponse('A closed NCR cannot get a new CAPA task', 422, [
@@ -774,13 +839,20 @@ class InspectionController extends ApiBaseController
                 'corrective_action' => 'nullable|string',
                 'preventive_action' => 'nullable|string',
                 'resolution' => 'nullable|string',
-            ]);
+            ], self::MESSAGES, self::ATTRIBUTES);
 
             if ($validator->fails()) {
                 return $this->validationError($validator->errors());
             }
 
             $targetStatus = (string) $request->input('status');
+            // S0.19: its assignee moves a defect forward; the project's manager or the Owner closes it.
+            $allowed = $targetStatus === 'closed'
+                ? InspectionAuthority::manages(Auth::user(), $inspectionModel)
+                : InspectionAuthority::updatesDefect(Auth::user(), $ncrModel, $inspectionModel);
+            if (!$allowed) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
             $allowedTransitions = [
                 'open' => ['in_progress'],
                 'in_progress' => ['resolved'],
@@ -789,7 +861,7 @@ class InspectionController extends ApiBaseController
             ];
 
             if (!in_array($targetStatus, $allowedTransitions[$ncrModel->status] ?? [], true)) {
-                return $this->errorResponse('Unsupported NCR status transition', 422, [
+                return $this->errorResponse(self::WRONG_NCR_STATUS, 422, [
                     'current_status' => $ncrModel->status,
                     'target_status' => $targetStatus,
                 ]);
@@ -811,7 +883,35 @@ class InspectionController extends ApiBaseController
                 $update['closed_at'] = now();
             }
 
-            $ncrModel->update($update);
+            $actor = Auth::user();
+            $moved = DB::transaction(static function () use ($ncrModel, $inspectionModel, $actor, $allowedTransitions, $targetStatus, $update): string {
+                $query = Ncr::query()->whereKey($ncrModel->getKey());
+                $query->lockForUpdate();
+                $locked = $query->first();
+                if (!$locked instanceof Ncr) {
+                    return 'status';
+                }
+                // Review F3: a defect reassigned meanwhile is no longer the previous assignee's to move.
+                if ($targetStatus !== 'closed' && !InspectionAuthority::updatesDefect($actor, $locked, $inspectionModel)) {
+                    return 'forbidden';
+                }
+                if (!in_array($targetStatus, $allowedTransitions[(string) $locked->getAttribute('status')] ?? [], true)) {
+                    return 'status';
+                }
+                $locked->update($update);
+
+                return 'ok';
+            });
+            if ($moved === 'forbidden') {
+                return $this->forbidden(self::FORBIDDEN);
+            }
+            if ($moved !== 'ok') {
+                return $this->errorResponse(self::WRONG_NCR_STATUS, 422, [
+                    'current_status' => (string) $ncrModel->fresh()?->getAttribute('status'),
+                    'target_status' => $targetStatus,
+                ]);
+            }
+            $ncrModel = $ncrModel->fresh() ?? $ncrModel;
 
             $actorId = (string) Auth::id();
             if ($targetStatus === 'resolved') {
@@ -841,6 +941,105 @@ class InspectionController extends ApiBaseController
             return $this->notFound('Inspection NCR not found');
         } catch (\Exception $e) {
             return $this->serverError('Failed to update inspection NCR status: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * S0.19: the project's manager or the Owner names or changes who works on a defect, so none is stuck without one.
+     */
+    public function updateNcrAssignee(Request $request, string $inspection, string $ncr): JsonResponse
+    {
+        try {
+            $user = Auth::user();
+            if (!$user) {
+                return $this->unauthorized('Authentication required');
+            }
+
+            $inspectionModel = $this->inspectionForTenant($inspection, ['qcPlan:id,project_id,title']);
+            $ncrModel = $this->ncrForInspection($inspectionModel, $ncr);
+            if (!InspectionAuthority::manages($user, $inspectionModel)) {
+                return $this->forbidden(self::FORBIDDEN);
+            }
+
+            $validator = Validator::make($request->all(), ['assigned_to' => 'required|string'], self::MESSAGES, self::ATTRIBUTES);
+            if ($validator->fails()) {
+                return $this->validationError($validator->errors());
+            }
+            if (!InspectionAuthority::eligible(InspectionAuthority::project($inspectionModel), $request->input('assigned_to'))) {
+                return $this->validationError(['assigned_to' => [self::ASSIGNEE_NOT_ELIGIBLE]]);
+            }
+            $assignee = (string) $request->input('assigned_to');
+            $reassigned = DB::transaction(static function () use ($ncrModel, $assignee): bool {
+                $query = Ncr::query()->whereKey($ncrModel->getKey());
+                $query->lockForUpdate();
+                $locked = $query->first();
+                if (!$locked instanceof Ncr || (string) $locked->getAttribute('status') === 'closed') {
+                    return false;
+                }
+                $locked->update(['assigned_to' => $assignee]);
+
+                return true;
+            });
+            if (!$reassigned) {
+                return $this->errorResponse(self::NCR_CLOSED, 422, ['current_status' => 'closed']);
+            }
+            $ncrModel = $ncrModel->fresh() ?? $ncrModel;
+            $this->notifyNcr($ncrModel, $ncrModel->getAttribute('assigned_to'), 'ncr_assigned', 'NCR assigned to you: ', 'ncr.assigned', (string) $user->getAuthIdentifier());
+            $ncrModel->load(['creator:id,name,email', 'assignee:id,name,email', 'inspection:id,qc_plan_id,title,status,inspection_date']);
+
+            $this->auditLogger->log($request, 'zena.inspection.ncr.assign', 'ncr', (string) $ncrModel->getKey(), 200, (string) InspectionAuthority::project($inspectionModel)?->getKey(), $this->tenantId());
+
+            return $this->successResponse($this->transformNcr($ncrModel), 'Inspection NCR assignee updated successfully');
+        } catch (ModelNotFoundException $e) {
+            return $this->notFound('Inspection NCR not found');
+        } catch (\Exception $e) {
+            return $this->serverError('Failed to update inspection NCR assignee: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * S0.19: a QC plan, for a project the user manages (its manager or the Owner). Nothing created one before.
+     */
+    public function storePlan(Request $request): JsonResponse
+    {
+        try {
+            $user = Auth::user();
+            if (!$user) {
+                return $this->unauthorized('Authentication required');
+            }
+
+            $validator = Validator::make($request->all(), [
+                'project_id' => 'required|string',
+                'title' => 'required|string|max:255',
+                'description' => 'nullable|string|max:2000',
+                'start_date' => 'nullable|date',
+                'end_date' => 'nullable|date|after_or_equal:start_date',
+            ], self::MESSAGES, self::ATTRIBUTES);
+            if ($validator->fails()) {
+                return $this->validationError($validator->errors());
+            }
+
+            $project = Project::query()->where('tenant_id', $this->tenantId())->whereKey((string) $request->input('project_id'))->first();
+            if (!$project instanceof Project || !InspectionAuthority::managesProject($user, $project)) {
+                return $this->validationError(['project_id' => [self::PROJECT_NOT_MANAGED]]);
+            }
+
+            $plan = QcPlan::query()->create([
+                'tenant_id' => $this->tenantId(),
+                'project_id' => (string) $project->getKey(),
+                'title' => (string) $request->input('title'),
+                'description' => $request->input('description'),
+                'start_date' => $request->input('start_date'),
+                'end_date' => $request->input('end_date'),
+                'status' => 'active',
+                'created_by' => (string) $user->getAuthIdentifier(),
+            ]);
+
+            $this->auditLogger->log($request, 'zena.qc_plan.create', 'qc_plan', (string) $plan->getKey(), 201, (string) $project->getKey(), $this->tenantId());
+
+            return $this->successResponse($plan->only(['id', 'project_id', 'title', 'description', 'start_date', 'end_date', 'status']), 'QC plan created successfully', 201);
+        } catch (\Exception $e) {
+            return $this->serverError('Failed to create QC plan: ' . $e->getMessage());
         }
     }
 
@@ -1155,14 +1354,6 @@ class InspectionController extends ApiBaseController
             ->count() + 1;
 
         return sprintf('%s-%03d', $prefix, $sequence);
-    }
-
-    private function userBelongsToTenant(string $userId): bool
-    {
-        return \App\Models\User::query()
-            ->where('tenant_id', $this->tenantId())
-            ->whereKey($userId)
-            ->exists();
     }
 
     private function mapNcrSeverityToTaskPriority(string $severity): string

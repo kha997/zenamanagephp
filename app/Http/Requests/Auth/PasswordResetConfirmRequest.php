@@ -23,8 +23,8 @@ class PasswordResetConfirmRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email', 'exists:users,email'],
-            'token' => ['required', 'string'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'token' => ['required', 'string', 'max:255'],
             'password' => [
                 'required',
                 'string',
@@ -47,7 +47,6 @@ class PasswordResetConfirmRequest extends FormRequest
         return [
             'email.required' => 'Email address is required.',
             'email.email' => 'Please provide a valid email address.',
-            'email.exists' => 'No account found with this email address.',
             'token.required' => 'Reset token is required.',
             'password.required' => 'Password is required.',
             'password.min' => 'Password must be at least 8 characters.',

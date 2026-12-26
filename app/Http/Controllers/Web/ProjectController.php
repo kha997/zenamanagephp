@@ -24,6 +24,9 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Controller xử lý các hoạt động CRUD cho Project.
+ *
+ * OWN-2026-024 S0.29 (Owner "Chọn Giới hạn"): the page, its edit page and its documents open only for the Owner, the PM and
+ * the participants (DashboardProjectScope); anyone else gets the same 404 as for a missing project.
  */
 class ProjectController extends Controller // Thêm extends Controller
 {
@@ -76,8 +79,10 @@ class ProjectController extends Controller // Thêm extends Controller
     {
         $user = Auth::user();
 
-        $projectData = Project::query()
+        $managerOnly = $this->managerOnlyProject($projectId);
+        $projectData = $managerOnly ?? Project::query()
             ->whereTenantId($user?->tenant_id)
+            ->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)))
             ->findOrFail($projectId);
 
         $users = User::query()
@@ -90,8 +95,20 @@ class ProjectController extends Controller // Thêm extends Controller
             'user' => $user,
             'tenant' => $user?->tenant,
             'projectData' => $projectData,
+            'managerOnly' => $managerOnly !== null,
             'users' => $users,
+            // UAT-RECOVERY-04d (O-15): only an actor who may change the PM sees the PM selector.
+            'canAssignManager' => \App\Support\ProjectPmAssignment::canChange($user, $projectData),
         ]);
+    }
+
+    /** S0.29: the project, when the user is outside it and may change only its manager (O-16); otherwise null. */
+    private function managerOnlyProject(string $projectId): ?Project
+    {
+        $user = Auth::user();
+        $project = $user instanceof User ? Project::query()->where('tenant_id', (string) $user->tenant_id)->whereKey($projectId)->first() : null;
+
+        return $project instanceof Project && \App\Support\ProjectPmAssignment::appointsFromOutside($user, $project) ? $project : null;
     }
 
     public function store(
@@ -147,6 +164,7 @@ class ProjectController extends Controller // Thêm extends Controller
                     'tasks',
                 ])
                 ->where('tenant_id', $user?->tenant_id)
+                ->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)))
                 ->findOrFail($projectId);
 
             $documentChecklist = $user?->hasPermission('work.view')
@@ -208,7 +226,44 @@ class ProjectController extends Controller // Thêm extends Controller
             // GAP-103 (C-1): the "Tiến độ" field reads the shared project health model.
             $health = ['progress' => app(\App\Services\ProjectHealth\ProjectHealthReadService::class)->progress($project)];
 
+            // OWN-2026-024 Design Pilot v0.1 (UAT step 3): active project members (O-17 participants), and — for holders of
+            // the existing role.assign code — the same-tenant staff and the tenant's project roles to add them with.
+            $members = \Illuminate\Support\Facades\DB::table('project_user_roles')
+                ->join('users', 'users.id', '=', 'project_user_roles.user_id')
+                ->join('roles', 'roles.id', '=', 'project_user_roles.role_id')
+                ->where('project_user_roles.project_id', (string) $project->id)
+                ->whereNull('project_user_roles.deleted_at')
+                ->where('users.tenant_id', (string) $project->tenant_id)
+                ->whereNull('users.deleted_at')
+                ->orderBy('users.name')
+                ->get(['users.id as user_id', 'users.name', 'users.email', 'roles.name as role_name', 'roles.description as role_description'])
+                ->groupBy('user_id')
+                ->map(fn ($rows) => (object) ['user_id' => $rows->first()->user_id, 'name' => $rows->first()->name, 'email' => $rows->first()->email, 'roles' => $rows->map(fn ($r) => $r->role_description === 'pilot-default-project-member' ? \App\Http\Controllers\Web\ProjectMemberController::DEFAULT_ROLE_LABEL : $r->role_name)->unique()->implode(', ')])
+                ->values();
+            $canManageMembers = $user instanceof \App\Models\User && $user->hasPermission('role.assign');
+            $memberCandidates = $canManageMembers
+                ? \App\Models\User::query()->where('tenant_id', (string) $project->tenant_id)->where('is_active', true)
+                    ->whereNotIn('id', $members->pluck('user_id')->all())->orderBy('name')->get(['id', 'name', 'email'])
+                : collect();
+            $projectRoles = $canManageMembers
+                ? \Src\RBAC\Models\Role::query()->where('tenant_id', (string) $project->tenant_id)->where('scope', \Src\RBAC\Models\Role::SCOPE_PROJECT)
+                    ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'description'])
+                    ->map(function ($role) {
+                        // The tenant's default project role is shown by its label, without the tenant suffix its unique name needs.
+                        if ($role->description === 'pilot-default-project-member') {
+                            $role->name = \App\Http\Controllers\Web\ProjectMemberController::DEFAULT_ROLE_LABEL;
+                        }
+
+                        return $role;
+                    })
+                : collect();
+
             return view('projects.show', [
+                'members' => $members,
+                'canManageMembers' => $canManageMembers,
+                'canCreateDefaultRole' => $user instanceof \App\Models\User && $user->hasPermission('role.create'),
+                'memberCandidates' => $memberCandidates,
+                'projectRoles' => $projectRoles,
                 'project' => $project,
                 'documentChecklist' => $documentChecklist,
                 'designItems' => $designItems,
@@ -231,14 +286,16 @@ class ProjectController extends Controller // Thêm extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        // Tenant gate TRƯỚC khi gọi service: bảng baselines không có tenant_id,
-        // và BaselineService chỉ findOrFail trơn theo project id.
+        // Tenant gate TRƯỚC khi gọi service (service cũng tự kiểm project thuộc tenant: bảng baselines không có tenant_id).
+        $tenantId = (string) Auth::user()?->tenant_id;
         $project = AppProject::query()
-            ->where('tenant_id', (string) Auth::user()?->tenant_id)
+            ->where('tenant_id', $tenantId)
+            ->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user())))
             ->findOrFail($projectId);
 
         app(\Src\CoreProject\Services\BaselineService::class)->createBaselineFromProject(
             (string) $project->id,
+            $tenantId,
             $validated['type'],
             (string) Auth::id(),
             $validated['note'] ?? null
@@ -254,6 +311,16 @@ class ProjectController extends Controller // Thêm extends Controller
         string $projectId,
         \App\Http\Controllers\Api\ProjectController $apiController
     ): \Illuminate\Http\RedirectResponse {
+        // S0.29: the manager-only form sends the manager alone. The rules also want a name and dates; for this user the project
+        // endpoint keeps nothing but the manager (ProjectPmAssignment::editable), so these stand-ins are never stored.
+        if (($managerOnly = $this->managerOnlyProject($projectId)) !== null) {
+            $request->merge([
+                'name' => (string) $managerOnly->getAttribute('name'),
+                'start_date' => '2000-01-01',
+                'end_date' => '2000-01-02',
+            ]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -262,9 +329,9 @@ class ProjectController extends Controller // Thêm extends Controller
             'status' => ['nullable', 'string'],
             'priority' => ['nullable', 'string'],
             'budget_planned' => ['nullable', 'numeric', 'min:0'],
-            'pm_id' => ['nullable', 'string'],
+            'pm_id' => $managerOnly !== null ? ['required', 'string'] : ['nullable', 'string'],
             'client_id' => ['nullable', 'string'],
-        ]);
+        ], ['pm_id.required' => 'Hãy chọn quản lý dự án.']);
 
         try {
             $apiRequest = \App\Http\Requests\ProjectFormRequest::createFrom(
@@ -284,7 +351,7 @@ class ProjectController extends Controller // Thêm extends Controller
 
         return $this->handleMutationResponse(
             $response,
-            '/app/projects/' . $projectId,
+            \App\Support\DashboardProjectScope::landingUrl(Auth::user(), $projectId),
             'Đã cập nhật dự án'
         );
     }
@@ -382,7 +449,7 @@ class ProjectController extends Controller // Thêm extends Controller
     public function renderProjectDocument(string $projectId, string $template, DeliverableTemplateVersionService $versionService, DocumentContextRegistry $contextRegistry, DeliverablePdfExportService $pdfService): SymfonyResponse
     {
         $user = Auth::user();
-        $project = AppProject::query()->where('tenant_id', $user?->tenant_id)->findOrFail($projectId);
+        $project = AppProject::query()->where('tenant_id', $user?->tenant_id)->where(static fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($user)))->findOrFail($projectId);
 
         $tpl = DeliverableTemplate::query()
             ->where('tenant_id', $user?->tenant_id)

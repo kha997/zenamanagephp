@@ -11,6 +11,16 @@
         <x-ui.button-link :href="route('operator.site-diaries.index')" variant="secondary">Quay lại</x-ui.button-link>
     </x-ui.page-header>
 
+    {{-- Photo errors are shown at the photos. --}}
+    @php
+        $formErrors = collect($errors->getMessages())->reject(fn ($messages, $field) => str_starts_with($field, 'photo'))->flatten();
+    @endphp
+    @if ($formErrors->isNotEmpty())
+        <div class="operator-error-list">{{ $formErrors->first() }}</div>
+    @endif
+
+    @include('site-diaries._returned')
+
     <x-ui.card title="Thông tin chung">
         <div class="operator-form-grid">
             <x-ui.field-value label="Mã nhật ký" :value="$siteDiary->diary_number" />
@@ -23,7 +33,7 @@
             <x-ui.field-value label="Người lập" :value="$siteDiary->creator?->name ?? '—'" />
             @if ($siteDiary->status === 'approved')
                 <x-ui.field-value label="Người duyệt" :value="$siteDiary->approver?->name ?? '—'" />
-                <x-ui.field-value label="Duyệt lúc" :value="optional($siteDiary->approved_at)->format('d/m/Y H:i') ?? '—'" />
+                <x-ui.field-value label="Duyệt lúc" :value="\App\Support\SiteTime::format($siteDiary->approved_at, 'd/m/Y H:i') ?? '—'" />
             @endif
         </div>
     </x-ui.card>
@@ -62,19 +72,41 @@
         </x-ui.card>
     @endif
 
+    <div class="my-6">@include('site-photos._card')</div>
+
     <div class="flex flex-wrap items-center gap-3">
-        @if ($siteDiary->status === 'draft')
+        @if ($siteDiary->status === 'draft' && auth()->user()?->can('update', $siteDiary))
+            <x-ui.button-link :href="route('operator.site-diaries.edit', $siteDiary->id)" variant="secondary">Sửa</x-ui.button-link>
+        @endif
+
+        @if ($siteDiary->status === 'draft' && auth()->user()?->can('submit', $siteDiary))
             <form method="POST" action="{{ route('operator.site-diaries.submit', $siteDiary->id) }}">
                 @csrf
                 <button type="submit" class="operator-button operator-button-primary">Gửi duyệt</button>
             </form>
         @endif
 
-        @if ($siteDiary->status === 'submitted')
+        @if ($siteDiary->status === 'submitted' && auth()->user()?->can('approve', $siteDiary))
             <form method="POST" action="{{ route('operator.site-diaries.approve', $siteDiary->id) }}">
                 @csrf
                 <button type="submit" class="operator-button operator-button-primary">Phê duyệt</button>
             </form>
         @endif
     </div>
+
+    @if ($siteDiary->status === 'submitted' && auth()->user()?->can('return', $siteDiary))
+        @cannot('approve', $siteDiary)
+            <p class="text-sm text-slate-600">Bạn đã viết một phần nhật ký này, nên cần người khác phê duyệt.</p>
+        @endcannot
+        <x-ui.card title="Trả lại để sửa">
+            <form method="POST" action="{{ route('operator.site-diaries.return', $siteDiary->id) }}" class="space-y-4">
+                @csrf
+                <div class="operator-field">
+                    <label for="reason">Lý do trả lại</label>
+                    <textarea id="reason" name="reason" class="operator-textarea" maxlength="2000" required>{{ old('reason') }}</textarea>
+                </div>
+                <button type="submit" class="operator-button operator-button-secondary">Trả lại</button>
+            </form>
+        </x-ui.card>
+    @endif
 @endsection

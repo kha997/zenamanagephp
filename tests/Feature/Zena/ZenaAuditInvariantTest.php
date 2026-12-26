@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Role as AppRole;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
@@ -96,7 +97,7 @@ class ZenaAuditInvariantTest extends TestCase
             'subject' => 'Audit subject',
             'description' => 'Describe the issue',
             'priority' => 'medium',
-            'due_date' => now()->addDay()->toDateString(),
+            'due_date' => SiteTime::today()->addDay()->toDateString(),
         ];
 
         $createResponse = $this->zenaPost('api/zena/rfis', $tenant, $createPayload, $token);
@@ -146,9 +147,12 @@ class ZenaAuditInvariantTest extends TestCase
         $project = Project::factory()->create(['tenant_id' => $tenant->id]);
         $token = $this->loginAndReturnToken($tenant, $user->email, $password);
 
-        foreach (['change-request.submit', 'change-request.approve', 'change-request.reject', 'change-request.apply'] as $permission) {
+        // O-17i fixture (UAT-RECOVERY 06): apply creates a task, so the actor also needs task.create and the PM relationship.
+        // S0.30: and project.view, so the PM sees its project.
+        foreach (['project.view', 'change-request.submit', 'change-request.approve', 'change-request.reject', 'change-request.apply', 'task.create'] as $permission) {
             $this->grantPermissionToUser($user, $permission);
         }
+        $project->forceFill(['pm_id' => $user->id])->save();
 
         $submitted = \App\Models\ChangeRequest::factory()->create([
             'tenant_id' => $tenant->id,

@@ -7,7 +7,7 @@
     {{-- GAP-110 D-1: management decisions of one project; writes need the project PM or project.update (E-1). --}}
     @php
         $statuses = \App\Models\ProjectOppm\OppmDecision::STATUSES;
-        $today = now()->toDateString();
+        $today = \App\Support\SiteTime::today()->toDateString();
     @endphp
     <x-ui.page-header :title="'Quyết định cần xử lý — ' . $project->name" description="Các quyết định Owner / PM cần đưa ra cho dự án, người quyết, hạn và kết quả.">
         <x-ui.button-link :href="route('app.projects.oppm', $project->id)" variant="secondary">Về OPPM</x-ui.button-link>
@@ -63,7 +63,7 @@
                         <td class="text-sm">{{ $users[$row->decision_maker_id] ?? '—' }}</td>
                         <td class="text-sm">{{ $row->due_date?->format('d/m/Y') ?? '—' }}@if ($overdue) <span class="ml-1 rounded bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">Quá hạn</span>@endif</td>
                         <td class="text-sm">{{ $statuses[$row->status] ?? $row->status }}</td>
-                        <td class="text-sm">{{ $row->outcome ?? '—' }}@if ($row->decided_at)<div class="text-xs text-slate-500">{{ $row->decided_at->format('d/m/Y') }} · {{ $users[$row->decided_by] ?? '—' }}</div>@endif</td>
+                        <td class="text-sm">{{ $row->outcome ?? '—' }}@if ($row->decided_at)<div class="text-xs text-slate-500">{{ \App\Support\SiteTime::format($row->decided_at, 'd/m/Y') }} · {{ $users[$row->decided_by] ?? '—' }}</div>@endif</td>
                         <td class="text-sm">
                             @if ($canEdit && $row->status === 'open')
                                 <details>

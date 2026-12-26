@@ -11,6 +11,8 @@ use App\Models\Project;
 use App\Repositories\ProjectRepository;
 use App\Services\ProjectService;
 use App\Services\TenantContext;
+use App\Support\DashboardProjectScope;
+use App\Support\ProjectPmAssignment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -44,7 +46,10 @@ class ProjectController extends Controller
 
             // Apply tenant isolation
             $filters['tenant_id'] = $user->tenant_id;
-            $filters['user_id'] = $user->id; // For access control
+            unset($filters['visible_to']); // never taken from the request
+            $filters['user_id'] = $user->id;
+            // OWN-2026-024 S0.4: the list shows only the projects this user belongs to; the Owner sees the whole company.
+            $filters['visible_to'] = $user;
 
             $projects = $this->projectRepository->getAll($filters, $perPage);
 
@@ -81,10 +86,13 @@ class ProjectController extends Controller
 
             $user = Auth::user();
             $project = $this->projectRepository->getProjectById($id, [
-                'client', 'projectManager', 'teamMembers', 'tasks', 'documents',
+                'client', 'projectManager', 'teamMembers', 'tasks',
+                // OWN-2026-024 S0.23: only the documents the user may open (VisibleRecordScope).
+                'documents' => static fn (\Illuminate\Database\Eloquent\Relations\Relation $documents) => \App\Support\VisibleRecordScope::listLinkedDocuments($documents->getQuery(), $user),
             ], $tenantId);
 
-            if (!$project) {
+            // OWN-2026-024 S0.29: a project the user may not see answers like a missing one.
+            if (!$project || !DashboardProjectScope::allowsFor($user, (string) $project->id)) {
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Project not found',
@@ -214,11 +222,36 @@ class ProjectController extends Controller
                 ], 403);
             }
 
-            $data = $request->validated();
-            $project = $this->projectService->updateProject($project, $data, $user->id);
+            // OWN-2026-024 S0.29 ("Giới hạn sửa"): outside the project there is nothing to edit, except the PM for who appoints one.
+            $data = ProjectPmAssignment::editable($user, $project, $request->validated());
+            if ($data === null) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Project not found',
+                ], 404);
+            }
+
+            // UAT-RECOVERY-04b (O-11): changing pm_id changes who holds PM authority over the project's tasks.
+            if (array_key_exists('pm_id', $data) && !ProjectPmAssignment::allows($user, $project, $data['pm_id'])) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'You are not allowed to change the project manager of this project',
+                ], 403);
+            }
+
+            $oldPm = $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id');
+            $project = \Illuminate\Support\Facades\DB::transaction(function () use ($project, $data, $user, $oldPm) {
+                $updated = $this->projectService->updateProject($project, $data, $user->id);
+                ProjectPmAssignment::audit($user, $updated, $oldPm, $updated->getAttribute('pm_id') === null ? null : (string) $updated->getAttribute('pm_id'), 'project.update');
+
+                return $updated;
+            });
 
             return $this->zenaSuccessResponse(
-                $project->load(['client', 'projectManager', 'teamMembers']),
+                // S0.29: who appointed a PM from outside the project is told only that.
+                DashboardProjectScope::allowsFor($user, (string) $project->id)
+                    ? $project->load(['client', 'projectManager', 'teamMembers'])
+                    : ['id' => (string) $project->id, 'pm_id' => $project->getAttribute('pm_id')],
                 'Project updated successfully'
             );
         } catch (\Exception $e) {
@@ -269,6 +302,13 @@ class ProjectController extends Controller
                     'status' => 'error',
                     'message' => 'Insufficient permissions to delete projects',
                 ], 403);
+            }
+
+            if (!DashboardProjectScope::allowsFor($user, (string) $project->id)) { // OWN-2026-024 S0.29
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Project not found',
+                ], 404);
             }
 
             $this->projectService->deleteProject($project, $user->id);
@@ -326,6 +366,13 @@ class ProjectController extends Controller
                     'status' => 'error',
                     'message' => 'Insufficient permissions to update project status',
                 ], 403);
+            }
+
+            if (!DashboardProjectScope::allowsFor($user, (string) $project->id)) { // OWN-2026-024 S0.29
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Project not found',
+                ], 404);
             }
 
             $project = $this->projectService->updateProjectStatus(
@@ -440,6 +487,13 @@ class ProjectController extends Controller
                 ], 403);
             }
 
+            if (!DashboardProjectScope::allowsFor($user, (string) $project->id)) { // OWN-2026-024 S0.29
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Project not found',
+                ], 404);
+            }
+
             $oldProgress = $project->getAttribute('progress');
             $project->recalculateProgress();
             $freshProject = $project->fresh();
@@ -499,6 +553,13 @@ class ProjectController extends Controller
                     'status' => 'error',
                     'message' => 'Insufficient permissions to recalculate actual cost',
                 ], 403);
+            }
+
+            if (!DashboardProjectScope::allowsFor($user, (string) $project->id)) { // OWN-2026-024 S0.29
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Project not found',
+                ], 404);
             }
 
             $oldActualCost = $project->getAttribute('budget_actual');

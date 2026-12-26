@@ -1,0 +1,13 @@
+# OWN-2026-024 BLK-2 closure — final INDEPENDENT_REVIEW binding (2026-12-02). HEAD 0c24009c769dc97a8f392a3649aead4208988223 + uncommitted tree.
+# Reviewer recomputed every hash below (all match). FULL_CODE_DIFF = sha256 of: git diff HEAD --binary -- . ':(exclude)docs', then for each untracked non-docs file (git ls-files --others --exclude-standard | LC_ALL=C sort) a line '== <path>' followed by its content.
+cdf859ac31885a750368147337fe2cd8ff95e93fde51bb714b9b7ba810356043  app/Http/Middleware/TenantIsolationMiddleware.php
+a9bd0ba0dd48767b00c7d85d624e53d9899611d5370d3177d00c916cd8c03177  app/Support/BulkExportFiles.php
+3dac8480a4f1436a5681437be9ccc82307a9ad25f2dd6eaca5892ca7db9a02b4  app/Http/Controllers/Api/BulkOperationsController.php
+0be0d73d73955324537fe8902636feea88be4f08987315a89cbf712981cf03ae  app/Services/ImportExportService.php
+1de5f847581975faffde84565df76f507c9f2a3edc0dc24c7ee8100c7cfbfc7d  app/Http/Controllers/Api/ExportController.php
+ebc4df44d4dfd88ba6373f14c79bcb6372fac7779caece13a4c694b0353d1175  tests/Feature/Recovery/UatRecovery09jBlk2BulkExportDownloadTest.php
+c5d6db2b61fcc6d621d51b1a3d74e0fd36ae93fd14e392d088b494e80acdbe2d  tests/Feature/Recovery/UatRecovery09kBlk2ExportDownloadClosureTest.php
+05942c904294747425f92ca3f5cf8eec923beb05e213f5269eaf6a9a20d2b707  tests/Feature/Recovery/UatRecovery09dIlog1InteractionLogIsolationTest.php
+2b48db5b567ca47bc94d54b901cae39a02ba09ac5740ef5c20c402b39155b0fe  tests/Feature/Api/AuthSensitiveRoutesProtectionTest.php
+79d523db9e1cab4ecb10bdc621a8c593fd0fdc2b86de18bfe66675c3a7cca8fb  scripts/ssot/allow_orphan_routes.txt
+bde7748e4e90a0ee799650ca6348fc7d72ebb6ebfca95f6ebd5b3bc62d0802ec  FULL_CODE_DIFF (git diff HEAD + untracked, excluding docs/)

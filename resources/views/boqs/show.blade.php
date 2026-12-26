@@ -20,7 +20,7 @@
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <x-ui.field-value label="Mã" :value="$boq->code" />
                 <x-ui.field-value label="Dự án" :value="($boq->project?->name ?? '—') . ($boq->project?->code ? ' (' . $boq->project->code . ')' : '')" />
-                <x-ui.field-value label="Ngày tạo" :value="optional($boq->created_at)->format('d/m/Y H:i')" />
+                <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($boq->created_at, 'd/m/Y H:i')" />
             </div>
             @if ($boq->description)
                 <div class="mt-4 whitespace-pre-line text-sm text-slate-700">{{ $boq->description }}</div>

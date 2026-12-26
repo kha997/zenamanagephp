@@ -1,0 +1,225 @@
+# OWN-2026-024 TPL-1 + SEC-Q1 — RED run of UatRecovery09lTpl1SecQ1TenantIsolationTest on the unrepaired tree
+# Tree: f4863b4e7 (PR 422 head) + only the new migration 2026_12_03_100000 and the new test file, in a temporary worktree; SQLite test database; recorded 2026-12-03.
+# Result: 16 tests, 10 failing (1 error, 9 failures). The 6 passing tests are regression pins (own-company use, apply to a foreign project, company-less header, dead routes, grant refusals, unimplemented security endpoints).
+
+PHPUnit 11.5.57 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.2.32
+Configuration: <repo>/phpunit.xml
+
+FFF..F.FFF.FF..E                                                  16 / 16 (100%)
+
+Time: 00:11.007, Memory: 95.00 MB
+
+There was 1 error:
+
+1) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_the_controllers_hold_the_company_boundary_even_without_the_tenant_middleware
+TypeError: Src\WorkTemplate\Controllers\TemplateController::show(): Argument #1 ($id) must be of type string, Illuminate\Http\Request given, called in <repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php on line 500
+
+<repo>/src/WorkTemplate/Controllers/TemplateController.php:122
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:500
+
+--
+
+There were 9 failures:
+
+1) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_a_foreign_template_looks_missing_on_every_route_and_nothing_is_written
+GET /api/v1/work-template/templates/01m8xt0862r1kyjnmbsadps0kx: {"status":"success","data":{"template":{"id":"01m8xt0862r1kyjnmbsadps0kx","template_name":"B-SECRET-TEMPLATE","category":"Inspection","version":1,"is_active":true,"statistics":{"total_tasks":9,"estimated_duration":28,"phases_count":3,"usage_count":0},"created_by":null,"updated_by":null,"created_at":"2026-12-03T11:17:59.000000Z","updated_at":"2026-12-03T11:17:59.000000Z","versions":[]}}}
+Failed asserting that 200 is identical to 404.
+
+<repo>/tests/Traits/RecoveryTenantFixtures.php:88
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:117
+
+2) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_the_list_shows_only_the_readers_company_whatever_the_request_says
+Failed asserting that '{"status":"success","data":{"templates":{"current_page":1,"data":[{"id":"01m8xt08pcnrdktwenwpzgy6nw","template_name":"A-OWN-TEMPLATE","category":"QC","json_body":{"template_name":"perspiciatis dolor ex Template","phases":[{"name":"Planning Phase","tasks":[{"name":"Requirements Analysis","duration_days":5,"role":"Business Analyst","contract_value_percent":8,"conditional_tag":"analysis_required"},{"name":"System Design","duration_days":7,"role":"System Architect","contract_value_percent":12},{"name":"Database Design","duration_days":3,"role":"Database Designer","contract_value_percent":6}]},{"name":"Development Phase","tasks":[{"name":"Backend Development","duration_days":15,"role":"Backend Developer","contract_value_percent":25},{"name":"Frontend Development","duration_days":12,"role":"Frontend Developer","contract_value_percent":20},{"name":"API Integration","duration_days":5,"role":"Full Stack Developer","contract_value_percent":8}]},{"name":"Testing Phase","tasks":[{"name":"Unit Testing","duration_days":4,"role":"QA Engineer","contract_value_percent":6,"conditional_tag":"testing_required"},{"name":"Integration Testing","duration_days":6,"role":"QA Engineer","contract_value_percent":9},{"name":"User Acceptance Testing","duration_days":3,"role":"QA Lead","contract_value_percent":6}]}]},"version":1,"is_active":true,"created_by":null,"updated_by":null,"created_at":"2026-12-03T11:18:00.000000Z","updated_at":"2026-12-03T11:18:00.000000Z","deleted_at":null,"tenant_id":"01M8XT08P67SWS330X27VHG94C","latest_version":null},{"id":"01m8xt08pdw3rv07m197085y2s","template_name":"B-SECRET-TEMPLATE","category":"Inspection","json_body":{"template_name":"maxime commodi est Template","phases":[{"name":"Planning Phase","tasks":[{"name":"Requirements Analysis","duration_days":5,"role":"Business Analyst","contract_value_percent":8,"conditional_tag":"analysis_required"},{"name":"System Design","duration_days":7,"role":"System Architect","contract_value_percent":12},{"name":"Database Design","duration_days":3,"role":"Database Designer","contract_value_percent":6}]},{"name":"Development Phase","tasks":[{"name":"Backend Development","duration_days":15,"role":"Backend Developer","contract_value_percent":25},{"name":"Frontend Development","duration_days":12,"role":"Frontend Developer","contract_value_percent":20},{"name":"API Integration","duration_days":5,"role":"Full Stack Developer","contract_value_percent":8}]},{"name":"Testing Phase","tasks":[{"name":"Unit Testing","duration_days":4,"role":"QA Engineer","contract_value_percent":6,"conditional_tag":"testing_required"},{"name":"Integration Testing","duration_days":6,"role":"QA Engineer","contract_value_percent":9},{"name":"User Acceptance Testing","duration_days":3,"role":"QA Lead","contract_value_percent":6}]}]},"version":1,"is_active":true,"created_by":null,"updated_by":null,"created_at":"2026-12-03T11:18:00.000000Z","updated_at":"2026-12-03T11:18:00.000000Z","deleted_at":null,"tenant_id":"01M8XT08P77YJRB9CC0R8A5FWJ","latest_version":null},{"id":"01m8xt08pet1728ye87as5rw6k","template_name":"B-SECRET-INACTIVE","category":"Construction","json_body":{"template_name":"voluptates ullam eius Template","phases":[{"name":"Planning Phase","tasks":[{"name":"Requirements Analysis","duration_days":5,"role":"Business Analyst","contract_value_percent":8,"conditional_tag":"analysis_required"},{"name":"System Design","duration_days":7,"role":"System Architect","contract_value_percent":12},{"name":"Database Design","duration_days":3,"role":"Database Designer","contract_value_percent":6}]},{"name":"Development Phase","tasks":[{"name":"Backend Development","duration_days":15,"role":"Backend Developer","contract_value_percent":25},{"name":"Frontend Development","duration_days":12,"role":"Frontend Developer","contract_value_percent":20},{"name":"API Integration","duration_days":5,"role":"Full Stack Developer","contract_value_percent":8}]},{"name":"Testing Phase","tasks":[{"name":"Unit Testing","duration_days":4,"role":"QA Engineer","contract_value_percent":6,"conditional_tag":"testing_required"},{"name":"Integration Testing","duration_days":6,"role":"QA Engineer","contract_value_percent":9},{"name":"User Acceptance Testing","duration_days":3,"role":"QA Lead","contract_value_percent":6}]}]},"version":1,"is_active":false,"created_by":null,"updated_by":null,"created_at":"2026-12-03T11:18:00.000000Z","updated_at":"2026-12-03T11:18:00.000000Z","deleted_at":null,"tenant_id":"01M8XT08P77YJRB9CC0R8A5FWJ","latest_version":null}],"first_page_url":"http:\/\/localhost\/api\/v1\/work-template\/templates?page=1","from":1,"last_page":1,"last_page_url":"http:\/\/localhost\/api\/v1\/work-template\/templates?page=1","links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":"http:\/\/localhost\/api\/v1\/work-template\/templates?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"next_page_url":null,"path":"http:\/\/localhost\/api\/v1\/work-template\/templates","per_page":15,"prev_page_url":null,"to":3,"total":3}}}' [ASCII](length: 5077) does not contain "B-SECRET" [ASCII](length: 8).
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:136
+
+3) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_a_new_template_belongs_to_the_creators_company_not_to_the_requested_one
+Failed asserting that two strings are identical.
+--- Expected
++++ Actual
+@@ @@
+-'01M8XT09293Q7E1K747GEAMG94'
++''
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:150
+
+4) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_missing_and_revoked_template_grants_are_refused_and_nothing_changes
+PUT /api/templates/%s
+Failed asserting that 200 is identical to 403.
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:228
+
+5) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_a_template_without_an_owning_company_is_reachable_by_nobody
+Failed asserting that 200 is identical to 404.
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:264
+
+6) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_template_names_are_unique_inside_a_company_only
+Failed asserting that 200 is identical to 422.
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:280
+
+7) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_the_service_refuses_to_apply_a_template_outside_its_company
+a foreign template must not be applied
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:291
+
+8) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_the_security_report_counts_only_the_readers_company
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+ Array &0 [
+     '/api/auth/security/overview' => Array &1 [
+-        'total_users' => 2,
+-        'active_users' => 1,
+-        'failed_logins_24h' => 1,
+-        'suspicious_activities_24h' => 1,
+-        'security_events_24h' => 2,
+-        'mfa_enabled_users' => 1,
++        'total_users' => 8,
++        'active_users' => 7,
++        'failed_logins_24h' => 121,
++        'suspicious_activities_24h' => 121,
++        'security_events_24h' => 362,
++        'mfa_enabled_users' => 7,
+         'unverified_users' => 0,
+         'last_security_scan' => null,
+     ],
+     '/api/auth/security/metrics?period=7d' => Array &2 [
+-        'login_success_rate' => 75,
+-        'mfa_adoption_rate' => 50,
++        'login_success_rate' => 50.409836065573764,
++        'mfa_adoption_rate' => 87.5,
+         'password_strength_score' => 85,
+         'security_events_trend' => Array &3 [
+             0 => Array &4 [
+                 'date' => '2026-12-03',
+-                'count' => 2,
++                'count' => 362,
+             ],
+         ],
+-        'user_activity_score' => 50,
+-        'threat_level' => 'Minimal',
++        'user_activity_score' => 87.5,
++        'threat_level' => 'Critical',
+     ],
+     '/api/auth/security/export-report?period=7d' => Array &5 [
+         'report' => Array &6 [
+             'summary' => Array &7 [
+-                'failed_logins' => 1,
+-                'suspicious_requests' => 1,
+-                'file_upload_attempts' => 2,
+-                'admin_actions' => 1,
++                'failed_logins' => 121,
++                'suspicious_requests' => 121,
++                'file_upload_attempts' => 122,
++                'admin_actions' => 121,
+             ],
+             'alerts' => Array &8 [],
+-            'recommendations' => Array &9 [],
++            'recommendations' => Array &9 [
++                0 => Array &10 [
++                    'type' => 'security',
++                    'priority' => 'high',
++                    'message' => 'High number of failed login attempts detected. Consider implementing additional security measures.',
++                ],
++                1 => Array &11 [
++                    'type' => 'security',
++                    'priority' => 'high',
++                    'message' => 'Multiple suspicious requests detected. Review and strengthen input validation.',
++                ],
++                2 => Array &12 [
++                    'type' => 'performance',
++                    'priority' => 'medium',
++                    'message' => 'High file upload activity. Monitor storage usage and consider implementing quotas.',
++                ],
++            ],
+         ],
+         'format' => 'json',
+         'period' => '7d',
+     ],
+ ]
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:415
+
+9) Tests\Feature\Recovery\UatRecovery09lTpl1SecQ1TenantIsolationTest::test_events_without_a_company_are_not_counted_for_any_company
+Failed asserting that two arrays are identical.
+--- Expected
++++ Actual
+@@ @@
+         'total_users' => 2,
+         'active_users' => 1,
+         'failed_logins_24h' => 1,
+-        'suspicious_activities_24h' => 1,
+-        'security_events_24h' => 2,
++        'suspicious_activities_24h' => 41,
++        'security_events_24h' => 42,
+         'mfa_enabled_users' => 1,
+         'unverified_users' => 0,
+         'last_security_scan' => null,
+@@ @@
+         'security_events_trend' => Array &3 [
+             0 => Array &4 [
+                 'date' => '2026-12-03',
+-                'count' => 2,
++                'count' => 42,
+             ],
+         ],
+         'user_activity_score' => 50,
+-        'threat_level' => 'Minimal',
++        'threat_level' => 'Medium',
+     ],
+     '/api/auth/security/export-report?period=7d' => Array &5 [
+         'report' => Array &6 [
+             'summary' => Array &7 [
+                 'failed_logins' => 1,
+-                'suspicious_requests' => 1,
++                'suspicious_requests' => 41,
+                 'file_upload_attempts' => 2,
+                 'admin_actions' => 1,
+             ],
+             'alerts' => Array &8 [],
+-            'recommendations' => Array &9 [],
++            'recommendations' => Array &9 [
++                0 => Array &10 [
++                    'type' => 'security',
++                    'priority' => 'high',
++                    'message' => 'Multiple suspicious requests detected. Review and strengthen input validation.',
++                ],
++            ],
+         ],
+         'format' => 'json',
+         'period' => '7d',
+     ],
+ ]
+
+<repo>/tests/Feature/Recovery/UatRecovery09lTpl1SecQ1TenantIsolationTest.php:434
+
+ERRORS!
+Tests: 16, Assertions: 144, Errors: 1, Failures: 9.
+
+# Mutation run on the repaired tree (21 guard removals, each against the full 09l file):
+T01 list unscoped: CAUGHT ['test_the_list_shows_only_the_readers_company_whatever_the_request_says | test_a_template_without_an_owning_company_is_reachable_by_nobody']
+T02 show unscoped: CAUGHT ['test_a_foreign_template_looks_missing_on_every_route_and_nothing_is_written | test_a_new_template_belongs_to_the_creators_company_not_to_the_requested_one | test_a_template_without_an_owning_company_is_reachable_by_nobody | test_the_controllers_hold_the_company_boundary_even_without_the_tenant_middleware']
+T03 update unscoped: CAUGHT ['test_a_foreign_template_looks_missing_on_every_route_and_nothing_is_written']
+T04 delete unscoped: CAUGHT ['test_a_foreign_template_looks_missing_on_every_route_and_nothing_is_written | test_a_template_without_an_owning_company_is_reachable_by_nobody']
+T05 apply template unscoped: CAUGHT ['test_a_foreign_template_looks_missing_on_every_route_and_nothing_is_written']
+T06 versions unscoped: CAUGHT ['test_a_foreign_template_looks_missing_on_every_route_and_nothing_is_written']
+T07 company taken from header: CAUGHT ['test_the_controllers_hold_the_company_boundary_even_without_the_tenant_middleware']
+T08 grant check dropped: CAUGHT ['test_missing_and_revoked_template_grants_are_refused_and_nothing_changes']
+T09 role-name bypass: CAUGHT ['test_missing_and_revoked_template_grants_are_refused_and_nothing_changes']
+T10 new template takes body company: CAUGHT ['test_a_new_template_belongs_to_the_creators_company_not_to_the_requested_one']
+T11 company-less rows visible: CAUGHT ['test_a_template_without_an_owning_company_is_reachable_by_nobody']
+T12 service apply ignores company: CAUGHT ['test_the_service_refuses_to_apply_a_template_outside_its_company']
+T13 name unique globally: CAUGHT ['test_template_names_are_unique_inside_a_company_only']
+S01 user counts unscoped: CAUGHT ['test_the_security_report_counts_only_the_readers_company']
+S02 event counts unscoped: CAUGHT ['test_the_security_report_counts_only_the_readers_company | test_events_without_a_company_are_not_counted_for_any_company']
+S03 cache shared across companies: CAUGHT ['test_the_security_report_counts_only_the_readers_company']
+S04 exported report unscoped: CAUGHT ['test_the_security_report_counts_only_the_readers_company | test_events_without_a_company_are_not_counted_for_any_company']
+S05 company from query string: CAUGHT ['test_the_security_report_counts_only_the_readers_company | test_the_controllers_hold_the_company_boundary_even_without_the_tenant_middleware']
+S06 company-less reader allowed: CAUGHT ['test_the_controllers_hold_the_company_boundary_even_without_the_tenant_middleware']
+S07 company-less events counted: CAUGHT ['test_events_without_a_company_are_not_counted_for_any_company']
+S08 report counts company-less events: CAUGHT ['test_events_without_a_company_are_not_counted_for_any_company']

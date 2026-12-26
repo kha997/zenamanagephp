@@ -20,6 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RoleBasedAccessControlMiddleware
 {
+    /** Session key: the paths denied since the user was last let through to a page. */
+    private const DENIED_PATHS = 'rbac.denied_paths';
+
     /**
      * Handle an incoming request.
      *
@@ -100,6 +103,7 @@ class RoleBasedAccessControlMiddleware
         // Add access context to request
         $request->attributes->set('required_role_permission', $roleOrPermission);
         $request->attributes->set('access_granted', true);
+        $this->forgetDenials($request);
 
         return $next($request);
     }
@@ -109,10 +113,9 @@ class RoleBasedAccessControlMiddleware
      */
     private function checkAccess($user, string $roleOrPermission, Request $request, ?string $projectParam = null): bool
     {
-        // Super admin has access to everything
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
+        // OWN-2026-024 (O-17h) H3, Owner Gate 2 Option B: no role-name short-circuit. The role named `super_admin` (the company
+        // Owner) is authorized exactly like every other role: by its canonical, revocable grants (User::hasPermission, which
+        // also applies durable revocations and, for platform.* codes, the active Platform Operator ledger).
 
         // Check for specific roles
         if ($this->isRole($roleOrPermission)) {
@@ -291,6 +294,7 @@ class RoleBasedAccessControlMiddleware
 
         $request->attributes->set('required_role_permission', 'rbac:authenticated');
         $request->attributes->set('access_granted', true);
+        $this->forgetDenials($request);
 
         return $next($request);
     }
@@ -298,6 +302,10 @@ class RoleBasedAccessControlMiddleware
     /**
      * Content-negotiated denial response: JSON envelope for API/AJAX callers
      * (unchanged), friendly redirect + flash for plain browser navigation.
+     *
+     * OWN-2026-024 S0.26: going back only works when the user may open the page it goes back to. The start page has nothing
+     * behind it (/login sends a signed-in user there again), and a page denied a second time, with no page opened in between
+     * that asks for a permission, may be part of a circle. Both go to a page that sends nobody on (app.no-access).
      *
      * @param array<string, mixed> $details
      */
@@ -307,7 +315,25 @@ class RoleBasedAccessControlMiddleware
             return ErrorEnvelopeService::error($code, $jsonMessage, $details, $statusCode, $requestId);
         }
 
+        if ($request->isMethodSafe() && $request->hasSession()) {
+            $denied = (array) $request->session()->get(self::DENIED_PATHS, []);
+            if ($request->routeIs('app.today') || in_array($request->path(), $denied, true)) {
+                $request->session()->forget(self::DENIED_PATHS);
+
+                return redirect()->route('app.no-access')->with('error', $webMessage);
+            }
+            $request->session()->put(self::DENIED_PATHS, array_slice([...$denied, $request->path()], -20));
+        }
+
         return redirect()->back()->with('error', $webMessage);
+    }
+
+    /** The user was let through to a page, so what was denied before is no circle. */
+    private function forgetDenials(Request $request): void
+    {
+        if ($request->isMethodSafe() && !$request->expectsJson() && $request->hasSession()) {
+            $request->session()->forget(self::DENIED_PATHS);
+        }
     }
 
     /**

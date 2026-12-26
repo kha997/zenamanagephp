@@ -17,6 +17,12 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Services\ErrorEnvelopeService;
 use App\Services\ZenaAuditLogger;
+use App\Support\DashboardProjectScope;
+use App\Support\ProjectRecordNumber;
+use App\Support\SiteTime;
+use App\Support\TaskCreationAuthority;
+use App\Support\VisibleRecordScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,6 +85,19 @@ class ChangeRequestController extends BaseApiController
     }
 
     /**
+     * OWN-2026-024 S0.30 (Owner decision "Giới hạn"): the change requests of the company whose project the user may see. Every
+     * read and change of an existing one starts here, so any other is answered like a missing one.
+     *
+     * @return Builder<ChangeRequest>
+     */
+    private function visibleChangeRequests(string $tenantId): Builder
+    {
+        return ChangeRequest::query()
+            ->where('tenant_id', $tenantId)
+            ->tap(static fn (Builder $query) => VisibleRecordScope::listChangeRequests($query, Auth::user()));
+    }
+
+    /**
      * Display a listing of change requests.
      */
     public function index(Request $request): JsonResponse
@@ -101,8 +120,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $query = ChangeRequest::with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name']);
-            $query->where('tenant_id', $tenantId);
+            $query = $this->visibleChangeRequests($tenantId)->with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name']);
 
             // Filter by project if specified
             if ($request->has('project_id')) {
@@ -167,7 +185,10 @@ class ChangeRequestController extends BaseApiController
                 'project_id' => [
                     'required',
                     'string',
-                    Rule::exists('projects', 'id')->where('tenant_id', $tenantId),
+                    // OWN-2026-024 S0.30: a project the user may see; any other reads like a missing one.
+                    Rule::exists('projects', 'id')
+                        ->where('tenant_id', $tenantId)
+                        ->where(static fn (\Illuminate\Database\Query\Builder $query) => $query->whereIn('id', DashboardProjectScope::idsFor($user))),
                 ],
                 'title' => 'required|string|max:255',
                 'description' => 'required|string',
@@ -184,7 +205,7 @@ class ChangeRequestController extends BaseApiController
                 return $this->validationError($validator->errors());
             }
 
-            $changeRequest = ChangeRequest::create([
+            $changeRequest = ProjectRecordNumber::changeRequest((string) $request->input('project_id'), static fn (string $number): ChangeRequest => ChangeRequest::create([
                 'tenant_id' => $tenantId,
                 'project_id' => $request->input('project_id'),
                 'title' => $request->input('title'),
@@ -199,8 +220,8 @@ class ChangeRequestController extends BaseApiController
                 'status' => 'draft',
                 'requested_at' => now(),
                 'requested_by' => $user->id,
-                'change_number' => $this->generateChangeRequestNumber($request->input('project_id'), $tenantId),
-            ]);
+                'change_number' => $number,
+            ]));
 
             $changeRequest->load(['project:id,name', 'requestedBy:id,name']);
 
@@ -233,8 +254,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name'])
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)->with(['project:id,name', 'requestedBy:id,name', 'approvedBy:id,name'])
                 ->whereKey($id)
                 ->first();
 
@@ -271,8 +291,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -356,8 +375,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -422,8 +440,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -482,8 +499,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -545,8 +561,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -585,8 +600,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -656,8 +670,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -776,8 +789,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -848,6 +860,13 @@ class ChangeRequestController extends BaseApiController
                 return $this->unauthorized('Authentication required');
             }
 
+            // CB-4 (task-creation entry point): apply creates the canonical "CR delta" task, so the canonical
+            // change-request.apply grant is required here, independent of the route middleware's `super_admin` short-circuit.
+            // O-17i (Owner, 2026-11-24): the full task-creation contract is also enforced below, once the project is known.
+            if (!$user instanceof \App\Models\User || !$user->hasPermission('change-request.apply')) {
+                return $this->forbidden('Bạn không có quyền thực hiện thao tác này.');
+            }
+
             $tenantId = $this->tenantId($request);
             if ($tenantId === '') {
                 return ErrorEnvelopeService::error(
@@ -859,13 +878,27 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
             if (!$changeRequest) {
                 return $this->notFound('Change request not found');
+            }
+
+            // O-17i: apply creates a task in the change request's project, so the actor must also satisfy the task-creation
+            // contract (same tenant, canonical task.create, project PM or active participant). No role-name exception.
+            $crProject = Project::query()
+                ->where('tenant_id', $tenantId)
+                ->whereKey((string) $changeRequest->project_id)
+                ->first();
+            $denial = $crProject === null
+                ? TaskCreationAuthority::DENY_TENANT
+                : TaskCreationAuthority::denialReason($user, $crProject);
+            if ($denial !== null) {
+                TaskCreationAuthority::logDenial($user, $crProject, $denial, 'change-request.apply');
+
+                return $this->forbidden('Bạn không có quyền thực hiện thao tác này.');
             }
 
             if ($changeRequest->status !== 'approved') {
@@ -890,6 +923,8 @@ class ChangeRequestController extends BaseApiController
             ]);
 
             $task = $this->createCanonicalTaskDelta($changeRequest, (string) $user->id);
+            // O-17 Gate 6: the derived task is audited inside the same transaction as its creation.
+            TaskCreationAuthority::audit($user, $task, 'change-request.apply');
             $this->createTaskLinkBack($changeRequest, $task);
             $this->createBaselineSnapshot($changeRequest, (string) $user->id);
 
@@ -965,8 +1000,7 @@ class ChangeRequestController extends BaseApiController
                 );
             }
 
-            $changeRequest = ChangeRequest::query()
-                ->where('tenant_id', $tenantId)
+            $changeRequest = $this->visibleChangeRequests($tenantId)
                 ->whereKey($id)
                 ->first();
 
@@ -997,28 +1031,6 @@ class ChangeRequestController extends BaseApiController
         } catch (\Exception $e) {
             return $this->serverError('Failed to retrieve impact analysis: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * Generate unique change request number.
-     */
-    private function generateChangeRequestNumber(string $projectId, string $tenantId): string
-    {
-        $project = Project::query()
-            ->where('tenant_id', $tenantId)
-            ->whereKey($projectId)
-            ->first();
-        $projectCode = $project ? strtoupper(substr($project->name, 0, 3)) : 'PRJ';
-
-        $lastChangeRequest = ChangeRequest::where('tenant_id', $tenantId)
-            ->where('project_id', $projectId)
-            ->orderBy('created_at', 'desc')
-            ->first();
-
-        $sequence = $lastChangeRequest ? (int) substr($lastChangeRequest->change_number, -4) + 1 : 1;
-        $sequenceString = (string) $sequence;
-
-        return $projectCode . '-CR-' . str_pad($sequenceString, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -1105,8 +1117,8 @@ class ChangeRequestController extends BaseApiController
                 ?? 'Canonical delta task created from applied change request.',
             'status' => Task::STATUS_PENDING,
             'priority' => $this->normalizeTaskPriority((string) $changeRequest->priority),
-            'start_date' => now()->toDateString(),
-            'end_date' => $approvedDays > 0 ? now()->addDays($approvedDays)->toDateString() : now()->toDateString(),
+            'start_date' => SiteTime::today()->toDateString(),
+            'end_date' => $approvedDays > 0 ? SiteTime::today()->addDays($approvedDays)->toDateString() : SiteTime::today()->toDateString(),
         ]);
 
         if ($changeRequest->task_id !== $task->id) {
@@ -1139,9 +1151,9 @@ class ChangeRequestController extends BaseApiController
             ->max('version');
 
         $approvedDays = (int) ($changeRequest->approved_schedule_days ?? $changeRequest->impact_days ?? 0);
-        $startDate = $project?->start_date?->toDateString() ?? now()->toDateString();
+        $startDate = $project?->start_date?->toDateString() ?? SiteTime::today()->toDateString();
         $endDate = $project?->end_date?->copy()?->addDays($approvedDays)->toDateString()
-            ?? now()->addDays(max($approvedDays, 1))->toDateString();
+            ?? SiteTime::today()->addDays(max($approvedDays, 1))->toDateString();
         $cost = (float) ($changeRequest->approved_cost ?? $changeRequest->impact_cost ?? 0);
 
         $baseline = Baseline::create([
@@ -1228,6 +1240,8 @@ class ChangeRequestController extends BaseApiController
             ->where('project_id', (string) $changeRequest->project_id)
             ->where('linked_entity_type', Document::ENTITY_TYPE_CR)
             ->where('linked_entity_id', (string) $changeRequest->id)
+            // OWN-2026-024 S0.23: only the documents the user may open (VisibleRecordScope).
+            ->tap(static fn (\Illuminate\Database\Eloquent\Builder $visible) => \App\Support\VisibleRecordScope::listLinkedDocuments($visible, Auth::user()))
             ->get(['id', 'project_id', 'title', 'linked_entity_type', 'linked_entity_id', 'status', 'document_type'])
             ->map(fn (Document $document): array => [
                 'id' => (string) $document->id,

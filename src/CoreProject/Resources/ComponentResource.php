@@ -57,7 +57,8 @@ class ComponentResource extends BaseApiResource
      */
     private function hasChildren(): bool
     {
-        return $this->childComponents()->exists();
+        // OWN-2026-024 CMP-1: only children inside the same project count.
+        return $this->childComponents()->where('project_id', $this->project_id)->exists();
     }
     
     /**

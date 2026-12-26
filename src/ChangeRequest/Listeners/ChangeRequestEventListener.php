@@ -2,6 +2,7 @@
 
 namespace Src\ChangeRequest\Listeners;
 
+use App\Support\SiteTime;
 use Src\Foundation\Helpers\AuthHelper;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -25,7 +26,6 @@ use Src\CoreProject\Models\Project;
 use Src\CoreProject\Models\Task;
 use Src\InteractionLogs\Services\InteractionLogService;
 use App\Models\User;
-use Carbon\Carbon;
 
 /**
  * Event Listener cho các sự kiện của Change Request
@@ -627,8 +627,8 @@ class ChangeRequestEventListener
                 'description' => "Review and approve/reject Change Request: {$changeRequest->title}",
                 'status' => Task::STATUS_PENDING,
                 'priority' => Task::PRIORITY_MEDIUM, // Thay từ PRIORITY_NORMAL
-                'start_date' => now(),
-                'end_date' => now()->addDays(7),
+                'start_date' => SiteTime::today(),
+                'end_date' => SiteTime::today()->addDays(7),
                 'tags' => ['approval', 'change-request'],
                 'visibility' => 'internal'
             ]);
@@ -663,8 +663,8 @@ class ChangeRequestEventListener
             'description' => "Reminder: Change Request approval deadline approaching",
             'status' => Task::STATUS_PENDING,
             'priority' => Task::PRIORITY_NORMAL,
-            'start_date' => now()->addDays($days - 1),
-            'end_date' => now()->addDays($days),
+            'start_date' => SiteTime::today()->addDays($days - 1),
+            'end_date' => SiteTime::today()->addDays($days),
             'tags' => ['reminder', 'deadline', 'change-request'],
             'visibility' => 'internal'
         ]);

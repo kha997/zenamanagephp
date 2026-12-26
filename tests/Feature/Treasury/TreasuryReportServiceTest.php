@@ -23,6 +23,7 @@ use App\Services\Treasury\TreasuryRouteService;
 use App\Services\Treasury\TreasuryTimelineService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -295,6 +296,34 @@ class TreasuryReportServiceTest extends TestCase
         $this->assertContains('Nhà đầu tư A trả 7.000.000 ₫ vào ví Bank — đã đảo', $september);
         $this->assertContains('Đảo tiền nhận 7.000.000 ₫: Khai nhầm', $september);
         $this->assertStringNotContainsString('999 ₫', implode(' ', $september));
+    }
+
+    public function test_days_of_recorded_moments_are_the_days_at_the_site(): void
+    {
+        // OWN-2026-024 S0.34: 18:30 UTC on 31 October is 01:30 on 1 November at the site.
+        $moment = '2026-10-31 18:30:00';
+        DB::table('treasury_financial_documents')->where('id', $this->advance->id)->update(['posted_at' => $moment]);
+        foreach (['treasury_advance_settlements' => 'created_at', 'treasury_expense_approvals' => 'created_at', 'treasury_ledger_entries' => 'posted_at', 'treasury_payment_routes' => 'created_at'] as $table => $column) {
+            DB::table($table)->update([$column => $moment]);
+        }
+
+        $timeline = app(TreasuryTimelineService::class);
+        $settlement = 'Quyết toán 2.000.000 ₫ tạm ứng của Kỹ sư Z bằng chi phí';
+        $this->assertSame('2026-11-01', collect($timeline->month($this->project, '2026-11'))->firstWhere('sentence', $settlement)['at']);
+        $october = $timeline->month($this->project, '2026-10');
+        $this->assertNotContains($settlement, array_column($october, 'sentence'));
+        $this->assertSame('2026-10-07', collect($october)->firstWhere('sentence', 'Ví Bank tạm ứng 5.000.000 ₫ cho Kỹ sư Z (đã duyệt)')['at'], 'a typed date stays');
+
+        $reports = app(Reports::class);
+        $this->assertSame('2026-11-01', $reports->report($this->project, 'self_approved')['rows'][0][0]);
+        $this->assertSame('2026-11-01', collect($reports->report($this->project, 'wallets')['rows'])->firstWhere(0, 'Bank')[7]);
+
+        // Seen half an hour after the payment: paid "tomorrow" by the UTC day, but never a negative age.
+        Carbon::setTestNow('2026-10-31 19:00:00');
+        $row = app(TreasuryAdvanceService::class)->ageing($this->project)['rows'][0];
+        $this->assertSame(['2026-11-01', 0, false], [$row['posted_on'], $row['days'], $row['overdue']]);
+        Carbon::setTestNow('2026-11-11 05:00:00');
+        $this->assertSame(10, app(TreasuryAdvanceService::class)->ageing($this->project)['rows'][0]['days']);
     }
 
     public function test_overview_has_one_row_per_project(): void

@@ -52,7 +52,7 @@
             <div class="rounded border border-red-200 bg-red-50 p-4">
                 <div class="mb-2 font-semibold text-red-700">Đang vướng</div>
                 <p class="mb-2 text-sm text-red-800">{{ $item->blocker_note }}</p>
-                <p class="mb-3 text-xs text-red-500">Ghi nhận lúc {{ optional($item->blocked_at)->format('d/m/Y H:i') }}</p>
+                <p class="mb-3 text-xs text-red-500">Ghi nhận lúc {{ \App\Support\SiteTime::format($item->blocked_at, 'd/m/Y H:i') }}</p>
                 <form method="POST" action="{{ route('operator.design-items.unblock', $item->id) }}">
                     @csrf
                     <button type="submit" class="inline-flex items-center rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">Gỡ vướng</button>
@@ -84,10 +84,10 @@
                     <li class="border-l-2 border-slate-200 pl-3">
                         <div class="text-sm font-medium">
                             Sửa lần {{ $revision->revision_no }}
-                            — yêu cầu {{ $revision->requested_at->format('d/m/Y') }}
+                            — yêu cầu {{ \App\Support\SiteTime::format($revision->requested_at, 'd/m/Y') }}
                             @if ($revision->requester) bởi {{ $revision->requester->name }} @endif
                             @if ($revision->resolved_at)
-                                <span class="text-emerald-600">· đã xử lý {{ $revision->resolved_at->format('d/m/Y') }}</span>
+                                <span class="text-emerald-600">· đã xử lý {{ \App\Support\SiteTime::format($revision->resolved_at, 'd/m/Y') }}</span>
                             @else
                                 <span class="text-amber-600">· đang xử lý</span>
                             @endif
@@ -144,7 +144,7 @@
         @else
             <ul class="mt-3 space-y-1">
                 @foreach ($versions as $version)
-                    <li class="text-sm">Version {{ $version->version_number }} — {{ $version->creator?->name ?? '—' }} · {{ optional($version->created_at)->format('d/m/Y H:i') }}</li>
+                    <li class="text-sm">Version {{ $version->version_number }} — {{ $version->creator?->name ?? '—' }} · {{ \App\Support\SiteTime::format($version->created_at, 'd/m/Y H:i') }}</li>
                 @endforeach
             </ul>
         @endif
@@ -158,7 +158,7 @@
                 @foreach ($events as $event)
                     <li class="text-sm">
                         <span class="font-medium text-slate-900">{{ $event->event_key }}</span>
-                        <span class="text-slate-500">— {{ $event->actor?->name ?? 'Hệ thống' }} · {{ optional($event->occurred_at)->format('d/m/Y H:i') }}</span>
+                        <span class="text-slate-500">— {{ $event->actor?->name ?? 'Hệ thống' }} · {{ \App\Support\SiteTime::format($event->occurred_at, 'd/m/Y H:i') }}</span>
                         @if (($event->payload['from'] ?? null) && ($event->payload['to'] ?? null))
                             <span class="text-slate-500">({{ $statusLabels[$event->payload['from']] ?? $event->payload['from'] }} → {{ $statusLabels[$event->payload['to']] ?? $event->payload['to'] }})</span>
                         @endif

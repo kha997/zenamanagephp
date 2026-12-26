@@ -14,6 +14,7 @@ use App\Models\Treasury\TreasuryPaymentRoute as Route;
 use App\Models\Treasury\TreasuryPaymentRouteLeg as Leg;
 use App\Models\Treasury\TreasuryWallet;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -291,7 +292,7 @@ class TreasuryRouteService
         if ($occurredAt === null) {
             throw new TreasuryRuleViolation('Ngày của chặng không hợp lệ.', 'occurred_at');
         }
-        if ($occurredAt->greaterThan(Carbon::today())) {
+        if ($occurredAt->greaterThan(SiteTime::today())) {
             throw new TreasuryRuleViolation('Ngày của chặng không được ở tương lai.', 'occurred_at');
         }
         $amount = TreasuryBalanceService::toCents((string) $data['amount']);
@@ -377,7 +378,7 @@ class TreasuryRouteService
 
         return DB::transaction(function () use ($actor, $leg, $route, $document, $to, $reason, $project): Leg {
             // GAP-107 L-1: no posting dated inside a locked period (project row locked first).
-            app(TreasuryPeriodLockService::class)->requireOpen($project, \Illuminate\Support\Carbon::today());
+            app(TreasuryPeriodLockService::class)->requireOpen($project, SiteTime::today());
             $this->posting->lockWallet($to);
             if ($route->linked_contract_payment_id !== null) {
                 // Class 1 before 4, as every Case A write (a reversal is a correction: no paid check).

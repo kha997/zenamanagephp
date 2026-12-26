@@ -14,6 +14,7 @@ use App\Models\Treasury\TreasuryReconciliation as Reconciliation;
 use App\Models\Treasury\TreasuryReconciliationEntry as RecEntry;
 use App\Models\Treasury\TreasuryWallet;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -68,7 +69,7 @@ class TreasuryReconciliationService
         if ($date === null) {
             throw new TreasuryRuleViolation('Ngày đối soát không hợp lệ.', 'reconciled_at');
         }
-        if ($date->greaterThan(Carbon::today())) {
+        if ($date->greaterThan(SiteTime::today())) {
             throw new TreasuryRuleViolation('Ngày đối soát không được ở tương lai.', 'reconciled_at');
         }
         $ids = array_values(array_unique(array_map('strval', $data['ledger_entry_ids'])));

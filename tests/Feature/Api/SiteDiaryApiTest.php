@@ -26,6 +26,8 @@ class SiteDiaryApiTest extends TestCase
 
     private User $userB;
 
+    // OWN-2026-024 S0.12: creating a diary through the API needs a project the user can see, so each company's user is the PM
+    // of that company's projects and holds project.view.
     protected function setUp(): void
     {
         parent::setUp();
@@ -35,8 +37,8 @@ class SiteDiaryApiTest extends TestCase
         $this->tenantA = Tenant::factory()->create();
         $this->tenantB = Tenant::factory()->create();
 
-        $this->userA = $this->createTenantUser($this->tenantA, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve']);
-        $this->userB = $this->createTenantUser($this->tenantB, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve']);
+        $this->userA = $this->createTenantUser($this->tenantA, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve', 'project.view']);
+        $this->userB = $this->createTenantUser($this->tenantB, [], ['admin'], ['site_diary.view', 'site_diary.create', 'site_diary.approve', 'project.view']);
     }
 
     public function test_index_is_tenant_scoped(): void
@@ -128,7 +130,7 @@ class SiteDiaryApiTest extends TestCase
     public function test_submit_and_approve_workflow(): void
     {
         $project = $this->createProject($this->tenantA);
-        $diary = $this->createDiary($this->tenantA, $project, $this->userA, '2026-07-08');
+        $diary = $this->createDiary($this->tenantA, $project, $this->writer(), '2026-07-08');
 
         $submit = $this->postJson($this->route('submit', ['id' => (string) $diary->id]), [], $this->headersFor($this->userA));
         $submit->assertOk()->assertJsonPath('data.status', 'submitted');
@@ -144,7 +146,7 @@ class SiteDiaryApiTest extends TestCase
     public function test_approve_requires_submitted_status(): void
     {
         $project = $this->createProject($this->tenantA);
-        $diary = $this->createDiary($this->tenantA, $project, $this->userA, '2026-07-08');
+        $diary = $this->createDiary($this->tenantA, $project, $this->writer(), '2026-07-08');
 
         $this->postJson($this->route('approve', ['id' => (string) $diary->id]), [], $this->headersFor($this->userA))
             ->assertStatus(422);
@@ -178,10 +180,17 @@ class SiteDiaryApiTest extends TestCase
             ->assertStatus(403);
     }
 
+    /** S0.18: nobody approves a diary it wrote, so a diary userA approves is written by someone else. */
+    private function writer(): User
+    {
+        return $this->createTenantUser($this->tenantA, [], ['member'], ['site_diary.create']);
+    }
+
     private function createProject(Tenant $tenant): Project
     {
         return Project::factory()->create([
             'tenant_id' => (string) $tenant->id,
+            'pm_id' => (string) ((string) $tenant->id === (string) $this->tenantA->id ? $this->userA->id : $this->userB->id),
         ]);
     }
 

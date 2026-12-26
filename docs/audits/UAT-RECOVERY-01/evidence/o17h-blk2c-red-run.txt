@@ -1,0 +1,20 @@
+# OWN-2026-024 BLK-2 closure — RED run of test 09k against the pre-closure runtime (2026-12-02)
+# runtime files restored from ~/zenamanage-backups/2026-12-02-own024-preblk2closure, then put back and checksum-verified:
+#   36f8d5c8fc866e3b08aa03ca354470211903333e  app/Http/Middleware/TenantIsolationMiddleware.php
+#   aaab929ef5f7a937eb3bcbbb36d1812c26f15392  app/Http/Controllers/Api/ExportController.php
+#   097a658fd4eef790be512f602e49a1db71e29b75  app/Http/Controllers/Api/BulkOperationsController.php
+#   517457c04e0ed47a7dedf81243afbaa215faa5f2  app/Services/ImportExportService.php
+#   4289b8e0b8df97e93a6551347a3d9cf68b0b06a2  app/Support/BulkExportFiles.php
+# (first 13-test version of 09k; later tests were added after mutation testing)
+1) Tests\Feature\Recovery\UatRecovery09kBlk2ExportDownloadClosureTest::test_a_symlinked_file_or_company_folder_is_refused_over_http
+Failed asserting that 200 is identical to 404.
+2) Tests\Feature\Recovery\UatRecovery09kBlk2ExportDownloadClosureTest::test_the_bulk_export_download_url_serves_exactly_the_written_file_and_hides_server_paths
+Failed asserting that 500 is identical to 200.
+3) Tests\Feature\Recovery\UatRecovery09kBlk2ExportDownloadClosureTest::test_bulk_exports_contain_only_the_callers_company_whatever_the_filters_say
+Failed asserting that 500 is identical to 200.
+4) Tests\Feature\Recovery\UatRecovery09kBlk2ExportDownloadClosureTest::test_two_exports_in_the_same_second_do_not_overwrite_each_other
+Failed asserting that two strings are not identical.
+5) Tests\Feature\Recovery\UatRecovery09kBlk2ExportDownloadClosureTest::test_the_export_company_is_the_authenticated_users_never_a_header
+Failed asserting that 200 is not identical to 200.
+FAILURES!
+Tests: 13, Assertions: 95, Failures: 5.

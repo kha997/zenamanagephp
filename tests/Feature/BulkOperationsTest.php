@@ -76,6 +76,9 @@ class BulkOperationsTest extends TestCase
             'created_by' => $this->user->id,
         ]);
 
+        // OWN-2026-024 BLK-1: bulk operations act only for an authenticated user, inside that user's company.
+        $this->actingAs($this->user);
+
         // Mock BulkOperationsService
         $this->bulkService = $this->app->make(BulkOperationsService::class);
     }
@@ -228,6 +231,16 @@ class BulkOperationsTest extends TestCase
             ],
         ];
 
+        // OWN-2026-024 L-1 (owner: "sửa OBS-1 và L-1 ngay"): a bulk create now needs the canonical, revocable project.create, as
+        // the single create endpoint does. This factory user holds no permission, so first pin that it is refused and nothing is
+        // written; then give it exactly project.create and check the original behaviour unchanged.
+        $refused = $this->bulkService->bulkCreateProjects($projectData, $this->tenant->id);
+        $this->assertSame(0, $refused['success']);
+        $this->assertSame(3, $refused['failed']);
+        $this->assertFalse(Project::query()->where('code', 'PROJ001')->exists());
+
+        $this->grantProjectCreate($this->user);
+
         $results = $this->bulkService->bulkCreateProjects($projectData, $this->tenant->id);
 
         $this->assertEquals(3, $results['success']);
@@ -273,6 +286,9 @@ class BulkOperationsTest extends TestCase
             ],
         ];
 
+        // O-17 / CB-3 fixture (UAT-RECOVERY 06): bulk creation now requires an authenticated actor holding the canonical
+        // task.create grant who is the project's PM (or an active participant). Assertions below are unchanged.
+        $this->grantTaskCreateAsProjectManager();
         $results = $this->bulkService->bulkCreateTasks($taskData, $this->project->id, $this->tenant->id);
 
         $this->assertEquals(3, $results['success']);
@@ -299,6 +315,7 @@ class BulkOperationsTest extends TestCase
     public function test_can_bulk_update_task_status(): void
     {
         // Tạo tasks để update
+        $this->actingAs($this->user); // S4b/O-13 fixture: bulk status is authorised per task
         $tasks = [];
         for ($i = 1; $i <= 3; $i++) {
             $tasks[] = Task::create([
@@ -309,6 +326,7 @@ class BulkOperationsTest extends TestCase
                 'tenant_id' => $this->tenant->id,
                 'project_id' => $this->project->id,
                 'assigned_to' => $this->user->id,
+                'assignee_id' => $this->user->id, // S4b/O-13 fixture: acting user is the assignee
                 'created_by' => $this->user->id,
             ]);
         }
@@ -567,5 +585,37 @@ class BulkOperationsTest extends TestCase
         $error = $results['errors'][0];
         $this->assertArrayHasKey('index', $error);
         $this->assertArrayHasKey('error', $error);
+    }
+
+    /** O-17 fixture: acting user holds task.create (test-owned role) and is pm_id of the test project. */
+    private function grantTaskCreateAsProjectManager(): void
+    {
+        $permissionId = \Illuminate\Support\Facades\DB::table('permissions')->where('code', 'task.create')->value('id');
+        if ($permissionId === null) {
+            $permissionId = (string) \Illuminate\Support\Str::ulid();
+            \Illuminate\Support\Facades\DB::table('permissions')->insert(['id' => $permissionId, 'code' => 'task.create', 'name' => 'task.create', 'module' => 'task', 'action' => 'create', 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $roleId = (string) \Illuminate\Support\Str::ulid();
+        \Illuminate\Support\Facades\DB::table('roles')->insert(['id' => $roleId, 'name' => 'O17 bulk fixture ' . $roleId, 'scope' => 'system', 'allow_override' => 0, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('role_permissions')->insert(['role_id' => $roleId, 'permission_id' => $permissionId, 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('user_roles')->insert(['user_id' => $this->user->id, 'role_id' => $roleId, 'created_at' => now(), 'updated_at' => now()]);
+        $this->project->forceFill(['pm_id' => $this->user->id])->save();
+        $this->actingAs($this->user);
+    }
+
+    /** OWN-2026-024 L-1: an explicit, test-only grant of exactly project.create to the acting user. */
+    private function grantProjectCreate(User $user): void
+    {
+        $permission = \App\Models\Permission::firstOrCreate(
+            ['code' => 'project.create'],
+            ['name' => 'project.create', 'module' => 'project', 'action' => 'create', 'description' => 'Bulk test grant project.create'],
+        );
+        $role = \Src\RBAC\Models\Role::firstOrCreate(
+            ['name' => 'bulk-test-project-create'],
+            ['scope' => \Src\RBAC\Models\Role::SCOPE_SYSTEM, 'is_active' => true],
+        );
+        $role->permissions()->syncWithoutDetaching($permission->id);
+        $user->roles()->syncWithoutDetaching($role->id);
+        Cache::flush();
     }
 }

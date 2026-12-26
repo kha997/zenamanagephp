@@ -14,6 +14,7 @@ use App\Models\Treasury\TreasuryFinancialParty;
 use App\Models\Treasury\TreasuryLedgerEntry as Entry;
 use App\Models\Treasury\TreasuryWallet;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -227,7 +228,7 @@ class TreasuryExpenseService
             'source_wallet_id' => (string) $rejected->source_wallet_id,
             'destination_party_id' => (string) $rejected->destination_party_id,
             'amount' => (string) $rejected->amount,
-            'transaction_date' => $rejected->transaction_date?->toDateString() ?? now()->toDateString(),
+            'transaction_date' => $rejected->transaction_date?->toDateString() ?? SiteTime::today()->toDateString(),
             'reference' => $rejected->reference,
             'description' => $rejected->description,
             'boq_line_item_id' => $rejected->boq_line_item_id,
@@ -447,7 +448,7 @@ class TreasuryExpenseService
             $contractExpense = ContractExpense::query()->create([
                 'tenant_id' => (string) $project->tenant_id,
                 'contract_id' => (string) $new['contract_id'],
-                'expense_date' => $expense->transaction_date?->toDateString() ?? now()->toDateString(),
+                'expense_date' => $expense->transaction_date?->toDateString() ?? SiteTime::today()->toDateString(),
                 'amount' => (string) $new['amount'],
                 'category' => (string) $new['category'],
                 'description' => (string) $new['description'],

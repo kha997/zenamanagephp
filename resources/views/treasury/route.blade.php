@@ -112,7 +112,7 @@
                     </div>
                     <div class="operator-field">
                         <label for="l_date">Ngày <span class="text-rose-600">*</span></label>
-                        <input id="l_date" name="occurred_at" type="date" class="operator-input" value="{{ old('occurred_at', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required>
+                        <input id="l_date" name="occurred_at" type="date" class="operator-input" value="{{ old('occurred_at', \App\Support\SiteTime::today()->toDateString()) }}" max="{{ \App\Support\SiteTime::today()->toDateString() }}" required>
                     </div>
                 </div>
                 <button type="submit" class="operator-button operator-button-primary">Ghi chặng</button>

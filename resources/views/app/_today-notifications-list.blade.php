@@ -6,7 +6,7 @@
             @else
                 <span class="font-medium">{{ $notification->title }}</span>
             @endif
-            <span class="text-slate-500"> — {{ $notification->createdAt->format('d/m/Y H:i') }}</span>
+            <span class="text-slate-500"> — {{ \App\Support\SiteTime::format($notification->createdAt, 'd/m/Y H:i') }}</span>
         </li>
     @endforeach
 </ul>

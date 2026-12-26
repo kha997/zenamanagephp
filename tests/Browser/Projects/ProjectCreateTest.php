@@ -49,7 +49,14 @@ class ProjectCreateTest extends DuskTestCase
             ['code' => 'project.create'],
             ['name' => 'project.create', 'module' => 'project', 'action' => 'create']
         );
-        $role->permissions()->sync([$permission->id]);
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): the Projects page /app/projects, where both the cancel and the submit flow land,
+        // needs project.view. Without it the gate sends the browser back and waitForLocation('/app/projects') times out
+        // (Button Test Suite on 0c7d3151d). A user who creates projects holds project.view in every canonical role.
+        $viewPermission = Permission::firstOrCreate(
+            ['code' => 'project.view'],
+            ['name' => 'project.view', 'module' => 'project', 'action' => 'view']
+        );
+        $role->permissions()->sync([$permission->id, $viewPermission->id]);
         UserRole::create(['user_id' => (string) $this->user->id, 'role_id' => (string) $role->id]);
     }
 

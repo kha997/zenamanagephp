@@ -57,7 +57,7 @@
                         <td class="text-sm text-slate-600">{{ $document->project?->name ?? '—' }}</td>
                         <td><x-ui.status-badge :status="$document->status ?? 'pending'" /></td>
                         <td class="text-sm text-slate-600">{{ $document->uploader?->name ?? '—' }}</td>
-                        <td class="text-sm text-slate-600">{{ optional($document->created_at)->format('d/m/Y H:i') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($document->created_at, 'd/m/Y H:i') }}</td>
                         <td>
                             @if ($document->status === 'draft' && $document->getRawOriginal('lifecycle_status') !== null && $document->getRawOriginal('approval_status') !== null)
                                 <form method="POST" action="{{ route('app.documents.workflow.submit', ['document' => $document->id]) }}">

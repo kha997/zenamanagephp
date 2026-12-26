@@ -29,7 +29,7 @@
                             @if ($published)<span class="rounded bg-emerald-100 px-1 text-xs text-emerald-800">Đã phát hành</span>@endif
                             @if ($hasDraft)<span class="rounded bg-amber-100 px-1 text-xs text-amber-800">Có bản nháp</span>@endif
                         </td>
-                        <td class="text-sm">{{ $published ? $published->semver . ' · ' . $published->published_at?->format('d/m/Y') : '—' }}</td>
+                        <td class="text-sm">{{ $published ? $published->semver . ' · ' . \App\Support\SiteTime::format($published->published_at, 'd/m/Y') : '—' }}</td>
                         <td class="text-right">
                             @if ($canEdit)
                                 <a href="{{ route('app.work-templates.edit', $template->id) }}" class="operator-link text-sm">Soạn</a>

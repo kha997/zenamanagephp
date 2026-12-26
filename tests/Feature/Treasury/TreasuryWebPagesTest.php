@@ -156,6 +156,7 @@ class TreasuryWebPagesTest extends TestCase
         $accountant->roles()->first()?->permissions()->syncWithoutDetaching(
             \App\Models\Permission::query()->whereIn('code', ['project.view', 'project.read'])->pluck('id')->all()
         );
+        $this->addMember($project, $accountant); // OWN-2026-024 S0.29: the project page opens for who takes part
 
         $this->actingAs($accountant)->get(route('app.projects.show', $project->id), $this->headers)
             ->assertOk()

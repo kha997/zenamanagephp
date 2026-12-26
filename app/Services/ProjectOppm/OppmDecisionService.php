@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Project;
 use App\Models\ProjectOppm\OppmDecision;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -94,7 +95,7 @@ class OppmDecisionService
      */
     public function forPage(Project $project, ?Carbon $today = null): array
     {
-        $today = ($today ?? Carbon::now())->copy()->startOfDay();
+        $today = ($today ?? SiteTime::today())->copy()->startOfDay();
         $base = DB::table('oppm_decisions')
             ->where('oppm_decisions.tenant_id', (string) $project->tenant_id)
             ->where('oppm_decisions.project_id', (string) $project->id)

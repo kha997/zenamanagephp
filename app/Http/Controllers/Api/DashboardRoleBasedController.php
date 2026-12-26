@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Exceptions\Dashboard\ForbiddenDashboardProject;
 use App\Exceptions\Dashboard\UnsupportedDashboardRole;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\DashboardRoleBasedService;
 use App\Services\ErrorEnvelopeService;
+use App\Support\DashboardProjectScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -414,24 +416,9 @@ class DashboardRoleBasedController extends Controller
 
             $query = \App\Models\Project::where('tenant_id', $user->tenant_id);
 
-            // Role-based project access
-            switch ($user->role) {
-                case 'system_admin':
-                    // System admin sees all projects
-                    break;
-
-                case 'project_manager':
-                case 'design_lead':
-                case 'site_engineer':
-                case 'qc_inspector':
-                case 'client_rep':
-                case 'subcontractor_lead':
-                    // Other roles see only assigned projects
-                    $query->whereHas('projectUsers', function ($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    });
-                    break;
-            }
+            // OWN-2026-024 DASH-1: only projects the user may see; users.role grants nothing.
+            /** @var User $user */
+            $query->whereIn('id', DashboardProjectScope::ids($user));
 
             $projects = $query->select(['id', 'name', 'status', 'progress_percentage', 'budget', 'start_date', 'end_date'])
                 ->orderBy('name')
@@ -599,15 +586,9 @@ class DashboardRoleBasedController extends Controller
                 ], 404);
             }
 
-            $hasAccess = $project->projectUsers()
-                ->where('user_id', $user->id)
-                ->exists();
-
-            $allowedRoles = ['super_admin', 'admin', 'system_admin', 'project_manager'];
-
-            if (!$hasAccess && in_array($user->role, $allowedRoles, true)) {
-                $hasAccess = true;
-            }
+            // OWN-2026-024 DASH-1: canonical permission and project relationship, never users.role.
+            /** @var User $user */
+            $hasAccess = DashboardProjectScope::allows($user, (string) $project->id);
 
             if (!$hasAccess) {
                 return response()->json([

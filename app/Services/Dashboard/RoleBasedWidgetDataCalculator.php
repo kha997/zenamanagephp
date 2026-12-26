@@ -8,6 +8,8 @@ use App\Models\QcInspection;
 use App\Models\Rfi;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\DashboardProjectScope;
+use App\Support\SiteTime;
 use Illuminate\Support\Collection;
 
 final class RoleBasedWidgetDataCalculator
@@ -17,10 +19,9 @@ final class RoleBasedWidgetDataCalculator
     {
         $role = (string) $user->getAttribute('role');
         $query = Project::query()->where('tenant_id', $user->tenant_id);
+        $query->whereIn('id', DashboardProjectScope::ids($user));
         if ($projectId) {
             $query->whereKey($projectId);
-        } elseif ($role !== 'system_admin') {
-            $query->whereHas('projectUsers', fn ($q) => $q->where('user_id', $user->id));
         }
 
         $projects = $query->get();
@@ -46,7 +47,7 @@ final class RoleBasedWidgetDataCalculator
         } elseif ($role === 'site_engineer') {
             $overview['daily_inspections'] = QcInspection::query()
                 ->whereHas('qcPlan', fn ($query) => $query->whereIn('project_id', $projects->pluck('id')))
-                ->whereDate('inspection_date', today())->count();
+                ->whereDate('inspection_date', SiteTime::today())->count();
         } elseif ($role === 'qc_inspector') {
             $overview['pending_ncrs'] = Ncr::query()->whereIn('project_id', $projects->pluck('id'))
                 ->where('status', 'open')->count();
@@ -60,12 +61,11 @@ final class RoleBasedWidgetDataCalculator
     {
         $role = (string) $user->getAttribute('role');
         $query = Task::query()->where('tenant_id', $user->tenant_id);
+        $query->whereIn('project_id', DashboardProjectScope::ids($user));
         if ($projectId) {
             $query->where('project_id', $projectId);
         }
-        if ($role === 'project_manager') {
-            $query->whereHas('project.projectUsers', fn ($q) => $q->where('user_id', $user->id));
-        } elseif ($role === 'site_engineer') {
+        if ($role === 'site_engineer') {
             $query->where('assigned_to', $user->id);
         } elseif ($role === 'design_lead') {
             $query->where('category', 'design');
@@ -95,12 +95,11 @@ final class RoleBasedWidgetDataCalculator
     {
         $role = (string) $user->getAttribute('role');
         $query = Rfi::query()->where('tenant_id', $user->tenant_id);
+        $query->whereIn('project_id', DashboardProjectScope::ids($user));
         if ($projectId) {
             $query->where('project_id', $projectId);
         }
-        if ($role === 'project_manager') {
-            $query->whereHas('project.projectUsers', fn ($q) => $q->where('user_id', $user->id));
-        } elseif ($role === 'design_lead') {
+        if ($role === 'design_lead') {
             $query->where('discipline', 'design');
         } elseif ($role === 'site_engineer') {
             $query->where('discipline', 'construction');
@@ -128,10 +127,9 @@ final class RoleBasedWidgetDataCalculator
     {
         $role = (string) $user->getAttribute('role');
         $query = Project::query()->where('tenant_id', $user->tenant_id);
+        $query->whereIn('id', DashboardProjectScope::ids($user));
         if ($projectId) {
             $query->whereKey($projectId);
-        } elseif ($role !== 'system_admin') {
-            $query->whereHas('projectUsers', fn ($q) => $q->where('user_id', $user->id));
         }
         $projects = $query->get();
         $totalBudget = $projects->sum('budget');

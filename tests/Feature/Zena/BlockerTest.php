@@ -40,10 +40,12 @@ class BlockerTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['task.view', 'task.update', 'design-item.view', 'design-item.manage']
+            ['task.view', 'task.update', 'design-item.view', 'design-item.manage', 'project.view'] // project.view: OWN-2026-024 S0.14
         );
 
-        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id]);
+        // OWN-2026-024 S0.14: acting on a design item needs its project to be one the user can see (as opening it, S0.13);
+        // the acting user leads this project.
+        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id, 'pm_id' => (string) $this->user->id]);
 
         $this->task = Task::query()->create([
             'tenant_id' => (string) $this->tenant->id,
@@ -51,6 +53,7 @@ class BlockerTest extends TestCase
             'name' => 'Dựng mô hình 3D',
             'title' => 'Dựng mô hình 3D',
             'status' => 'pending',
+            'assignee_id' => (string) $this->user->id, // S4/O-14: acting user is the task's assignee (legitimate ownership relation)
         ]);
 
         $this->item = DesignItem::query()->create([

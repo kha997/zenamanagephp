@@ -10,10 +10,14 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
+use Tests\Traits\TenantUserFactoryTrait;
 
 class RouteOwnershipReconciliationTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
+    use TenantUserFactoryTrait;
 
     public function test_app_project_show_is_html_owned(): void
     {
@@ -25,6 +29,8 @@ class RouteOwnershipReconciliationTest extends TestCase
             'tenant_id' => $tenant->id,
             'name' => 'Ownership HTML Project',
         ]);
+        $this->grantThroughTestRole($user, ['project.view'], 's29-project-reader-fixture');
+        $this->joinProject($project, $user);
 
         $response = $this->actingAs($user)->get("/app/projects/{$project->id}");
 
@@ -58,6 +64,8 @@ class RouteOwnershipReconciliationTest extends TestCase
             'tenant_id' => $tenant->id,
             'name' => 'Canonical Links Project',
         ]);
+        $this->grantThroughTestRole($user, ['project.view'], 's29-project-reader-fixture');
+        $this->joinProject($project, $user);
 
         $response = $this->actingAs($user)->get("/app/projects/{$project->id}");
 
@@ -73,6 +81,8 @@ class RouteOwnershipReconciliationTest extends TestCase
         $user = User::factory()->create([
             'tenant_id' => $tenant->id,
         ]);
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): /app/projects and /app/tasks need project.view and list only the user's projects.
+        $this->grantThroughTestRole($user, ['project.view'], 's05-page-reader-fixture');
 
         $this->actingAs($user)
             ->get('/app/tasks')
@@ -111,7 +121,10 @@ class RouteOwnershipReconciliationTest extends TestCase
         $task = Task::factory()->create([
             'tenant_id' => $tenant->id,
             'project_id' => $project->id,
+            'assigned_to' => $user->id, // OWN-2026-024 S0.27: the task page opens for who may see the task
         ]);
+        $this->grantThroughTestRole($user, ['project.view'], 's29-project-reader-fixture');
+        $this->joinProject($project, $user);
 
         $response = $this->actingAs($user)->get("/app/tasks/{$task->id}");
 

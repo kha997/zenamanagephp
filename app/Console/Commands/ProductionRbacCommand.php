@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Tenant;
+use App\Support\Rbac\RbacSeedGrants;
 use Database\Seeders\PayrollRolePermissionSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\TreasuryRolePermissionSeeder;
@@ -43,9 +44,11 @@ class ProductionRbacCommand extends Command
 
     /**
      * Permission catalogue and role grants only — no seeder here creates companies, users or demo data. Order matters:
-     * the canonical catalogue first, because PermissionSeeder grants Project Member codes only it creates; PermissionSeeder
-     * sync()s Project Manager / Project Member, so ZenaPermissionsSeeder runs again right after to restore the grants it
-     * adds (templates, change requests); the additive grant seeders follow.
+     * the canonical catalogue first; ZenaPermissionsSeeder runs again after PermissionSeeder; the additive grant seeders
+     * follow. O-18 (2026-11-24): PermissionSeeder grants Project Manager / Project Member additively (no longer sync()),
+     * and Project Member no longer receives crm.view / contract.view / boq.view / vendor.view / event-record.view from
+     * it. Re-running this command never revokes grants an environment already holds. OWN-2026-024 H2a: ZenaPermissionsSeeder also
+     * creates the five platform.* codes (catalogue only; no seeder or baseline grant below ever hands them out).
      */
     private const SEEDERS = [
         ZenaPermissionsSeeder::class,
@@ -63,10 +66,26 @@ class ProductionRbacCommand extends Command
      * logs time (task.view, GAP-112), project staff open project pages.
      */
     private const BASELINE_GRANTS = [
-        'Finance' => ['task.view'],
-        'Project Manager' => ['task.view', 'project.view'],
-        'site_engineer' => ['task.view', 'project.view'],
-        'Project Member' => ['task.view', 'project.view'],
+        // OWN-2026-024 H2a (Owner Gate 2, D3): the Owner manages its OWN notification settings explicitly. Deliberately NOT
+        // granted (D3): task.assign, change_request.create, component.create, component.read, component.update.
+        // OWN-2026-024 O-8 phase 1 (Owner decision 2026-12-10 "Chọn A", ILOG-Q1 = A): the Owner reads and approves work logs
+        // (no interaction_log.create); site_engineer reads and writes its own work logs and reads its own notifications. These
+        // replace the access both roles had by role NAME before the work-log and notification routes moved to permission codes.
+        // Finance (Owner decision 2026-12-10 "Đồng ý A1"): only notification.read, so its own inbox keeps working; no
+        // interaction_log code, so Finance loses the work logs it reached by role name on MySQL, on purpose.
+        // Finance (Owner decision QĐ-O8-1c 2026-12-11 "Chọn B1"): project.view, so it keeps reading the project list and the
+        // projects it belongs to once those routes need the code. No work.export: Finance loses bulk export, on purpose.
+        // OWN-2026-024 S0.18 (Owner decision 2026-12-19, "Đồng ý bảng quyền trên"): site staff write and submit site diaries of
+        // the projects they take part in; the Project Manager also approves or returns them (SiteDiaryPolicy: only as the PM of
+        // that project, never a diary it wrote).
+        // OWN-2026-024 S0.19 (same decision, table lines 3 to 6): the Project Manager plans, creates and carries out inspections
+        // and closes defects; site staff carry out the inspections they are assigned and update the defects assigned to them
+        // (InspectionAuthority: only inside a project the person takes part in). inspection.delete stays with super_admin.
+        'super_admin' => ['notification.manage_rules', 'interaction_log.read', 'interaction_log.approve'],
+        'Finance' => ['task.view', 'notification.read', 'project.view'],
+        'Project Manager' => ['task.view', 'project.view', 'site_diary.create', 'site_diary.approve', 'inspection.view', 'inspection.create', 'inspection.edit', 'inspection.schedule', 'inspection.conduct', 'inspection.complete'],
+        'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read', 'site_diary.view', 'site_diary.create', 'inspection.view', 'inspection.conduct', 'inspection.complete'],
+        'Project Member' => ['task.view', 'project.view', 'site_diary.create', 'inspection.view', 'inspection.conduct', 'inspection.complete'],
     ];
 
     protected $signature = 'production:rbac {--dry-run : Show what would be created and loaded, write nothing}';
@@ -107,7 +126,8 @@ class ProductionRbacCommand extends Command
             foreach (self::BASELINE_GRANTS as $roleName => $codes) {
                 /** @var Role $role */
                 $role = Role::query()->where('name', $roleName)->firstOrFail();
-                $role->permissions()->syncWithoutDetaching(Permission::query()->whereIn('code', $codes)->pluck('id')->all());
+                // OWN-2026-024 H2b (D4): same filtered seed path (never restores a deliberate revocation, never platform.*).
+                RbacSeedGrants::grantIds((string) $role->id, Permission::query()->whereIn('code', $codes)->pluck('id')->all());
             }
             if ($withTemplates) {
                 $this->runSeeder(WorkTemplateBaselineSeeder::class);

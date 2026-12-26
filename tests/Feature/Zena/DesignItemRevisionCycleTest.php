@@ -34,8 +34,10 @@ class DesignItemRevisionCycleTest extends TestCase
         $this->app['router']->aliasMiddleware('rbac', RoleBasedAccessControlMiddleware::class);
 
         $this->tenant = Tenant::factory()->create();
-        $this->user = $this->createTenantUser($this->tenant, [], ['admin'], ['design-item.view', 'design-item.manage']);
-        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id]);
+        $this->user = $this->createTenantUser($this->tenant, [], ['admin'], ['design-item.view', 'design-item.manage', 'project.view']); // project.view: OWN-2026-024 S0.14
+        // OWN-2026-024 S0.14: acting on a design item needs its project to be one the user can see (as opening it, S0.13);
+        // the acting user leads this project.
+        $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id, 'pm_id' => (string) $this->user->id]);
 
         $this->item = DesignItem::query()->create([
             'tenant_id' => (string) $this->tenant->id,

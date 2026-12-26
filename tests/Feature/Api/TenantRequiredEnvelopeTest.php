@@ -18,6 +18,8 @@ class TenantRequiredEnvelopeTest extends TestCase
     {
         $tenant = Tenant::factory()->create();
         $user = $this->createRbacAdminUser($tenant);
+        // O-8 B1 (QĐ-O8-1c): GET api/projects needs project.view; the role name admin alone no longer passes.
+        $this->grantThroughTestRole($user, ['project.view'], 'o8-b1-project-reader-fixture');
 
         $token = $this->apiLoginToken($user, $tenant);
 

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Payroll\LabourCostReportService;
 use App\Services\Payroll\PayrollRuleViolation;
 use App\Services\Payroll\PayrollService;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +44,7 @@ class PayrollPageController extends Controller
         return view('payroll.index', [
             'periods' => $periods,
             'totals' => $totals,
-            'nextPeriod' => now()->format('Y-m'),
+            'nextPeriod' => SiteTime::today()->format('Y-m'),
         ]);
     }
 

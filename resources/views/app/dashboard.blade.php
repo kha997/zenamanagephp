@@ -60,7 +60,7 @@
                     @foreach ($recentEvents as $event)
                         <li class="text-sm">
                             <span class="font-medium text-slate-900">{{ $event->event_key }}</span>
-                            <span class="text-slate-500">— {{ $event->actor?->name ?? 'Hệ thống' }} · {{ optional($event->occurred_at)->format('d/m/Y H:i') }}</span>
+                            <span class="text-slate-500">— {{ $event->actor?->name ?? 'Hệ thống' }} · {{ \App\Support\SiteTime::format($event->occurred_at, 'd/m/Y H:i') }}</span>
                         </li>
                     @endforeach
                 </ul>

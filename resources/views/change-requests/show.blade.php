@@ -91,7 +91,7 @@
                     <x-ui.field-value label="Tác động tiến độ" :value="$changeRequest->schedule_impact_days !== null ? $changeRequest->schedule_impact_days . ' ngày' : null" />
                     <x-ui.field-value label="Người đề xuất" :value="$changeRequest->requestedBy?->name" />
                     <x-ui.field-value label="Người phê duyệt" :value="$changeRequest->approvedBy?->name" />
-                    <x-ui.field-value label="Ngày tạo" :value="optional($changeRequest->created_at)->format('d/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($changeRequest->created_at, 'd/m/Y H:i')" />
                 </div>
             </x-ui.card>
 

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TaskResource;
 use App\Services\TaskService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ use Src\CoreProject\Models\Task;
 class TaskController extends Controller
 {
     use \App\Http\Controllers\Web\Concerns\DelegatesToApiControllers;
+
+    private const NOT_FOUND = 'Công việc không tồn tại hoặc bạn không có quyền truy cập.';
 
     /**
      * TaskController constructor.
@@ -88,8 +91,10 @@ class TaskController extends Controller
     public function create(Request $request): View
     {
         try {
+            // OWN-2026-024 S0.9: only projects the user leads or takes part in; the Owner sees all.
             $projects = Project::query()
                 ->where('tenant_id', (string) Auth::user()?->tenant_id)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->select('id', 'name')
                 ->get();
             $projectId = $request->get('project_id');
@@ -140,11 +145,43 @@ class TaskController extends Controller
     public function show(string $taskId): View|RedirectResponse
     {
         try {
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
             $task = Task::with(['project'])
                 ->where('tenant_id', (string) Auth::user()?->tenant_id)
+                ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
                 ->findOrFail($taskId);
 
-            return view('tasks.show', compact('task'));
+            // OWN-2026-024 Design Pilot v0.1 (UAT step 5): the current assignee and, for the project's PM holding task.assign,
+            // the people the task may be given to (the project's PM and active members — the O-17 eligibility rule).
+            $actor = Auth::user();
+            $assignedTo = $task->getAttribute('assigned_to');
+            $taskProject = $task->getRelation('project');
+            $assignee = $assignedTo ? \App\Models\User::query()->whereKey((string) $assignedTo)->first(['id', 'name', 'email']) : null;
+            $canAssign = $taskProject instanceof \Illuminate\Database\Eloquent\Model
+                && $actor instanceof \App\Models\User && $actor->hasPermission('task.assign')
+                && \App\Support\TaskCreationAuthority::isProjectPm((string) $actor->getKey(), $taskProject);
+            $assigneeCandidates = collect();
+            if ($canAssign) {
+                $memberIds = \Illuminate\Support\Facades\DB::table('project_user_roles')
+                    ->where('project_id', (string) $task->getAttribute('project_id'))->whereNull('deleted_at')->pluck('user_id');
+                $assigneeCandidates = \App\Models\User::query()
+                    ->where('tenant_id', (string) $task->getAttribute('tenant_id'))
+                    ->where(fn ($q) => $q->whereIn('id', $memberIds->all())->orWhere('id', (string) $taskProject->getAttribute('pm_id')))
+                    ->orderBy('name')->get(['id', 'name', 'email']);
+            }
+
+            // OWN-2026-024 DOC-TASK-1 (owner default rule): whoever can see this task sees the documents linked to it.
+            $taskDocuments = \App\Models\Document::query()
+                ->where('tenant_id', (string) $task->getAttribute('tenant_id'))
+                ->where('project_id', (string) $task->getAttribute('project_id'))
+                ->where('linked_entity_type', \App\Models\Document::ENTITY_TYPE_TASK)
+                ->where('linked_entity_id', (string) $task->getKey())
+                ->orderByDesc('created_at')
+                ->get(['id', 'title', 'document_type', 'original_name', 'created_at']);
+
+            return view('tasks.show', compact('task', 'assignee', 'canAssign', 'assigneeCandidates', 'taskDocuments'));
+        } catch (ModelNotFoundException) {
+            return redirect()->route('app.tasks')->with('error', self::NOT_FOUND);
         } catch (\Exception $e) {
             \Log::error('Task show error', [
                 'task_id' => $taskId,
@@ -164,7 +201,10 @@ class TaskController extends Controller
     {
         try {
             $tenantId = (string) Auth::user()?->tenant_id;
-            $task = Task::query()->where('tenant_id', $tenantId)->findOrFail($taskId);
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            $task = Task::query()->where('tenant_id', $tenantId)
+                ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
+                ->findOrFail($taskId);
             $projects = Project::query()->where('tenant_id', $tenantId)->select('id', 'name')->get();
 
             return view('tasks.edit', compact('task', 'projects'));
@@ -172,7 +212,7 @@ class TaskController extends Controller
             return view('tasks.edit', [
                 'task' => null,
                 'projects' => collect(),
-                'error' => 'Không thể tải form chỉnh sửa task: ' . $e->getMessage(),
+                'error' => $e instanceof ModelNotFoundException ? self::NOT_FOUND : 'Không thể tải form chỉnh sửa task: ' . $e->getMessage(),
             ]);
         }
     }
@@ -281,7 +321,11 @@ class TaskController extends Controller
 
         $task = \App\Models\Task::query()
             ->where('tenant_id', (string) Auth::user()?->tenant_id)
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
             ->findOrFail($taskId);
+
+        $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
 
         $task->forceFill([
             'blocked_at' => now(),
@@ -296,7 +340,11 @@ class TaskController extends Controller
     {
         $task = \App\Models\Task::query()
             ->where('tenant_id', (string) Auth::user()?->tenant_id)
+            // OWN-2026-024 S0.27: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            ->tap(static fn ($query) => \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', Auth::user()))
             ->findOrFail($taskId);
+
+        $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
 
         $task->forceFill(['blocked_at' => null, 'blocker_note' => null, 'blocked_by' => null])->save();
 
@@ -419,22 +467,31 @@ class TaskController extends Controller
      */
     public function documents(string $taskId): JsonResponse
     {
-        try {
-            $task = Task::findOrFail($taskId);
+        $task = $this->companyTaskOrNotFound($taskId);
 
-            $documents = []; // Placeholder
+        try {
+            // DOC-TASK-1 default rule, same query as the task page: the documents linked to this task.
+            $documents = \App\Models\Document::query()
+                ->where('tenant_id', (string) $task->getAttribute('tenant_id'))
+                ->where('project_id', (string) $task->getAttribute('project_id'))
+                ->where('linked_entity_type', \App\Models\Document::ENTITY_TYPE_TASK)
+                ->where('linked_entity_id', (string) $task->getKey())
+                ->orderByDesc('created_at')
+                ->get(['id', 'title', 'document_type', 'original_name', 'created_at']);
 
             return response()->json([
                 'status' => 'success',
                 'data' => [
-                    'task' => new TaskResource($task),
+                    'task' => $this->taskSummary($task),
                     'documents' => $documents,
                 ],
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Task documents error', ['task_id' => $taskId, 'error' => $e->getMessage()]);
+
             return response()->json([
                 'status' => 'error',
-                'message' => 'Không thể lấy tài liệu task: ' . $e->getMessage(),
+                'message' => 'Không thể lấy tài liệu task.',
             ], 500);
         }
     }
@@ -469,20 +526,20 @@ class TaskController extends Controller
      */
     public function history(string $taskId): JsonResponse
     {
-        try {
-            $task = Task::findOrFail($taskId);
+        $task = $this->companyTaskOrNotFound($taskId);
 
+        try {
             $history = [
                 [
                     'action' => 'Task Created',
                     'description' => 'Task was created and assigned',
-                    'timestamp' => $task->created_at,
+                    'timestamp' => $task->getAttribute('created_at'),
                     'user' => 'System',
                 ],
                 [
                     'action' => 'Status Changed',
-                    'description' => 'Status changed to ' . $task->status,
-                    'timestamp' => $task->updated_at,
+                    'description' => 'Status changed to ' . $task->getAttribute('status'),
+                    'timestamp' => $task->getAttribute('updated_at'),
                     'user' => 'System',
                 ],
             ];
@@ -490,15 +547,55 @@ class TaskController extends Controller
             return response()->json([
                 'status' => 'success',
                 'data' => [
-                    'task' => new TaskResource($task),
+                    'task' => $this->taskSummary($task),
                     'history' => $history,
                 ],
             ]);
         } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Task history error', ['task_id' => $taskId, 'error' => $e->getMessage()]);
+
             return response()->json([
                 'status' => 'error',
-                'message' => 'Không thể lấy lịch sử task: ' . $e->getMessage(),
+                'message' => 'Không thể lấy lịch sử task.',
             ], 500);
         }
+    }
+
+    /**
+     * OWN-2026-024 (owner 2026-12-09 "Kiểm tra ngay"): the legacy JSON sub-routes resolve the task like the task page —
+     * the signed-in user's company only, and the exact stored id (MySQL compares ULIDs case-insensitively).
+     * Anything else is a plain 404, so another company's task id cannot be told apart from an unknown one; S0.27: nor a task
+     * of the company the user may not see (VisibleTaskScope).
+     */
+    private function companyTaskOrNotFound(string $taskId): \App\Models\Task
+    {
+        $user = Auth::user();
+        $tenantId = $user instanceof \App\Models\User ? (string) $user->tenant_id : '';
+        $task = \App\Models\Task::query()
+            ->where('tenant_id', $tenantId)
+            ->whereKey($taskId)
+            ->first();
+        if ($task === null || (string) $task->getKey() !== $taskId || !\App\Support\VisibleTaskScope::allowsFor($user, $taskId)) {
+            abort(404);
+        }
+
+        return $task;
+    }
+
+    /**
+     * The task fields these sub-routes return (TaskResource expects methods the task models do not have).
+     *
+     * @return array<string, mixed>
+     */
+    private function taskSummary(\App\Models\Task $task): array
+    {
+        return [
+            'id' => (string) $task->getKey(),
+            'project_id' => (string) $task->getAttribute('project_id'),
+            'name' => $task->getAttribute('name') ?? $task->getAttribute('title'),
+            'status' => $task->getAttribute('status'),
+            'created_at' => $task->getAttribute('created_at')?->toISOString(),
+            'updated_at' => $task->getAttribute('updated_at')?->toISOString(),
+        ];
     }
 }

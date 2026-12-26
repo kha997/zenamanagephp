@@ -2,7 +2,9 @@
 
 namespace Src\InteractionLogs\Requests;
 
+use App\Support\InteractionLogTenantBoundary;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Src\InteractionLogs\Models\InteractionLog;
 
 /**
@@ -15,7 +17,15 @@ class StoreInteractionLogRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true; // Sẽ được xử lý bởi middleware RBAC
+        // OWN-2026-024 ILOG-1: a foreign project is a 404 before any other field is validated. The route gate decides who may
+        // create inside the company.
+        $tenantId = InteractionLogTenantBoundary::tenant($this->user());
+        $projectId = $this->input('project_id');
+        if (is_string($projectId) && $projectId !== '') {
+            InteractionLogTenantBoundary::assertProject($projectId, $tenantId);
+        }
+
+        return true;
     }
 
     /**
@@ -25,7 +35,11 @@ class StoreInteractionLogRequest extends FormRequest
     {
         return [
             'project_id' => 'required|string|size:26',
-            'linked_task_id' => 'nullable|string|size:26',
+            'linked_task_id' => [
+                'nullable', 'string', 'size:26',
+                // A task of another project (or company) reads like a missing one.
+                Rule::exists('tasks', 'id')->where('project_id', is_string($this->input('project_id')) ? $this->input('project_id') : ''),
+            ],
             'type' => 'required|string|in:' . implode(',', InteractionLog::VALID_TYPES),
             'description' => 'required|string|max:65535',
             'tag_path' => 'nullable|string|max:255',

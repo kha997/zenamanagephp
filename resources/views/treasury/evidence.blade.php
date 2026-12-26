@@ -32,7 +32,7 @@
                         <td class="text-sm"><a class="operator-link" href="{{ route('operator.treasury.projects.evidence.download', [$project->id, $document->id, $attachment->id]) }}">{{ $attachment->original_name }}</a></td>
                         <td class="text-sm text-slate-600">{{ $attachment->note ?? '—' }}</td>
                         <td class="text-sm text-slate-600">{{ $uploaders[$attachment->uploaded_by] ?? '—' }}</td>
-                        <td class="text-sm text-slate-600">{{ $attachment->created_at->format('d/m/Y H:i') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($attachment->created_at, 'd/m/Y H:i') }}</td>
                         <td class="text-sm">
                             @if ($canRemove($attachment))
                                 <form method="POST" action="{{ route('operator.treasury.projects.evidence.destroy', [$project->id, $document->id, $attachment->id]) }}">

@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Models;
 
+use App\Support\SiteTime;
 use Src\Foundation\Helpers\AuthHelper;
 
 use Illuminate\Database\Eloquent\Model;
@@ -124,7 +125,7 @@ class Component extends Model
             'value' => $value,
             'unit' => $unit,
             'description' => $description,
-            'measured_date' => now()->toDateString(),
+            'measured_date' => SiteTime::today()->toDateString(),
             'created_by' => $this->resolveActorId(),
         ]);
     }
@@ -180,7 +181,12 @@ class Component extends Model
      */
     public function recalculateFromChildren(): void
     {
-        $children = $this->children;
+        // OWN-2026-024 CMP-1: only children inside this component's project (and its tenant) are ever aggregated.
+        $tenantId = (string) \Illuminate\Support\Facades\DB::table('projects')->where('id', $this->project_id)->value('tenant_id');
+        $children = \App\Support\ComponentTenantBoundary::scope(self::query(), $tenantId)
+            ->where('project_id', $this->project_id)
+            ->where('parent_component_id', $this->id)
+            ->get();
         
         if ($children->isEmpty()) {
             return;
@@ -202,8 +208,11 @@ class Component extends Model
         $this->save();
         
         // Continue up the chain
-        if ($this->parent) {
-            $this->parent->recalculateFromChildren();
+        $parent = $this->parent_component_id
+            ? \App\Support\ComponentTenantBoundary::scope(self::query(), $tenantId)->where('project_id', $this->project_id)->whereKey($this->parent_component_id)->first()
+            : null;
+        if ($parent) {
+            $parent->recalculateFromChildren();
         } else {
             $this->project->recalculateProgress();
             $this->project->recalculateActualCost();

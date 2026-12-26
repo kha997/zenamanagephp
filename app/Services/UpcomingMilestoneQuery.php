@@ -7,9 +7,9 @@ namespace App\Services;
 use App\Models\ProjectMilestone;
 use App\Support\Dashboard\Availability;
 use App\Support\Dashboard\Reliability;
+use App\Support\SiteTime;
 use App\Support\Today\TodayMilestoneItem;
 use App\Support\Today\TodaySectionResult;
-use Carbon\Carbon;
 
 /**
  * Milestone overdue/sắp tới của các project actor có work hoặc là PM.
@@ -34,7 +34,7 @@ class UpcomingMilestoneQuery
             return new TodaySectionResult([], Availability::NO_DATA, Reliability::RELIABLE, null);
         }
 
-        $today = Carbon::now()->startOfDay();
+        $today = SiteTime::today();
         $windowEnd = $today->copy()->addDays(self::UPCOMING_WINDOW_DAYS);
 
         $milestones = ProjectMilestone::query()

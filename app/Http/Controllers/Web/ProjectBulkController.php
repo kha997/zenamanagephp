@@ -138,56 +138,8 @@ class ProjectBulkController extends Controller
         }
     }
 
-    /**
-     * Bulk assign projects.
-     */
-    public function bulkAssign(Request $request): JsonResponse
-    {
-        $validator = Validator::make($request->all(), [
-            'project_ids' => 'required|array',
-            'project_ids.*' => 'integer|exists:projects,id',
-            'pm_id' => 'required|integer|exists:users,id',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Validation failed',
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        try {
-            DB::beginTransaction();
-
-            $projectIds = $request->project_ids;
-            $pmId = $request->pm_id;
-
-            $updatedCount = Project::whereIn('id', $projectIds)
-                ->update([
-                    'pm_id' => $pmId,
-                    'updated_at' => now(),
-                ]);
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => "Successfully assigned {$updatedCount} projects",
-                'data' => [
-                    'updated_count' => $updatedCount,
-                    'pm_id' => $pmId,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to assign projects: ' . $e->getMessage(),
-            ], 500);
-        }
-    }
+    // OWN-2026-024 F-1: bulkAssign() was removed. It wrote projects.pm_id directly — no PM rule (O-16/O-16a/O16-1), no tenant
+    // scope, no audit. No route reached it; any future bulk PM change must go through ProjectPmAssignment like every other path.
 
     /**
      * Bulk archive projects.

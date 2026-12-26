@@ -13,6 +13,7 @@ use App\Models\Ncr;
 use App\Models\QcInspection;
 use App\Models\Rfi;
 use App\Models\Submittal;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 
@@ -43,7 +44,7 @@ class ProcurementDashboardController extends Controller
             ->where('tenant_id', $tenantId)
             ->whereIn('status', ['open', 'escalated'])
             ->whereNotNull('due_date')
-            ->where('due_date', '<', now()->startOfDay())
+            ->where('due_date', '<', SiteTime::today())
             ->count();
 
         $submittalPendingCount = Submittal::query()
@@ -53,6 +54,8 @@ class ProcurementDashboardController extends Controller
 
         $changeRequestPendingCount = ChangeRequest::query()
             ->where('tenant_id', $tenantId)
+            // OWN-2026-024 S0.30: the number the linked list shows.
+            ->tap(static fn (\Illuminate\Database\Eloquent\Builder $visible) => \App\Support\VisibleRecordScope::listChangeRequests($visible, Auth::user()))
             ->where('status', 'submitted')
             ->count();
 

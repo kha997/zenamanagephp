@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -236,7 +237,7 @@ class Component extends Model
             'value' => $value,
             'unit' => $unit,
             'description' => $description,
-            'measured_date' => now()->toDateString(),
+            'measured_date' => SiteTime::today()->toDateString(),
             'created_by' => $this->resolveActorId(),
         ]);
     }

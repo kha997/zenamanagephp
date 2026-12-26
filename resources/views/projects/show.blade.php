@@ -73,7 +73,7 @@
                 <x-ui.field-value label="Loại" :value="$delay['baseline']->type === 'contract' ? 'Hợp đồng' : 'Thực thi'" />
                 <x-ui.field-value label="Phiên bản" :value="'v' . $delay['baseline']->version" />
                 <x-ui.field-value label="Người chốt" :value="$delay['baseline']->creator?->name ?? '—'" />
-                <x-ui.field-value label="Chốt lúc" :value="$delay['baseline']->created_at?->format('d/m/Y H:i') ?? '—'" />
+                <x-ui.field-value label="Chốt lúc" :value="\App\Support\SiteTime::format($delay['baseline']->created_at, 'd/m/Y H:i') ?? '—'" />
             </div>
             @if ($delay['baseline']->note)
                 <p class="mt-2 text-sm text-slate-600">{{ $delay['baseline']->note }}</p>

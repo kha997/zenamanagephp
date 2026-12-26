@@ -93,7 +93,7 @@
                     <x-ui.field-value label="Kế hoạch QC" :value="$inspection->qcPlan?->title" />
                     <x-ui.field-value label="Người kiểm định" :value="$inspection->inspector?->name" />
                     <x-ui.field-value label="Ngày kiểm định" :value="optional($inspection->inspection_date)->format('d/m/Y')" />
-                    <x-ui.field-value label="Ngày tạo" :value="optional($inspection->created_at)->format('d/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($inspection->created_at, 'd/m/Y H:i')" />
                 </div>
             </x-ui.card>
         </div>

@@ -19,7 +19,7 @@
         <tr><td class="label">Khách hàng</td><td>{{ $contract->client_name ?? '—' }}</td></tr>
         <tr><td class="label">Giá trị hợp đồng</td><td>{{ number_format((float) $contract->total_value, 0, ',', '.') }} {{ $contract->currency }}</td></tr>
         <tr><td class="label">Trạng thái</td><td>{{ $contract->status }}</td></tr>
-        <tr><td class="label">Ngày tạo</td><td>{{ optional($contract->created_at)->format('d/m/Y') }}</td></tr>
+        <tr><td class="label">Ngày tạo</td><td>{{ \App\Support\SiteTime::format($contract->created_at, 'd/m/Y') }}</td></tr>
     </table>
 </body>
 </html>

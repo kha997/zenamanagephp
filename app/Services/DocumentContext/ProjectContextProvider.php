@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\DocumentContext;
 
 use App\Models\Project;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
@@ -60,7 +61,7 @@ class ProjectContextProvider implements DocumentContextProvider
             'manager_name' => $manager ? (string) $manager->name : '',
             'client_display' => (string) ($project->client_name ?? $project->client_display ?? ''),
             'tenant_name' => (string) (optional(Auth::user())->tenant->name ?? ''),
-            'today' => now()->format('d/m/Y'),
+            'today' => SiteTime::format(now(), 'd/m/Y'),
             'design_items_table_html' => $this->renderDesignItemsTable($designItems),
         ];
     }
@@ -77,7 +78,7 @@ class ProjectContextProvider implements DocumentContextProvider
             'manager_name' => 'Nguyễn Văn A',
             'client_display' => 'Công ty TNHH Bất động sản Golden',
             'tenant_name' => 'Công ty Xây dựng Zena',
-            'today' => now()->format('d/m/Y'),
+            'today' => SiteTime::format(now(), 'd/m/Y'),
             'design_items_table_html' => $this->sampleDesignItemsTable(),
         ];
     }

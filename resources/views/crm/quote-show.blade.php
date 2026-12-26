@@ -48,10 +48,10 @@
                 <x-ui.field-value label="Hiệu lực đến" :value="$quote->valid_until->format('d/m/Y')" />
             @endif
             @if ($quote->sent_at)
-                <x-ui.field-value label="Ngày gửi" :value="$quote->sent_at->format('d/m/Y H:i')" />
+                <x-ui.field-value label="Ngày gửi" :value="\App\Support\SiteTime::format($quote->sent_at, 'd/m/Y H:i')" />
             @endif
             @if ($quote->decided_at)
-                <x-ui.field-value label="Ngày chốt" :value="$quote->decided_at->format('d/m/Y H:i')" />
+                <x-ui.field-value label="Ngày chốt" :value="\App\Support\SiteTime::format($quote->decided_at, 'd/m/Y H:i')" />
             @endif
         </div>
         @if ($quote->notes)

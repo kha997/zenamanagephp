@@ -63,7 +63,7 @@
                         <td class="text-sm">{{ $users[$row->decision_maker_id] ?? '—' }}</td>
                         <td class="text-sm">{{ $row->due_date?->format('d/m/Y') ?? '—' }}@if ($overdue) <span class="ml-1 rounded bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700">Quá hạn</span>@endif</td>
                         <td class="text-sm">{{ $statuses[$row->status] ?? $row->status }}</td>
-                        <td class="text-sm">{{ $row->outcome ?? '—' }}@if ($row->decided_at)<div class="text-xs text-slate-500">{{ $row->decided_at->format('d/m/Y') }} · {{ $users[$row->decided_by] ?? '—' }}</div>@endif</td>
+                        <td class="text-sm">{{ $row->outcome ?? '—' }}@if ($row->decided_at)<div class="text-xs text-slate-500">{{ \App\Support\SiteTime::format($row->decided_at, 'd/m/Y') }} · {{ $users[$row->decided_by] ?? '—' }}</div>@endif</td>
                         <td class="text-sm">
                             @if ($canEdit && $row->status === 'open')
                                 <details>

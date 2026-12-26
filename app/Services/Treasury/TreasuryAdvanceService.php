@@ -15,6 +15,7 @@ use App\Models\Treasury\TreasuryFinancialParty;
 use App\Models\Treasury\TreasuryLedgerEntry as Entry;
 use App\Models\Treasury\TreasuryWallet;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -732,8 +733,9 @@ class TreasuryAdvanceService
         }
         $party = TreasuryFinancialParty::query()->whereKey($advance->financial_party_id)->first();
         $wallet = TreasuryWallet::query()->whereKey($document->source_wallet_id)->first();
-        $postedOn = ($document->posted_at ?? $document->created_at)->copy()->startOfDay();
-        $days = (int) $postedOn->diffInDays($today, false);
+        // The day at the site (S0.34). $today is still the UTC day, before seven in the morning the day before: never below 0.
+        $postedOn = Carbon::parse((string) SiteTime::format($document->posted_at ?? $document->created_at, 'Y-m-d'));
+        $days = max(0, (int) $postedOn->diffInDays($today, false));
         // GAP-108 Q-1: an explicit due date wins; without one the advance is due on the last day of the configured
         // term, so with the default 90 it is overdue from day 90 after payment, as in S6.
         $dueDate = data_get($advance, 'due_date');

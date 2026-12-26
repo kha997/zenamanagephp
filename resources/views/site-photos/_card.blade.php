@@ -1,7 +1,7 @@
 {{-- OWN-2026-024 S0.33: the photos of a diary, an inspection or a defect ($photoCard from SitePhotoService::card()). --}}
 @php
     // Adding is closed: a refusal has no picker to stand at. An error of the other form on the page is not the card's.
-    $photoRefusal = $photoCard !== null && $photoCard['add'] === null && old('photo_picker', 'site_photos') === 'site_photos' ? $errors->first('photos') : '';
+    $photoRefusal = $photoCard !== null && $photoCard['add'] === null && old('photo_picker', 'site_photos') === 'site_photos' ? ($errors->first('photos*') ?: $errors->first('photo_caption')) : '';
 @endphp
 @if ($photoCard !== null && ($photoCard['items'] !== [] || $photoCard['add'] !== null || $photoRefusal !== ''))
     <x-ui.card title="Ảnh ({{ count($photoCard['items']) }})" data-testid="site-photos">
@@ -20,7 +20,7 @@
                                 @if ($item['photo']->caption)
                                     <span class="block text-sm text-slate-800">{{ $item['photo']->caption }}</span>
                                 @endif
-                                {{ $item['photo']->uploader?->name ?? '—' }} · {{ $item['photo']->created_at->timezone(\App\Models\SiteDiary::SITE_TIMEZONE)->format('d/m/Y H:i') }}
+                                {{ $item['photo']->uploader?->name ?? '—' }} · {{ \App\Support\SiteTime::format($item['photo']->created_at, 'd/m/Y H:i') }}
                             </figcaption>
                             @if ($item['remove'] !== null)
                                 <form method="POST" action="{{ $item['remove'] }}" onsubmit="return confirm('Xóa ảnh này?')">

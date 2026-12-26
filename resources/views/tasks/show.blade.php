@@ -86,7 +86,7 @@
                     @foreach ($taskDocuments as $taskDocument)
                         <li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
                             <span class="font-medium text-slate-900">{{ $taskDocument->title }}</span>
-                            <span class="text-xs text-slate-500">{{ $taskDocument->original_name }} · {{ optional($taskDocument->created_at)->format('d/m/Y H:i') }}</span>
+                            <span class="text-xs text-slate-500">{{ $taskDocument->original_name }} · {{ \App\Support\SiteTime::format($taskDocument->created_at, 'd/m/Y H:i') }}</span>
                         </li>
                     @endforeach
                 </ul>
@@ -103,7 +103,7 @@
             <div class="rounded border border-red-200 bg-red-50 p-4">
                 <div class="mb-2 font-semibold text-red-700">Đang vướng</div>
                 <p class="mb-2 text-sm text-red-800">{{ $task->blocker_note }}</p>
-                <p class="mb-3 text-xs text-red-500">Ghi nhận lúc {{ optional($task->blocked_at)->format('d/m/Y H:i') }}</p>
+                <p class="mb-3 text-xs text-red-500">Ghi nhận lúc {{ \App\Support\SiteTime::format($task->blocked_at, 'd/m/Y H:i') }}</p>
                 <form method="POST" action="{{ route('app.tasks.unblock', $task->id) }}">
                     @csrf
                     <button type="submit" class="inline-flex items-center rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">Gỡ vướng</button>

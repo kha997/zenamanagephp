@@ -146,8 +146,8 @@
                     <x-ui.field-value label="Phiên kiểm định" :value="$ncr->inspection?->title" />
                     <x-ui.field-value label="Người tạo" :value="$ncr->creator?->name" />
                     <x-ui.field-value label="Giao cho" :value="$ncr->assignee?->name ?? 'Chưa giao'" />
-                    <x-ui.field-value label="Ngày tạo" :value="optional($ncr->created_at)->format('d/m/Y H:i')" />
-                    <x-ui.field-value label="Ngày khắc phục" :value="optional($ncr->resolved_at)->format('d/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($ncr->created_at, 'd/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày khắc phục" :value="\App\Support\SiteTime::format($ncr->resolved_at, 'd/m/Y H:i')" />
                 </div>
             </x-ui.card>
         </div>

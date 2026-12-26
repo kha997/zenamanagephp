@@ -54,7 +54,7 @@
                             <td>{{ $user->email }}</td>
                             <td>@include('app.admin._role-form', ['user' => $user])</td>
                             <td>@include('app.admin._status', ['user' => $user])</td>
-                            <td>{{ optional($user->created_at)->format('d/m/Y') }}</td>
+                            <td>{{ \App\Support\SiteTime::format($user->created_at, 'd/m/Y') }}</td>
                             <td>@include('app.admin._user-actions', ['user' => $user])</td>
                         </tr>
                     @endforeach

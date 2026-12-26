@@ -33,7 +33,7 @@
             <x-ui.field-value label="Người lập" :value="$siteDiary->creator?->name ?? '—'" />
             @if ($siteDiary->status === 'approved')
                 <x-ui.field-value label="Người duyệt" :value="$siteDiary->approver?->name ?? '—'" />
-                <x-ui.field-value label="Duyệt lúc" :value="optional($siteDiary->approved_at)->format('d/m/Y H:i') ?? '—'" />
+                <x-ui.field-value label="Duyệt lúc" :value="\App\Support\SiteTime::format($siteDiary->approved_at, 'd/m/Y H:i') ?? '—'" />
             @endif
         </div>
     </x-ui.card>

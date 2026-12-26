@@ -389,6 +389,10 @@ class UatRecovery18nS33SitePhotosTest extends TestCase
             $page = (string) $this->web($this->member)->from($this->page($record))->followingRedirects()
                 ->post($this->page($record) . '/photos', ['photos' => [$this->picture()]])->assertOk()->getContent();
             $this->assertSame(1, substr_count($page, $refused), $this->page($record));
+            // A file that is no picture is stopped before the status is read: the page says so too.
+            $page = (string) $this->web($this->member)->from($this->page($record))->followingRedirects()
+                ->post($this->page($record) . '/photos', ['photos' => [$this->upload('a.jpg', 'x')]])->assertOk()->getContent();
+            $this->assertSame(1, substr_count($page, 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.'), $this->page($record));
         }
         // Adding is closed, the form for a new defect is not: its photo error is not repeated at the photos.
         $completed = $this->inspection('completed');

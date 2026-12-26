@@ -67,7 +67,7 @@
                     @foreach ($item->revisions->sortByDesc('revision_no') as $revision)
                         <li class="text-sm">
                             <span class="font-medium text-slate-900">Sửa lần {{ $revision->revision_no }}</span>
-                            <span class="text-slate-500">— {{ $revision->created_at->format('d/m/Y H:i') }}</span>
+                            <span class="text-slate-500">— {{ \App\Support\SiteTime::format($revision->created_at, 'd/m/Y H:i') }}</span>
                             @if ($revision->client_feedback)
                                 <p class="mt-1 text-slate-700">{{ $revision->client_feedback }}</p>
                             @endif

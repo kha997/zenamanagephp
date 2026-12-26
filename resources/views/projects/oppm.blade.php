@@ -16,7 +16,7 @@
         }
     </style>
 
-    @php $generatedAt = $oppm['generated_at'] instanceof \DateTimeInterface ? $oppm['generated_at']->format('d/m/Y H:i') : (string) $oppm['generated_at']; @endphp
+    @php $generatedAt = $oppm['generated_at'] instanceof \DateTimeInterface ? \App\Support\SiteTime::format($oppm['generated_at']) : (string) $oppm['generated_at']; @endphp
     <x-ui.page-header
         title="{{ $header['name'] }}"
         description="OPPM một trang — {{ $header['code'] ?? '' }} · {{ $snapshot ? 'bản chốt kỳ ' . $snapshot->period_label . ', lập lúc' : 'lập lúc' }} {{ $generatedAt }}"
@@ -43,7 +43,7 @@
 
     @if ($snapshot)
         <p class="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="oppm-snapshot-banner">
-            Bản chốt kỳ <strong>{{ $snapshot->period_label }}</strong> ngày {{ $snapshot->created_at->format('d/m/Y H:i') }} — số liệu đúng như lúc chốt, không thay đổi theo dữ liệu hiện tại.
+            Bản chốt kỳ <strong>{{ $snapshot->period_label }}</strong> ngày {{ \App\Support\SiteTime::format($snapshot->created_at, 'd/m/Y H:i') }} — số liệu đúng như lúc chốt, không thay đổi theo dữ liệu hiện tại.
         </p>
     @elseif ($canEdit)
         <form method="POST" action="{{ route('app.projects.oppm.snapshots.store', $header['id']) }}" class="oppm-no-print mb-3 flex flex-wrap items-end gap-2" data-testid="oppm-close-form">

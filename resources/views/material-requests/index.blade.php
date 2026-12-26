@@ -29,7 +29,7 @@
                             <div class="text-sm text-slate-500">{{ $materialRequest->project?->code ?? '' }}</div>
                         </td>
                         <td><x-ui.status-badge :status="$materialRequest->status" /></td>
-                        <td class="text-sm text-slate-600">{{ optional($materialRequest->created_at)->format('d/m/Y H:i') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($materialRequest->created_at, 'd/m/Y H:i') }}</td>
                         <td>
                             <div class="flex flex-wrap items-center gap-3">
                                 @if ($materialRequest->status === 'draft')

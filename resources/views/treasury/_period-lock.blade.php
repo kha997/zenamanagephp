@@ -42,7 +42,7 @@
                     <summary class="cursor-pointer text-sm text-slate-600">Lịch sử khoá / mở ({{ count($periodLock['history']) }})</summary>
                     <ul class="mt-2 space-y-1 text-xs text-slate-600">
                         @foreach ($periodLock['history'] as $row)
-                            <li>{{ $row->created_at->format('d/m/Y H:i') }} — {{ $row->locked_through ? 'khoá đến ' . $row->locked_through->format('d/m/Y') : 'bỏ khoá' }}{{ $row->reason ? ' — ' . $row->reason : '' }} ({{ $periodLock['users'][$row->created_by] ?? '—' }})</li>
+                            <li>{{ \App\Support\SiteTime::format($row->created_at, 'd/m/Y H:i') }} — {{ $row->locked_through ? 'khoá đến ' . $row->locked_through->format('d/m/Y') : 'bỏ khoá' }}{{ $row->reason ? ' — ' . $row->reason : '' }} ({{ $periodLock['users'][$row->created_by] ?? '—' }})</li>
                         @endforeach
                     </ul>
                 </details>

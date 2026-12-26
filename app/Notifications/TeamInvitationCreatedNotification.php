@@ -7,6 +7,7 @@ namespace App\Notifications;
 use App\Models\Invitation;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -46,7 +47,7 @@ class TeamInvitationCreatedNotification extends Notification implements ShouldQu
             ->line('You have been invited to join the team "' . $this->team->name . '".')
             ->line('Invited by: ' . $inviterName)
             ->line('Role: ' . (string) $this->invitation->role)
-            ->line('This invitation expires at: ' . optional($this->invitation->expires_at)?->toDateTimeString())
+            ->line('This invitation expires at: ' . SiteTime::format($this->invitation->expires_at))
             ->action('Accept Invitation', $acceptUrl)
             ->line('If you did not expect this invitation, you can ignore this email.');
     }

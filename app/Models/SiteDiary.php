@@ -19,7 +19,7 @@ class SiteDiary extends Model
     public const STATUS_APPROVED = 'approved';
 
     /** The site's day decides a diary's date; the application itself runs in UTC. */
-    public const SITE_TIMEZONE = 'Asia/Ho_Chi_Minh';
+    public const SITE_TIMEZONE = \App\Support\SiteTime::ZONE;
 
     protected $table = 'site_diaries';
 

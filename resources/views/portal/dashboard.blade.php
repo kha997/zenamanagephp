@@ -48,7 +48,7 @@
                                             {{ $statusLabels[$quote->status] ?? $quote->status }}
                                         </span>
                                     </td>
-                                    <td class="px-4 py-2 text-slate-500">{{ $quote->sent_at ? \Carbon\Carbon::parse($quote->sent_at)->format('d/m/Y') : '—' }}</td>
+                                    <td class="px-4 py-2 text-slate-500">{{ $quote->sent_at ? \App\Support\SiteTime::format($quote->sent_at, 'd/m/Y') : '—' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

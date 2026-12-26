@@ -170,7 +170,7 @@
                         
                         <div class="stat-item">
                             <label>Ngày tạo:</label>
-                            <span class="stat-value">{{ $document->created_at ? $document->created_at->format('d/m/Y H:i') : 'N/A' }}</span>
+                            <span class="stat-value">{{ $document->created_at ? \App\Support\SiteTime::format($document->created_at, 'd/m/Y H:i') : 'N/A' }}</span>
                         </div>
                     </div>
                 </div>

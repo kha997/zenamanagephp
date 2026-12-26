@@ -27,7 +27,7 @@
                         <td class="text-sm text-slate-600">{{ $instance->templateVersion?->semver ?? '—' }}</td>
                         <td class="text-sm text-slate-600">{{ $instance->finished_steps_count }}/{{ $instance->steps_count }}</td>
                         <td class="text-sm text-slate-600">{{ $instance->status }}</td>
-                        <td class="text-sm text-slate-600">{{ optional($instance->created_at)->format('d/m/Y') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($instance->created_at, 'd/m/Y') }}</td>
                         <td>
                             <a href="{{ route('app.projects.work-instances.show', ['project' => $project->id, 'instance' => $instance->id]) }}" class="operator-button operator-button-inline">Chi tiết</a>
                         </td>

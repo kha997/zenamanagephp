@@ -13,6 +13,7 @@ use App\Models\Project;
 use App\Models\Rfi;
 use App\Models\SiteDiary;
 use App\Models\Task;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -223,7 +224,7 @@ class ReportPageController extends Controller
                         $rfi->project?->name,
                         $rfi->status,
                         $rfi->priority,
-                        optional($rfi->created_at)->format('Y-m-d H:i'),
+                        SiteTime::format($rfi->created_at, 'Y-m-d H:i'),
                     ]),
             ],
             'material-requests' => [
@@ -241,7 +242,7 @@ class ReportPageController extends Controller
                         $materialRequest->status,
                         $materialRequest->estimated_cost,
                         (string) $materialRequest->required_date,
-                        optional($materialRequest->created_at)->format('Y-m-d H:i'),
+                        SiteTime::format($materialRequest->created_at, 'Y-m-d H:i'),
                     ]),
             ],
             'site-diaries' => [
@@ -276,7 +277,7 @@ class ReportPageController extends Controller
                         $ncr->project?->name,
                         $ncr->severity,
                         $ncr->status,
-                        optional($ncr->created_at)->format('Y-m-d H:i'),
+                        SiteTime::format($ncr->created_at, 'Y-m-d H:i'),
                     ]),
             ],
         };

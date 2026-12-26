@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
+
+/**
+ * OWN-2026-024 S0.34 — how a page shows a moment the system recorded (created, approved, sent at): in the time of the
+ * people and sites it is for. The database keeps UTC.
+ *
+ * Only for such moments. A date or time that somebody typed (an appointment, a deadline, a working time, a payment date) is
+ * stored as typed and is shown as it is.
+ */
+final class SiteTime
+{
+    public const ZONE = 'Asia/Ho_Chi_Minh';
+
+    /** Null for no moment, so that a page can write its own dash. */
+    public static function format(DateTimeInterface|string|null $moment, string $format = 'd/m/Y H:i'): ?string
+    {
+        if ($moment === null || $moment === '') {
+            return null;
+        }
+
+        // An immutable copy: the model keeps its own value. A string without a zone is UTC, as stored.
+        return CarbonImmutable::parse($moment, 'UTC')->setTimezone(self::ZONE)->format($format);
+    }
+}

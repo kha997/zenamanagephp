@@ -31,7 +31,7 @@
                 <x-ui.card title="Phản hồi">
                     <div class="whitespace-pre-line text-slate-800">{{ $rfi->response }}</div>
                     <div class="mt-3 text-sm text-slate-500">
-                        {{ $rfi->respondedBy?->name ?? '—' }} · {{ optional($rfi->responded_at)->format('d/m/Y H:i') ?? '' }}
+                        {{ $rfi->respondedBy?->name ?? '—' }} · {{ \App\Support\SiteTime::format($rfi->responded_at, 'd/m/Y H:i') ?? '' }}
                     </div>
                 </x-ui.card>
             @elseif ($rfi->status === 'open' || $rfi->status === 'escalated')
@@ -69,7 +69,7 @@
                     <x-ui.field-value label="Người tạo" :value="$rfi->createdBy?->name ?? '—'" />
                     <x-ui.field-value label="Giao cho" :value="$rfi->assignedTo?->name ?? 'Chưa giao'" />
                     <x-ui.field-value label="Hạn trả lời" :value="optional($rfi->due_date)->format('d/m/Y') ?? '—'" />
-                    <x-ui.field-value label="Ngày tạo" :value="optional($rfi->created_at)->format('d/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($rfi->created_at, 'd/m/Y H:i')" />
                 </div>
             </x-ui.card>
 

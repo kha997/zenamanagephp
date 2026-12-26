@@ -14102,7 +14102,7 @@ parameters:
 		-
 			message: '#^Call to an undefined method Illuminate\\Support\\Optional\:\:format\(\)\.$#'
 			identifier: method.notFound
-			count: 4
+			count: 1
 			path: app/Http/Controllers/Web/ReportPageController.php
 
 		-
@@ -14118,7 +14118,7 @@ parameters:
 			path: app/Http/Controllers/Web/ReportPageController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection\<int,stdClass\>\:\:map\(\) expects callable\(stdClass, int\)\: array\{mixed, mixed, mixed, mixed, mixed, mixed\}, Closure\(App\\Models\\Ncr\)\: array\{mixed, mixed, mixed, mixed, mixed, mixed\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection\<int,stdClass\>\:\:map\(\) expects callable\(stdClass, int\)\: array\{mixed, mixed, mixed, mixed, mixed, string\|null\}, Closure\(App\\Models\\Ncr\)\: array\{mixed, mixed, mixed, mixed, mixed, string\|null\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Web/ReportPageController.php
@@ -14130,7 +14130,7 @@ parameters:
 			path: app/Http/Controllers/Web/ReportPageController.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection\<int,stdClass\>\:\:map\(\) expects callable\(stdClass, int\)\: array\{mixed, mixed, mixed, mixed, mixed, string, mixed\}, Closure\(App\\Models\\MaterialRequest\)\: array\{mixed, mixed, mixed, mixed, mixed, string, mixed\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection\<int,stdClass\>\:\:map\(\) expects callable\(stdClass, int\)\: array\{mixed, mixed, mixed, mixed, mixed, string, string\|null\}, Closure\(App\\Models\\MaterialRequest\)\: array\{mixed, mixed, mixed, mixed, mixed, string, string\|null\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Web/ReportPageController.php
@@ -45733,7 +45733,7 @@ parameters:
 			count: 2
 			path: app/Services/WorkTemplateCrudService.php
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection<int,stdClass>\:\:map\(\) expects callable\(stdClass, int\)\: array\{string, string, mixed, string, string, mixed\}, Closure\(App\\Models\\Rfi\)\: array\{string, string, mixed, string, string, mixed\} given\.$#'
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection<int,stdClass>\:\:map\(\) expects callable\(stdClass, int\)\: array\{string, string, mixed, string, string, string\|null\}, Closure\(App\\Models\\Rfi\)\: array\{string, string, mixed, string, string, string\|null\} given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Web/ReportPageController.php

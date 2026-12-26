@@ -24,7 +24,7 @@
         <strong>Email:</strong> {{ $user->email }}<br>
         <strong>Role:</strong> {{ $roleDisplayName }}<br>
         <strong>Organization:</strong> {{ $organizationName }}<br>
-        <strong>Joined:</strong> {{ $user->joined_at ? $user->joined_at->format('F d, Y \a\t g:i A') : 'Just now' }}
+        <strong>Joined:</strong> {{ $user->joined_at ? \App\Support\SiteTime::format($user->joined_at, 'F d, Y \a\t g:i A') : 'Just now' }}
     </div>
 </div>
 

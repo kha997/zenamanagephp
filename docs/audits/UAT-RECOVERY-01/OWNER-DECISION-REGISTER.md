@@ -996,14 +996,14 @@ Unchanged, recorded:
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 32 — S0.34: pages show the system's own times in Vietnamese time (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-26; local only).** The database keeps UTC, and most pages printed it unchanged: "Duyệt lúc", "Ngày tạo", "Ngày gửi" and the like were seven hours behind, and between midnight and seven in the morning a day behind.
+**Part 32 — S0.34: pages show the system's own times in Vietnamese time (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-26).** The database keeps UTC, and most pages printed it unchanged: "Duyệt lúc", "Ngày tạo", "Ngày gửi" and the like were seven hours behind, and between midnight and seven in the morning a day behind.
 
 - **Now:** one rule, `App\Support\SiteTime::format()`, prints the moments the system records (created, approved, sent, answered, blocked, decided, published, last used) in the time of Asia/Ho_Chi_Minh: on the pages except the timesheet, in the CSV of RFIs, material requests and defects, in the invitation mails, and as "today" and the approval date in printed contracts, quotes, projects and payment certificates. A test refuses a page or mail that prints such a column directly.
 - **Treasury:** the days its reports derive from a recorded moment (an advance's payment day and what is due from it, the settlement day and month in the timeline, the day of a self-approval, a wallet's last activity, a route's day in a fund chain) are now days at the site, in the pages, the CSV and the treasury API alike.
 - **Not changed:** the stored data, the timestamps in the API and what a person typed (diary date, appointment, deadline, payment date, working times).
 - **Also:** the known point of Part 31 is fixed (a file that is no picture, sent to a record closed meanwhile, now gets its message), and `scripts/backup-files.sh` also names `storage/app/treasury`.
 
-Committed locally as `17c96e07b`, not pushed. Full validation of these files on 2026-12-26: Feature 2916 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 819 of 819, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
+Committed as `17c96e07b`; pushed on 2026-12-26 on the Owner's typed "Đồng ý đẩy lên" (`a5c353911..185cecf5e`, fast-forward). Full validation of these files on 2026-12-26: Feature 2916 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 819 of 819, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
 
 `INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (treasury days still in UTC, the wording of this part, the invitation mails, the reach of the scan test); round 2 `approved` the 67 committed files (hash list sha256 `af1e29d37f27a061f06099c7ede9a06b90de149aef9767ce279165fdfd3b87fc`). It noted that the treasury days are guarded by a test of the services, not of the pages.
 
@@ -1012,6 +1012,20 @@ Unchanged, recorded, for a later change:
 - Rules and default dates that ask for "today" (overdue, latest allowed date, the date filled in on a form) use the UTC day (except site diaries and the two morning reminders), so before seven in the morning they still mean yesterday. An appointment or a deadline is compared with the current UTC time.
 - An OPPM snapshot stores its own "lập lúc" as text; snapshots made before this change keep the UTC text.
 - `PUT api/v1/tasks/{id}` answers 500 when a non-empty list of dependencies is sent, or actual hours without estimated hours. Its only page, `tasks/form.blade.php`, is not reached by any route.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 33 — S0.35: one time in the timesheet (Owner "Đồng ý sửa", typed in this session on 2026-12-26; local only).** The timer stored UTC and a typed entry the time as typed, in the same columns. The timer was therefore shown seven hours early, an overlap between the two was missed or wrongly refused, a timer started before seven in the morning was booked on the day before (on the first of a month: in the month before, which payroll counts), and the automatic stop at 23:59 came at 06:59 the next morning.
+
+- **Now:** `work_date`, `started_at` and `ended_at` of a time entry are the clock at the site, for the timer as for a typed entry (`SiteTime::wallClock()`). Typed entries were already so and keep their meaning. "Today" in the timesheet (the latest allowed date, the date filled in, the current week of timesheet and review, the current month of the report) is the day at the site.
+- **Existing entries are not changed.** A closed entry of the timer from before this change still shows seven hours early; one started before seven in the morning is also booked on the day before. Its length in minutes, which reports and payroll use, was right unless the wrong comparison or the early stop had cut it. Such an entry can be told apart: `source` is `timer` and `started_at` lies next to `created_at` (the row may be written shortly after the start was read), not seven hours after it. Correcting them would change stored data and needs the Owner's decision.
+- **Exception:** a timer that is running while the new version is installed is stored once in the time at the site, with an audit record, when its person next opens the timesheet or "my work", stops it, starts another or types an entry; otherwise it would gain seven hours. If the version is rolled back, running timers must be stopped first.
+- No migration, permission or grant.
+- **Tests:** new `UatRecovery18pS35TimesheetSiteTimeTest`. In `TimeEntryTest` and `OperatorMobileLayoutTest` only the frozen clock is now set in the time at the site, which is what their expected times mean; no assertion was changed. `MonthCloseConcurrencyTest` gained a case: on MySQL, two people who type time at once, with no timer running, do not wait for each other.
+
+Committed locally as `1de0fef36`, not pushed. Full validation of these files on 2026-12-26: Feature 2923 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 825 of 825, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; the timesheet tests and `MonthCloseConcurrencyTest` (7 of 7) also passed on MySQL. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
+
+`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (a timer running during the upgrade was shown in two times and compared in UTC; the report's month had no test), round 2 `approved` with a note on a lock between two people, which was then fixed, round 3 `approved` the 10 committed files (hash list sha256 `753bfd87c1abcdf8fe3a18e85538d1b58b7cb86ab8bc013097c7fd33fbd57f3d`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

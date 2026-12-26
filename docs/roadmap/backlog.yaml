@@ -508,17 +508,19 @@ epics:
         updated_at: 2026-12-26
         done_evidence: "17c96e07b; independent review approved (round 2); full validation (register Part 32)"
         owner_decision: "Owner typed \"Làm tiếp việc còn mở\" in the side session (2026-12-26; register Part 32)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 32)."
+        start_gate: "Pushed 2026-12-26 on the owner's typed OK (register Part 32)."
         acceptance_criteria:
           - "Pages, reports and mails show the moments the system recorded in Asia/Ho_Chi_Minh, except the timesheet (S0.35); stored data, API timestamps and typed dates do not change."
       - id: S0.35
         title: "Timesheet: the timer stores UTC, a typed working time is stored as typed (OWN-2026-024)"
         priority: P1
-        status: proposed
+        status: done
         updated_at: 2026-12-26
-        start_gate: "Not started; needs the owner's OK."
+        done_evidence: "1de0fef36; independent review approved (round 3); full validation (register Part 33)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-26; register Part 33)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 33)."
         acceptance_criteria:
-          - "Timer and typed entries show and compare in one time; how existing entries are read is decided first."
+          - "Timer and typed entries are stored, shown and compared in the time at the site; existing entries are not changed."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

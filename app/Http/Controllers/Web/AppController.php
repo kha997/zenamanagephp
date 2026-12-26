@@ -7,6 +7,7 @@ use App\Models\EventRecord;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -27,7 +28,7 @@ class AppController extends Controller
             'completedToday' => Task::query()
                 ->where('tenant_id', $tenantId)
                 ->where('status', 'done')
-                ->whereDate('updated_at', now()->toDateString())
+                ->whereBetween('updated_at', SiteTime::dayBounds(SiteTime::today()))
                 ->count(),
             'teamMembers' => User::query()->where('tenant_id', $tenantId)->count(),
             'projects' => Project::query()->where('tenant_id', $tenantId)->count(),
@@ -128,8 +129,8 @@ class AppController extends Controller
         // OWN-2026-024 S0.6: tasks of this user's projects plus tasks really assigned to it (T1); the Owner sees all.
         $tasks = \App\Support\VisibleTaskScope::apply(Task::query()->where('tenant_id', $tenantId), $this->viewer())
             ->whereNotNull('end_date')
-            ->whereDate('end_date', '>=', now()->toDateString())
-            ->whereDate('end_date', '<=', now()->addDays(30)->toDateString())
+            ->whereDate('end_date', '>=', SiteTime::today()->toDateString())
+            ->whereDate('end_date', '<=', SiteTime::today()->addDays(30)->toDateString())
             ->with('project:id,tenant_id,name,code')
             ->orderBy('end_date')
             ->get(['id', 'tenant_id', 'project_id', 'name', 'title', 'status', 'end_date']);

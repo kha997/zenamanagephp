@@ -67,7 +67,7 @@ class ProjectDelayStatusTest extends TestCase
 
     public function test_late_when_today_is_past_committed_end(): void
     {
-        Carbon::setTestNow('2026-07-19 23:59:00');
+        Carbon::setTestNow('2026-07-19 16:59:00'); // 23:59 at the site
 
         $result = ProjectDelayStatus::evaluate(
             $this->project(['status' => 'active', 'end_date' => '2026-09-01']),
@@ -80,7 +80,7 @@ class ProjectDelayStatusTest extends TestCase
 
     public function test_forecast_late_when_current_end_moved_past_committed_end(): void
     {
-        Carbon::setTestNow('2026-07-19 00:01:00');
+        Carbon::setTestNow('2026-07-18 17:01:00'); // 00:01 at the site
 
         $result = ProjectDelayStatus::evaluate(
             $this->project(['status' => 'active', 'end_date' => '2026-09-15']),
@@ -118,7 +118,7 @@ class ProjectDelayStatusTest extends TestCase
 
     public function test_datetime_strings_compare_date_only(): void
     {
-        Carbon::setTestNow('2026-07-19 00:00:01');
+        Carbon::setTestNow('2026-07-18 17:00:01'); // 00:00:01 at the site
 
         // Committed end is "today" with a later time-of-day — NOT late.
         $result = ProjectDelayStatus::evaluate(

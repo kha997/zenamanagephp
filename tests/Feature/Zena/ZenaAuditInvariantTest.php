@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Role as AppRole;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
@@ -96,7 +97,7 @@ class ZenaAuditInvariantTest extends TestCase
             'subject' => 'Audit subject',
             'description' => 'Describe the issue',
             'priority' => 'medium',
-            'due_date' => now()->addDay()->toDateString(),
+            'due_date' => SiteTime::today()->addDay()->toDateString(),
         ];
 
         $createResponse = $this->zenaPost('api/zena/rfis', $tenant, $createPayload, $token);

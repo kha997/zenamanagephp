@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Project;
 use App\Models\Treasury\TreasuryPeriodLock as Lock;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -63,7 +64,7 @@ class TreasuryPeriodLockService
     public function lock(Project $project, User $actor, string $through, ?string $reason = null): Lock
     {
         $date = $this->parse($through, 'locked_through');
-        if ($date->greaterThan(Carbon::today())) {
+        if ($date->greaterThan(SiteTime::today())) {
             throw new TreasuryRuleViolation('Không khoá kỳ ở tương lai.', 'locked_through');
         }
 

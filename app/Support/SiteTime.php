@@ -38,4 +38,25 @@ final class SiteTime
     {
         return Carbon::parse((string) self::format($moment ?? Carbon::now(), 'Y-m-d H:i:s'));
     }
+
+    /**
+     * S0.36 — the day it is at the site, as a plain date (midnight) to compare with, and store beside, days that somebody
+     * typed. Before 7 a.m. the UTC day is still the day before. Never pass it to format().
+     */
+    public static function today(): Carbon
+    {
+        return self::wallClock()->startOfDay();
+    }
+
+    /**
+     * S0.36 — the first and last moment, in UTC as stored, of a day at the site: for "done today" on a recorded moment.
+     *
+     * @return array{Carbon, Carbon}
+     */
+    public static function dayBounds(DateTimeInterface $day): array
+    {
+        $start = Carbon::parse($day->format('Y-m-d'), self::ZONE);
+
+        return [$start->copy()->utc(), $start->copy()->endOfDay()->utc()];
+    }
 }

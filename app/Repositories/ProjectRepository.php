@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\Project;
 use App\Models\Tenant;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
@@ -511,11 +512,11 @@ class ProjectRepository
         }
 
         $progress = $completedTasks / $totalTasks;
-        $daysElapsed = now()->diffInDays($project->start_date);
+        $daysElapsed = SiteTime::wallClock()->diffInDays($project->start_date);
         $estimatedTotalDays = $daysElapsed / $progress;
         $remainingDays = $estimatedTotalDays - $daysElapsed;
 
-        return now()->addDays($remainingDays)->toDateString();
+        return SiteTime::wallClock()->addDays($remainingDays)->toDateString();
     }
 
     /**

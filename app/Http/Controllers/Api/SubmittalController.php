@@ -12,6 +12,7 @@ use App\Models\Submittal;
 use App\Services\SubmittalLifecycleService;
 use App\Services\ZenaAuditLogger;
 use App\Support\ProjectRecordNumber;
+use App\Support\SiteTime;
 use App\Support\SubmittalContentRules;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -146,7 +147,7 @@ class SubmittalController extends ApiBaseController
                 'description' => 'required|string',
                 'submittal_type' => 'required|in:shop_drawing,material_sample,product_data,test_report,other',
                 'specification_section' => 'nullable|string|max:255',
-                'due_date' => 'nullable|date|after:today',
+                'due_date' => 'nullable|date|after:' . SiteTime::today()->toDateString(),
                 'contractor' => 'nullable|string|max:255',
                 'manufacturer' => 'nullable|string|max:255',
             ]);

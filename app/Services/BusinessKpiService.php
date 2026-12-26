@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\ContractPayment;
 use App\Models\Opportunity;
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\Cache;
 
 class BusinessKpiService
@@ -29,7 +30,7 @@ class BusinessKpiService
                 ->where('pipeline_stage', Opportunity::STAGE_WON)
                 ->get(['updated_at', 'estimated_fee', 'external_quote_snapshot'])
                 ->each(function (Opportunity $opportunity) use (&$result): void {
-                    $month = $opportunity->updated_at->format('Y-m');
+                    $month = (string) SiteTime::format($opportunity->updated_at, 'Y-m'); // the month at the site (S0.36)
                     $revenue = $this->revenueFor($opportunity);
                     $result[$month] = ($result[$month] ?? 0.0) + $revenue;
                 });

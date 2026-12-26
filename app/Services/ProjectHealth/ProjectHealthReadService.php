@@ -14,6 +14,7 @@ use App\Models\Treasury\TreasuryWallet;
 use App\Services\ProjectDelayStatus;
 use App\Services\Treasury\TreasuryBalanceService;
 use App\Services\Treasury\TreasuryDashboardService;
+use App\Support\SiteTime;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -46,8 +47,8 @@ class ProjectHealthReadService
      */
     public function forProject(Project $project, bool $includeTreasuryAlerts = true): array
     {
-        // One clock for every section: ProjectDelayStatus reads Carbon::now() itself, so no caller-supplied date here.
-        $today = Carbon::now()->startOfDay();
+        // One clock for every section: ProjectDelayStatus reads the day at the site itself, so no caller-supplied date here.
+        $today = SiteTime::today();
         $hasTreasury = TreasuryWallet::query()->withoutGlobalScopes()
             ->where('tenant_id', $this->tenantId($project))
             ->where('project_id', $this->projectId($project))

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Project;
 use App\Repositories\ProjectRepository;
+use App\Support\SiteTime;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -182,7 +183,7 @@ class ProjectService
     {
         $prefix = 'PRJ';
         $tenantCode = strtoupper(substr(md5($tenantId), 0, 3));
-        $timestamp = date('Ymd');
+        $timestamp = SiteTime::today()->format('Ymd');
         $random = strtoupper(substr(uniqid(), -4));
 
         return "{$prefix}-{$tenantCode}-{$timestamp}-{$random}";

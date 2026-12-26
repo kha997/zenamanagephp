@@ -11,6 +11,7 @@ use App\Models\Payroll\OverheadPeriod;
 use App\Models\User;
 use App\Services\Payroll\OverheadService;
 use App\Services\Payroll\PayrollRuleViolation;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,9 +34,9 @@ class OverheadPageController extends Controller
     public function index(Request $request): View
     {
         abort_unless($this->overhead->canManage($this->user()), 403);
-        $month = (string) $request->query('month', now()->format('Y-m'));
+        $month = (string) $request->query('month', SiteTime::today()->format('Y-m'));
         if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) !== 1) {
-            $month = now()->format('Y-m');
+            $month = SiteTime::today()->format('Y-m');
         }
         $tenantId = (string) $this->user()->tenant_id;
         $period = $this->overhead->periodFor($tenantId, $month);

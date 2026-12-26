@@ -9,6 +9,7 @@ use App\Models\Task;
 use App\Services\ProjectHealth\ProjectHealthReadService;
 use App\Support\ServiceLine;
 use App\Support\ServiceLineProvenance;
+use App\Support\SiteTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -45,7 +46,7 @@ class ProjectOppmReadService
      */
     public function forProject(Project $project): array
     {
-        $today = Carbon::now()->startOfDay();
+        $today = SiteTime::today();
         $health = $this->health->forProject($project, includeTreasuryAlerts: false);
         // GAP-110 A-1 / W-1: overlay rows join the work groups by component id; display order wins over start date
         // when set; weights are only shown (with their total), never used for progress.

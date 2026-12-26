@@ -15,6 +15,7 @@ use App\Services\DeliverablePdfExportService;
 use App\Services\DeliverableTemplateVersionService;
 use App\Services\DocumentContext\DocumentContextRegistry;
 use App\Support\InspectionAuthority;
+use App\Support\SiteTime;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -363,7 +364,7 @@ class ContractPageController extends Controller
                         'name' => self::ADVANCE_PAYMENT_NAME,
                         'amount' => $advance,
                         'status' => \App\Models\ContractPayment::STATUS_PLANNED,
-                        'due_date' => now()->addDays(7),
+                        'due_date' => SiteTime::today()->addDays(7),
                     ]);
                 } elseif ($payment->status === \App\Models\ContractPayment::STATUS_PLANNED) {
                     $payment->forceFill(['amount' => $advance])->save();
@@ -758,7 +759,7 @@ class ContractPageController extends Controller
                 'name' => 'Nghiệm thu KL kỳ ' . $cert->period_no,
                 'amount' => (float) $cert->net_payable,
                 'status' => \App\Models\ContractPayment::STATUS_PLANNED,
-                'due_date' => now()->addDays(14),
+                'due_date' => SiteTime::today()->addDays(14),
             ]);
 
             // Write EventRecord — includes deduction fields

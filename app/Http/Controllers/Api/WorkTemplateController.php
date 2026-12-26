@@ -22,6 +22,7 @@ use App\Services\TaskAssignmentShares;
 use App\Services\WorkTemplateCrudService;
 use App\Services\WorkTemplatePackageService;
 use App\Services\ZenaAuditLogger;
+use App\Support\SiteTime;
 use App\Support\TaskCreationAuthority;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -1354,7 +1355,7 @@ class WorkTemplateController extends BaseApiController
             return CarbonImmutable::parse($project->start_date)->startOfDay();
         }
 
-        return CarbonImmutable::now()->startOfDay();
+        return SiteTime::today()->toImmutable();
     }
 
     /**

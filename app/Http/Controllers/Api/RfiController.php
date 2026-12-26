@@ -15,6 +15,7 @@ use App\Services\RfiEscalationService;
 use App\Services\RfiLifecycleService;
 use App\Services\ZenaAuditLogger;
 use App\Support\ProjectRecordNumber;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -108,7 +109,7 @@ class RfiController extends ApiBaseController
                 'question' => 'nullable|string',
                 'description' => 'required|string',
                 'priority' => 'required|in:low,medium,high,urgent',
-                'due_date' => 'nullable|date|after:today',
+                'due_date' => 'nullable|date|after:' . SiteTime::today()->toDateString(),
                 'assigned_to' => 'nullable|exists:users,id',
                 'location' => 'nullable|string|max:255',
                 'drawing_reference' => 'nullable|string|max:255',

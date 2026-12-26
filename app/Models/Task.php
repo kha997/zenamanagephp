@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Services\TaskDependencyService;
+use App\Support\SiteTime;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -545,7 +546,7 @@ class Task extends Model
     public function scopeOverdue(Builder $query): Builder
     {
         $query->whereIn('tasks.status', self::OPEN_STATUSES)
-            ->whereDate('tasks.end_date', '<', now()->toDateString());
+            ->whereDate('tasks.end_date', '<', SiteTime::today()->toDateString());
 
         return $query;
     }
@@ -560,8 +561,8 @@ class Task extends Model
     public function scopeDueSoon(Builder $query, int $days = 3): Builder
     {
         $query->whereIn('tasks.status', self::OPEN_STATUSES)
-            ->whereDate('tasks.end_date', '>=', now()->toDateString())
-            ->whereDate('tasks.end_date', '<=', now()->addDays($days)->toDateString());
+            ->whereDate('tasks.end_date', '>=', SiteTime::today()->toDateString())
+            ->whereDate('tasks.end_date', '<=', SiteTime::today()->addDays($days)->toDateString());
 
         return $query;
     }

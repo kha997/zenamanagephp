@@ -9,6 +9,7 @@ use App\Models\Rfi;
 use App\Models\Task;
 use App\Models\User;
 use App\Support\DashboardProjectScope;
+use App\Support\SiteTime;
 use Illuminate\Support\Collection;
 
 final class RoleBasedWidgetDataCalculator
@@ -46,7 +47,7 @@ final class RoleBasedWidgetDataCalculator
         } elseif ($role === 'site_engineer') {
             $overview['daily_inspections'] = QcInspection::query()
                 ->whereHas('qcPlan', fn ($query) => $query->whereIn('project_id', $projects->pluck('id')))
-                ->whereDate('inspection_date', today())->count();
+                ->whereDate('inspection_date', SiteTime::today())->count();
         } elseif ($role === 'qc_inspector') {
             $overview['pending_ncrs'] = Ncr::query()->whereIn('project_id', $projects->pluck('id'))
                 ->where('status', 'open')->count();

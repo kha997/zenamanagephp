@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Support\SiteTime;
+
 /**
  * Centralized Validation Rules.
  *
@@ -74,7 +76,7 @@ class ValidationRules
 
     public static function date(): string
     {
-        return 'nullable|date|after_or_equal:today';
+        return 'nullable|date|after_or_equal:' . SiteTime::today()->toDateString();
     }
 
     public static function datePast(): string

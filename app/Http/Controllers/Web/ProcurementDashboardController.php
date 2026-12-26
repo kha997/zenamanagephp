@@ -13,6 +13,7 @@ use App\Models\Ncr;
 use App\Models\QcInspection;
 use App\Models\Rfi;
 use App\Models\Submittal;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 
@@ -43,7 +44,7 @@ class ProcurementDashboardController extends Controller
             ->where('tenant_id', $tenantId)
             ->whereIn('status', ['open', 'escalated'])
             ->whereNotNull('due_date')
-            ->where('due_date', '<', now()->startOfDay())
+            ->where('due_date', '<', SiteTime::today())
             ->count();
 
         $submittalPendingCount = Submittal::query()

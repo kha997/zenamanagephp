@@ -226,7 +226,7 @@ class TreasuryReportService
      */
     public function report(Project $project, string $key, ?Carbon $today = null): array
     {
-        $today = ($today ?? Carbon::now())->copy()->startOfDay();
+        $today = ($today ?? SiteTime::today())->copy()->startOfDay();
         [$headers, $rows] = match ($key) {
             'cashflow' => $this->cashflow($project),
             'wallets' => $this->wallets($project, $today),

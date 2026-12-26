@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Models;
 
+use App\Support\SiteTime;
 use Src\Foundation\Helpers\AuthHelper;
 
 use Illuminate\Database\Eloquent\Model;
@@ -124,7 +125,7 @@ class Component extends Model
             'value' => $value,
             'unit' => $unit,
             'description' => $description,
-            'measured_date' => now()->toDateString(),
+            'measured_date' => SiteTime::today()->toDateString(),
             'created_by' => $this->resolveActorId(),
         ]);
     }

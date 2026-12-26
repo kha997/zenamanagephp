@@ -11,9 +11,9 @@ use App\Models\UserRoleProject;
 use App\Services\Treasury\TreasuryDashboardService;
 use App\Services\Treasury\TreasuryReportService;
 use App\Services\Treasury\TreasuryTimelineService;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -60,7 +60,7 @@ class TreasuryReportController extends BaseApiController
             return $this->notFound('Project not found');
         }
         $this->authorize('treasury.view-project', $model);
-        $month = (string) $request->query('month', Carbon::now()->format('Y-m'));
+        $month = (string) $request->query('month', SiteTime::today()->format('Y-m'));
         if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month) !== 1) {
             return $this->validationError(['month' => ['Tháng phải có dạng YYYY-MM.']]);
         }

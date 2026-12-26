@@ -7,7 +7,7 @@
     {{-- GAP-110 D-1: management decisions of one project; writes need the project PM or project.update (E-1). --}}
     @php
         $statuses = \App\Models\ProjectOppm\OppmDecision::STATUSES;
-        $today = now()->toDateString();
+        $today = \App\Support\SiteTime::today()->toDateString();
     @endphp
     <x-ui.page-header :title="'Quyết định cần xử lý — ' . $project->name" description="Các quyết định Owner / PM cần đưa ra cho dự án, người quyết, hạn và kết quả.">
         <x-ui.button-link :href="route('app.projects.oppm', $project->id)" variant="secondary">Về OPPM</x-ui.button-link>

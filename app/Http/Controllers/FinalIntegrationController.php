@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\LaunchChecklistService;
+use App\Support\SiteTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -194,7 +195,7 @@ class FinalIntegrationController extends Controller
     public function generateLaunchReport()
     {
         $report = [
-            'launch_date' => now()->toDateString(),
+            'launch_date' => SiteTime::today()->toDateString(),
             'system_status' => $this->launchChecklistService->getSystemStatus(),
             'readiness_score' => $this->launchChecklistService->getReadinessScore(),
             'test_coverage' => $this->launchChecklistService->getTestCoverage(),

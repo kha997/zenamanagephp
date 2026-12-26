@@ -9,6 +9,7 @@ use App\Models\Payroll\OverheadPeriod;
 use App\Models\User;
 use App\Services\Payroll\PayrollService;
 use App\Services\Payroll\ProjectPnlService;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -63,7 +64,7 @@ class ProjectPnlPageController extends Controller
         }
         $latest = OverheadPeriod::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->where('status', OverheadPeriod::STATUS_CLOSED)->max('period');
 
-        return is_string($latest) ? $latest : now()->format('Y-m');
+        return is_string($latest) ? $latest : SiteTime::today()->format('Y-m');
     }
 
     private function user(): User

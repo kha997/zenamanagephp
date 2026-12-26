@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
@@ -119,6 +120,7 @@ class ProjectBaselineTest extends TestCase
 
     public function test_project_show_renders_baseline_card_and_delay_badge(): void
     {
+        Carbon::setTestNow('2026-11-05 03:00:00'); // before the project's end, whatever the day the test runs
         $this->actingAs($this->manager)->post(
             route('app.projects.baseline.store', $this->project->id),
             ['type' => 'execution', 'note' => 'Chốt lần đầu']

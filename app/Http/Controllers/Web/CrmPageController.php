@@ -28,6 +28,7 @@ use App\Services\DeliverableTemplateVersionService;
 use App\Services\DocumentContext\DocumentContextRegistry;
 use App\Services\QuoteLifecycleService;
 use App\Services\ZenaBoqIntegrationService;
+use App\Support\SiteTime;
 use App\Support\VietnameseMoneyWords;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -924,7 +925,7 @@ class CrmPageController extends Controller
             'lines.*.code' => ['nullable', 'string', 'max:50'],
             'lines.*.benchmark_type' => ['nullable', 'string', Rule::in(PriceReferenceEntry::VALID_BENCHMARK_TYPES)],
             'lines.*.evidence_note' => ['nullable', 'string', 'max:500'],
-            'lines.*.evidence_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'lines.*.evidence_date' => ['nullable', 'date', 'before_or_equal:' . SiteTime::today()->toDateString()],
         ]);
 
         DB::transaction(function () use ($quote, $validated, $tenantId) {
@@ -961,7 +962,7 @@ class CrmPageController extends Controller
                         'unit_price' => $line['unit_price'],
                         'benchmark_type' => $line['benchmark_type'],
                         'evidence_note' => $line['evidence_note'] ?? null,
-                        'evidenced_at' => $line['evidence_date'] ?? now()->toDateString(),
+                        'evidenced_at' => $line['evidence_date'] ?? SiteTime::today()->toDateString(),
                         'created_by' => (string) Auth::id(),
                     ]);
                 }

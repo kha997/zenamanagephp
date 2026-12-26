@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\UserDashboard;
 use App\Services\DashboardService;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -337,7 +338,7 @@ class DashboardController extends Controller
                     ->whereIn('status', ['pending', 'in_progress'])->count(),
                 'completedToday' => \App\Models\Task::where('tenant_id', $tenantId)
                     ->where('status', 'completed')
-                    ->whereDate('updated_at', today())->count(),
+                    ->whereBetween('updated_at', SiteTime::dayBounds(SiteTime::today()))->count(),
                 'teamMembers' => \App\Models\User::where('tenant_id', $tenantId)
                     ->where('is_active', true)->count(),
                 'projects' => \App\Models\Project::where('tenant_id', $tenantId)->count(),
@@ -706,10 +707,10 @@ class DashboardController extends Controller
     {
         $data = [];
         for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
+            $date = SiteTime::today()->subDays($i);
             $completed = \App\Models\Task::where('tenant_id', $tenantId)
                 ->where('status', 'completed')
-                ->whereDate('updated_at', $date)
+                ->whereBetween('updated_at', SiteTime::dayBounds($date))
                 ->count();
             $data[] = ['date' => $date->format('M d'), 'value' => $completed];
         }

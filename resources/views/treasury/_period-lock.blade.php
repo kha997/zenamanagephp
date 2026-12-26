@@ -13,7 +13,7 @@
                     @csrf
                     <div class="operator-field">
                         <label for="lock_through">Khoá đến hết ngày</label>
-                        <input id="lock_through" name="locked_through" type="date" class="operator-input" max="{{ now()->toDateString() }}" required>
+                        <input id="lock_through" name="locked_through" type="date" class="operator-input" max="{{ \App\Support\SiteTime::today()->toDateString() }}" required>
                     </div>
                     <div class="operator-field">
                         <label for="lock_reason">Ghi chú</label>

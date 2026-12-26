@@ -271,7 +271,7 @@ class TreasuryAdvanceService
             'source_wallet_id' => (string) $rejected->source_wallet_id,
             'destination_party_id' => (string) $rejected->destination_party_id,
             'amount' => (string) $rejected->amount,
-            'transaction_date' => $rejected->transaction_date?->toDateString() ?? now()->toDateString(),
+            'transaction_date' => $rejected->transaction_date?->toDateString() ?? SiteTime::today()->toDateString(),
             'reference' => $rejected->reference,
             'description' => $rejected->description,
             'due_date' => $rejected->due_date?->toDateString(),
@@ -385,7 +385,7 @@ class TreasuryAdvanceService
 
         return DB::transaction(function () use ($actor, $advance, $pending, $plan, $note, $selfApproval, $project): Settlement {
             // GAP-107 L-1: no posting dated inside a locked period (project row locked first).
-            app(TreasuryPeriodLockService::class)->requireOpen($project, \Illuminate\Support\Carbon::today());
+            app(TreasuryPeriodLockService::class)->requireOpen($project, SiteTime::today());
             $this->expenses->lockCostSources($plan);
             $this->lockAdvance($advance);
             $locked = $this->lockDocument($advance);
@@ -468,7 +468,7 @@ class TreasuryAdvanceService
 
         return DB::transaction(function () use ($actor, $advance, $settlement, $reason, $project): Settlement {
             // GAP-107 L-1: no posting dated inside a locked period (project row locked first).
-            app(TreasuryPeriodLockService::class)->requireOpen($project, \Illuminate\Support\Carbon::today());
+            app(TreasuryPeriodLockService::class)->requireOpen($project, SiteTime::today());
             $applies = Allocation::query()
                 ->where('advance_settlement_id', (string) $settlement->id)
                 ->where('direction', Allocation::DIRECTION_APPLY)
@@ -577,7 +577,7 @@ class TreasuryAdvanceService
      */
     public function ageing(Project $project, ?Carbon $today = null): array
     {
-        $today = ($today ?? Carbon::now())->copy()->startOfDay();
+        $today = ($today ?? SiteTime::today())->copy()->startOfDay();
         $term = $this->advanceTerm($project);
         $rows = [];
         $totals = array_fill_keys(self::BUCKETS, 0);
@@ -625,7 +625,7 @@ class TreasuryAdvanceService
     public function detail(Document $document): array
     {
         $row = $this->projectDocument($document);
-        $row['advance'] = $this->summaryRow($document, Carbon::now()->startOfDay(), $this->advanceTerm($document));
+        $row['advance'] = $this->summaryRow($document, SiteTime::today(), $this->advanceTerm($document));
         $advance = $this->advanceRow($document);
         $settlements = [];
         if ($advance !== null) {
@@ -733,7 +733,7 @@ class TreasuryAdvanceService
         }
         $party = TreasuryFinancialParty::query()->whereKey($advance->financial_party_id)->first();
         $wallet = TreasuryWallet::query()->whereKey($document->source_wallet_id)->first();
-        // The day at the site (S0.34). $today is still the UTC day, before seven in the morning the day before: never below 0.
+        // The day at the site (S0.34), as $today is (S0.36). A caller may pass an earlier day: never below 0.
         $postedOn = Carbon::parse((string) SiteTime::format($document->posted_at ?? $document->created_at, 'Y-m-d'));
         $days = max(0, (int) $postedOn->diffInDays($today, false));
         // GAP-108 Q-1: an explicit due date wins; without one the advance is due on the last day of the configured
@@ -844,7 +844,7 @@ class TreasuryAdvanceService
         }
         $dueDate = trim((string) ($data['due_date'] ?? ''));
         if ($dueDate !== '') {
-            self::requireDueDateFrom($dueDate, (string) ($data['transaction_date'] ?? now()->toDateString()));
+            self::requireDueDateFrom($dueDate, (string) ($data['transaction_date'] ?? SiteTime::today()->toDateString()));
         }
 
         return [$wallet, $party];
@@ -929,7 +929,7 @@ class TreasuryAdvanceService
         $dueDate = trim((string) ($data['due_date'] ?? ''));
 
         return [
-            'transaction_date' => (string) ($data['transaction_date'] ?? now()->toDateString()),
+            'transaction_date' => (string) ($data['transaction_date'] ?? SiteTime::today()->toDateString()),
             'due_date' => $dueDate === '' ? null : $dueDate,
             'reference' => $reference === '' ? null : $reference,
             'description' => $description === '' ? null : $description,

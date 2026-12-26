@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\DesignItem;
 use App\Models\Task;
+use App\Support\SiteTime;
 use App\Support\Work\OpenWorkItem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -24,7 +25,7 @@ class OpenWorkReadQuery
      */
     public function collect(string $tenantId): Collection
     {
-        $today = Carbon::now()->startOfDay();
+        $today = SiteTime::today();
 
         $tasks = Task::query()
             ->where('tenant_id', $tenantId)

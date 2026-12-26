@@ -16,7 +16,6 @@ use App\Models\Task;
 use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -49,7 +48,7 @@ class ReportPageController extends Controller
         $tenantId = (string) Auth::user()?->tenant_id;
 
         // Cửa sổ 12 tháng: 9 tháng trước -> 2 tháng tới (spec: Definitions).
-        $start = Carbon::now()->startOfMonth()->subMonths(9);
+        $start = SiteTime::today()->startOfMonth()->subMonths(9);
         $months = [];
         $cursor = $start->copy();
         for ($i = 0; $i < 12; $i++) {
@@ -118,7 +117,7 @@ class ReportPageController extends Controller
         return view('reports.cashflow', [
             'rows' => $rows,
             'hasAny' => $hasAny,
-            'currentMonth' => Carbon::now()->format('Y-m'),
+            'currentMonth' => SiteTime::today()->format('Y-m'),
         ]);
     }
 

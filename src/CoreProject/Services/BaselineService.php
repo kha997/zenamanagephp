@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Services;
 
+use App\Support\SiteTime;
 use App\Support\BaselineTenantBoundary;
 use Src\CoreProject\Models\Baseline;
 use Src\CoreProject\Models\Project;
@@ -58,7 +59,7 @@ class BaselineService
         }
         
         // Tính toán variance về thời gian
-        $currentDate = Carbon::now();
+        $currentDate = SiteTime::wallClock();
         $plannedDuration = $baseline->getDurationInDays();
         $actualDuration = $project->start_date ? $project->start_date->diffInDays($currentDate) : 0;
         
@@ -314,8 +315,8 @@ class BaselineService
         $project = Project::findOrFail($projectId);
         
         // Tính toán dữ liệu từ project hiện tại
-        $startDate = $project->start_date ?? Carbon::now();
-        $endDate = $project->end_date ?? Carbon::now()->addDays(30);
+        $startDate = $project->start_date ?? SiteTime::today();
+        $endDate = $project->end_date ?? SiteTime::today()->addDays(30);
         $cost = $project->actual_cost ?? 0;
         
         // Tính version tiếp theo

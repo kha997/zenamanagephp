@@ -17,6 +17,7 @@ use App\Models\UserDashboard;
 use App\Services\Dashboard\DashboardWidgetCatalog;
 use App\Services\Dashboard\WidgetDataContext;
 use App\Support\DashboardProjectScope;
+use App\Support\SiteTime;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -241,7 +242,7 @@ class DashboardRoleBasedService
 
             case 'site_engineer':
                 $overview['daily_inspections'] = Inspection::whereIn('project_id', $projects->pluck('id'))
-                    ->whereDate('scheduled_date', today())
+                    ->whereDate('scheduled_date', SiteTime::today())
                     ->count();
                 break;
 

@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -45,8 +46,8 @@ class IntegrationTest extends TestCase
         $projectResponse = $this->apiPost('/api/v1/projects', [
             'name' => 'Integration Test Project',
             'description' => 'Test project for integration testing',
-            'start_date' => now()->format('Y-m-d'),
-            'end_date' => now()->addMonths(6)->format('Y-m-d'),
+            'start_date' => SiteTime::today()->format('Y-m-d'),
+            'end_date' => SiteTime::today()->addMonths(6)->format('Y-m-d'),
             'status' => 'planning',
             'code' => 'PRJ-' . strtoupper(Str::random(6)),
         ]);
@@ -60,8 +61,8 @@ class IntegrationTest extends TestCase
             'name' => 'Integration Test Task',
             'description' => 'Test task for integration testing',
             'project_id' => $projectId,
-            'start_date' => now()->format('Y-m-d'),
-            'end_date' => now()->addWeeks(2)->format('Y-m-d'),
+            'start_date' => SiteTime::today()->format('Y-m-d'),
+            'end_date' => SiteTime::today()->addWeeks(2)->format('Y-m-d'),
             'status' => 'pending',
         ]);
 

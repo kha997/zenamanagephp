@@ -13,6 +13,7 @@ use App\Models\QcPlan;
 use App\Models\Task;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -312,7 +313,7 @@ class UatRecovery18hS26BrokenForEverybodyTest extends TestCase
 
     public function test_overdue_and_due_soon_filters(): void
     {
-        $day = static fn (int $days): string => now()->addDays($days)->toDateString();
+        $day = static fn (int $days): string => SiteTime::today()->addDays($days)->toDateString();
         $this->task('hôm qua', ['end_date' => $day(-1)]);
         $this->task('hôm qua, tạm dừng', ['end_date' => $day(-1), 'status' => 'on_hold']);
         $this->task('hôm qua, xong', ['end_date' => $day(-1), 'status' => 'completed']);

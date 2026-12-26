@@ -19,6 +19,7 @@ use App\Services\ErrorEnvelopeService;
 use App\Services\ZenaAuditLogger;
 use App\Support\DashboardProjectScope;
 use App\Support\ProjectRecordNumber;
+use App\Support\SiteTime;
 use App\Support\TaskCreationAuthority;
 use App\Support\VisibleRecordScope;
 use Illuminate\Database\Eloquent\Builder;
@@ -1116,8 +1117,8 @@ class ChangeRequestController extends BaseApiController
                 ?? 'Canonical delta task created from applied change request.',
             'status' => Task::STATUS_PENDING,
             'priority' => $this->normalizeTaskPriority((string) $changeRequest->priority),
-            'start_date' => now()->toDateString(),
-            'end_date' => $approvedDays > 0 ? now()->addDays($approvedDays)->toDateString() : now()->toDateString(),
+            'start_date' => SiteTime::today()->toDateString(),
+            'end_date' => $approvedDays > 0 ? SiteTime::today()->addDays($approvedDays)->toDateString() : SiteTime::today()->toDateString(),
         ]);
 
         if ($changeRequest->task_id !== $task->id) {
@@ -1150,9 +1151,9 @@ class ChangeRequestController extends BaseApiController
             ->max('version');
 
         $approvedDays = (int) ($changeRequest->approved_schedule_days ?? $changeRequest->impact_days ?? 0);
-        $startDate = $project?->start_date?->toDateString() ?? now()->toDateString();
+        $startDate = $project?->start_date?->toDateString() ?? SiteTime::today()->toDateString();
         $endDate = $project?->end_date?->copy()?->addDays($approvedDays)->toDateString()
-            ?? now()->addDays(max($approvedDays, 1))->toDateString();
+            ?? SiteTime::today()->addDays(max($approvedDays, 1))->toDateString();
         $cost = (float) ($changeRequest->approved_cost ?? $changeRequest->impact_cost ?? 0);
 
         $baseline = Baseline::create([

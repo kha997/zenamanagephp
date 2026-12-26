@@ -2,6 +2,7 @@
 
 namespace Src\WorkTemplate\Services;
 
+use App\Support\SiteTime;
 use Src\Foundation\Helpers\AuthHelper;
 
 use Carbon\Carbon;
@@ -131,7 +132,7 @@ class TemplateService
         $partialSync = $options['partial_sync'] ?? false;
         $baseStartDate = isset($options['start_date']) 
             ? Carbon::parse($options['start_date']) 
-            : Carbon::now();
+            : SiteTime::today();
         
         $templateData = $template->json_body ?? $template->template_data ?? [];
         

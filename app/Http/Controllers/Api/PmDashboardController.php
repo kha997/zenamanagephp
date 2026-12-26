@@ -18,6 +18,7 @@ use App\Support\Dashboard\Freshness;
 use App\Support\Dashboard\MetricGuard;
 use App\Support\Dashboard\MetricResult;
 use App\Support\Dashboard\Reliability;
+use App\Support\SiteTime;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -390,7 +391,7 @@ class PmDashboardController extends Controller
 
         $start = $project->start_date;
         $end = $project->end_date;
-        $now = now()->startOfDay();
+        $now = SiteTime::today();
 
         $totalDays = (int) $start->diffInDays($end);
         $elapsedDays = (int) $start->diffInDays($now);
@@ -428,7 +429,7 @@ class PmDashboardController extends Controller
 
                 $start = $project->start_date;
                 $end = $project->end_date;
-                $now = now()->startOfDay();
+                $now = SiteTime::today();
 
                 $totalDays = (int) $start->diffInDays($end);
                 $elapsedDays = (int) $start->diffInDays($now);

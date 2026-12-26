@@ -921,6 +921,13 @@ Route::prefix('operator')->name('operator.')->middleware(['auth', 'tenant.isolat
     Route::post('/inspections/{inspection}/ncrs/{ncr}/status', [App\Http\Controllers\Web\InspectionPageController::class, 'updateNcrStatus'])->middleware('rbac:inspection.conduct')->name('inspections.ncrs.update-status');
     Route::post('/inspections/{inspection}/ncrs/{ncr}/assignee', [App\Http\Controllers\Web\InspectionPageController::class, 'updateNcrAssignee'])->middleware('rbac:inspection.edit')->name('inspections.ncrs.update-assignee');
     Route::post('/inspections/{inspection}/ncrs/{ncr}/capa-tasks', [App\Http\Controllers\Web\InspectionPageController::class, 'storeNcrCapaTask'])->middleware(['rbac:inspection.edit', 'rbac:task.create'])->name('inspections.ncrs.capa-tasks.store');
+    // OWN-2026-024 S0.33: photos; who may add, see or remove one follows the record (SitePhotoService).
+    Route::post('/inspections/{inspection}/photos', [App\Http\Controllers\Web\SitePhotoController::class, 'storeForInspection'])->middleware('rbac:inspection.conduct')->name('inspections.photos.store');
+    Route::get('/inspections/{inspection}/photos/{photo}', [App\Http\Controllers\Web\SitePhotoController::class, 'showForInspection'])->middleware('rbac:inspection.view')->name('inspections.photos.show');
+    Route::delete('/inspections/{inspection}/photos/{photo}', [App\Http\Controllers\Web\SitePhotoController::class, 'destroyForInspection'])->middleware('rbac:inspection.conduct')->name('inspections.photos.destroy');
+    Route::post('/inspections/{inspection}/ncrs/{ncr}/photos', [App\Http\Controllers\Web\SitePhotoController::class, 'storeForNcr'])->middleware('rbac:inspection.conduct')->name('inspections.ncrs.photos.store');
+    Route::get('/inspections/{inspection}/ncrs/{ncr}/photos/{photo}', [App\Http\Controllers\Web\SitePhotoController::class, 'showForNcr'])->middleware('rbac:inspection.view')->name('inspections.ncrs.photos.show');
+    Route::delete('/inspections/{inspection}/ncrs/{ncr}/photos/{photo}', [App\Http\Controllers\Web\SitePhotoController::class, 'destroyForNcr'])->middleware('rbac:inspection.conduct')->name('inspections.ncrs.photos.destroy');
 
     // Materials
     Route::get('/materials', [App\Http\Controllers\Web\MaterialPageController::class, 'index'])->middleware('rbac:material.view')->name('materials.index');
@@ -966,6 +973,9 @@ Route::prefix('operator')->name('operator.')->middleware(['auth', 'tenant.isolat
     Route::post('/site-diaries/{id}/return', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'return'])->middleware('rbac:site_diary.approve')->name('site-diaries.return');
     Route::get('/site-diaries/{id}/edit', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'edit'])->middleware('rbac:site_diary.create')->name('site-diaries.edit');
     Route::put('/site-diaries/{id}', [App\Http\Controllers\Web\SiteDiaryPageController::class, 'update'])->middleware('rbac:site_diary.create')->name('site-diaries.update');
+    Route::post('/site-diaries/{id}/photos', [App\Http\Controllers\Web\SitePhotoController::class, 'storeForDiary'])->middleware('rbac:site_diary.create')->name('site-diaries.photos.store');
+    Route::get('/site-diaries/{id}/photos/{photo}', [App\Http\Controllers\Web\SitePhotoController::class, 'showForDiary'])->middleware('rbac:site_diary.view')->name('site-diaries.photos.show');
+    Route::delete('/site-diaries/{id}/photos/{photo}', [App\Http\Controllers\Web\SitePhotoController::class, 'destroyForDiary'])->middleware('rbac:site_diary.create')->name('site-diaries.photos.destroy');
 
     // Receipts
     Route::get('/receipts', [App\Http\Controllers\Web\ReceiptPageController::class, 'index'])->name('receipts.index');

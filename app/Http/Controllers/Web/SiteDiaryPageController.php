@@ -6,10 +6,12 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Api\SiteDiaryController as ApiSiteDiaryController;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Web\Concerns\AddsSitePhotos;
 use App\Http\Controllers\Web\Concerns\DelegatesToApiControllers;
 use App\Models\Project;
 use App\Models\SiteDiary;
 use App\Models\User;
+use App\Services\SitePhotoService;
 use App\Support\SiteDiaryReviewers;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -20,6 +22,7 @@ use Throwable;
 
 class SiteDiaryPageController extends Controller
 {
+    use AddsSitePhotos;
     use DelegatesToApiControllers;
 
     public function index(Request $request): View
@@ -114,13 +117,16 @@ class SiteDiaryPageController extends Controller
         }
 
         $this->authorize('view', $siteDiary);
+        /** @var User $user */
+        $user = Auth::user();
 
         return view('site-diaries.show', [
             'siteDiary' => $siteDiary,
+            'photoCard' => app(SitePhotoService::class)->card($user, $siteDiary),
         ]);
     }
 
-    public function store(Request $request, ApiSiteDiaryController $apiController): RedirectResponse
+    public function store(Request $request, ApiSiteDiaryController $apiController, SitePhotoService $photos): RedirectResponse
     {
         $this->authorize('create', SiteDiary::class);
 
@@ -137,6 +143,7 @@ class SiteDiaryPageController extends Controller
             'visitors' => ['nullable', 'string'],
             'delays_issues' => ['nullable', 'string'],
         ], ApiSiteDiaryController::MESSAGES, ApiSiteDiaryController::ATTRIBUTES);
+        $request->validate(...SitePhotoService::rules(false)); // before anything is stored
 
         // OWN-2026-024 S0.10: only into a project the user may see.
         if (!\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $validated['project_id'])) {
@@ -151,7 +158,12 @@ class SiteDiaryPageController extends Controller
             return back()->withInput()->with('error', 'Không thể xử lý yêu cầu.');
         }
 
-        return $this->handleMutationResponse(
+        return $this->withPhotos(
+            $request,
+            $response,
+            fn (User $user, string $id): SiteDiary => $photos->diary($user, $id),
+            static fn (string $id): string => route('operator.site-diaries.show', $id),
+        ) ?? $this->handleMutationResponse(
             $response,
             route('operator.site-diaries.index'),
             'Tạo nhật ký công trường thành công'

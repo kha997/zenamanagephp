@@ -42,13 +42,19 @@
                 </x-ui.card>
             @endif
 
+            @include('site-photos._card')
+
             {{-- OWN-2026-024 S0.19: its inspector or the project's manager carries it out. --}}
             @if ($mayCarryOut && in_array($inspection->status, ['scheduled', 'in_progress'], true))
                 <x-ui.card :title="$inspection->status === 'scheduled' ? 'Thực hiện kiểm định' : 'Hoàn tất kiểm định'">
-                    @if ($errors->any())
+                    {{-- Photo errors are shown at the photos. --}}
+                    @php
+                        $formErrors = collect($errors->getMessages())->reject(fn ($messages, $field) => str_starts_with($field, 'photo'))->flatten();
+                    @endphp
+                    @if ($formErrors->isNotEmpty())
                         <div class="operator-error-list">
                             <ul class="space-y-1 text-sm">
-                                @foreach ($errors->all() as $error)
+                                @foreach ($formErrors as $error)
                                     <li>{{ $error }}</li>
                                 @endforeach
                             </ul>
@@ -152,7 +158,7 @@
         <x-ui.card title="Ghi nhận NCR mới">
             <details class="operator-phone-collapse" open @if (! $errors->any()) data-phone-collapse @endif>
             <summary class="operator-phone-collapse-summary">Mở form ghi nhận NCR</summary>
-            <form method="POST" action="{{ route('operator.inspections.ncrs.store', $inspection->id) }}" class="space-y-5">
+            <form method="POST" action="{{ route('operator.inspections.ncrs.store', $inspection->id) }}" enctype="multipart/form-data" class="space-y-5">
                 @csrf
 
                 <div class="operator-form-grid">
@@ -186,6 +192,8 @@
                     <label for="ncr_description">Mô tả điểm không phù hợp <span class="text-rose-600">*</span></label>
                     <textarea id="ncr_description" name="description" class="operator-textarea" required>{{ old('description') }}</textarea>
                 </div>
+
+                @include('site-photos._picker', ['pickerId' => 'ncr_photos', 'required' => false])
 
                 <button type="submit" class="operator-button operator-button-primary">Ghi nhận NCR</button>
             </form>

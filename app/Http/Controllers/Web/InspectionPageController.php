@@ -7,12 +7,14 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Api\InspectionController as ApiInspectionController;
 use App\Http\Controllers\Api\TaskController as ApiTaskController;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Web\Concerns\AddsSitePhotos;
 use App\Http\Controllers\Web\Concerns\DelegatesToApiControllers;
 use App\Models\Ncr;
 use App\Models\Project;
 use App\Models\QcInspection;
 use App\Models\QcPlan;
 use App\Models\User;
+use App\Services\SitePhotoService;
 use App\Support\InspectionAuthority;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -24,6 +26,7 @@ use Throwable;
 
 class InspectionPageController extends Controller
 {
+    use AddsSitePhotos;
     use DelegatesToApiControllers;
 
     public function index(Request $request): View
@@ -187,11 +190,12 @@ class InspectionPageController extends Controller
             'inspection' => $inspection,
             'ncrs' => $ncrs,
             'mayCarryOut' => $mayCarryOut,
+            'photoCard' => $user instanceof User ? app(SitePhotoService::class)->card($user, $inspection) : null,
             'assignees' => $mayCarryOut && $project instanceof Project ? $this->peopleOf([$project]) : collect(),
         ]);
     }
 
-    public function storeNcr(Request $request, string $inspection, ApiInspectionController $apiController): RedirectResponse
+    public function storeNcr(Request $request, string $inspection, ApiInspectionController $apiController, SitePhotoService $photos): RedirectResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -199,6 +203,7 @@ class InspectionPageController extends Controller
             'severity' => ['nullable', 'in:low,medium,high,critical'],
             'assigned_to' => ['nullable', 'string'],
         ]);
+        $request->validate(...SitePhotoService::rules(false)); // before anything is stored
 
         $validated = array_filter($validated, static fn ($value) => $value !== null && $value !== '');
 
@@ -210,7 +215,12 @@ class InspectionPageController extends Controller
             return back()->withInput()->with('error', 'Không thể tạo NCR.');
         }
 
-        return $this->stepResponse($response, route('operator.inspections.show', $inspection), 'Đã tạo NCR');
+        return $this->withPhotos(
+            $request,
+            $response,
+            fn (User $user, string $id): Ncr => $photos->defect($user, $inspection, $id),
+            static fn (string $id): string => route('operator.inspections.ncrs.show', ['inspection' => $inspection, 'ncr' => $id]),
+        ) ?? $this->stepResponse($response, route('operator.inspections.show', $inspection), 'Đã tạo NCR');
     }
 
     public function showNcr(string $inspection, string $ncr): View
@@ -232,6 +242,8 @@ class InspectionPageController extends Controller
         return view('inspections.ncr-show', [
             'ncr' => $ncrModel,
             'inspectionId' => $inspection,
+            // The visible inspection, with its project: the photo rule reads both.
+            'photoCard' => $user instanceof User ? app(SitePhotoService::class)->card($user, (clone $ncrModel)->setRelation('inspection', $inspectionModel)) : null,
             'mayUpdate' => $user instanceof User && $user->hasPermission('inspection.conduct') && InspectionAuthority::updatesDefect($user, $ncrModel, $inspectionModel),
             'mayClose' => $manages && $user->hasPermission('inspection.conduct'),
             'mayAssign' => $manages && $user->hasPermission('inspection.edit'),

@@ -21,6 +21,8 @@
                 <div class="whitespace-pre-line text-slate-800">{{ $ncr->description }}</div>
             </x-ui.card>
 
+            @include('site-photos._card')
+
             @if ($ncr->root_cause || $ncr->corrective_action || $ncr->preventive_action || $ncr->resolution)
                 <x-ui.card title="Phân tích và xử lý">
                     <div class="space-y-4">
@@ -58,10 +60,14 @@
             {{-- OWN-2026-024 S0.19: its assignee moves a defect forward; the project's manager or the Owner closes it. --}}
             @if ($nextStatus !== null && ($nextStatus === 'closed' ? $mayClose : $mayUpdate))
                 <x-ui.card :title="$nextLabel">
-                    @if ($errors->any())
+                    {{-- Photo errors are shown at the photos. --}}
+                    @php
+                        $formErrors = collect($errors->getMessages())->reject(fn ($messages, $field) => str_starts_with($field, 'photo'))->flatten();
+                    @endphp
+                    @if ($formErrors->isNotEmpty())
                         <div class="operator-error-list">
                             <ul class="space-y-1 text-sm">
-                                @foreach ($errors->all() as $error)
+                                @foreach ($formErrors as $error)
                                     <li>{{ $error }}</li>
                                 @endforeach
                             </ul>

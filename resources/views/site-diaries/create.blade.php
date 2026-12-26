@@ -1,6 +1,8 @@
 @extends('layouts.operator')
 
-@php($today = now(\App\Models\SiteDiary::SITE_TIMEZONE)->toDateString())
+@php
+    $today = now(\App\Models\SiteDiary::SITE_TIMEZONE)->toDateString();
+@endphp
 
 @section('title', 'Tạo nhật ký công trường')
 @section('page_title', 'Tạo nhật ký công trường')
@@ -14,17 +16,21 @@
     </x-ui.page-header>
 
     <x-ui.card title="Thông tin nhật ký">
-        @if ($errors->any())
+        {{-- Photo errors are shown at the photos. --}}
+        @php
+            $formErrors = collect($errors->getMessages())->reject(fn ($messages, $field) => str_starts_with($field, 'photo'))->flatten();
+        @endphp
+        @if ($formErrors->isNotEmpty())
             <div class="operator-error-list">
                 <ul class="space-y-1 text-sm">
-                    @foreach ($errors->all() as $error)
+                    @foreach ($formErrors as $error)
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>
             </div>
         @endif
 
-        <form method="POST" action="{{ route('operator.site-diaries.store') }}" class="space-y-5">
+        <form method="POST" action="{{ route('operator.site-diaries.store') }}" enctype="multipart/form-data" class="space-y-5">
             @csrf
 
             <div class="operator-form-grid">
@@ -49,6 +55,8 @@
             </div>
 
             @include('site-diaries._content', ['siteDiary' => null])
+
+            @include('site-photos._picker', ['pickerId' => 'site_photos', 'required' => false])
 
             <button type="submit" class="operator-button operator-button-primary">Tạo nhật ký</button>
         </form>

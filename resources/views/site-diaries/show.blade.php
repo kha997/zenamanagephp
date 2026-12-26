@@ -11,8 +11,12 @@
         <x-ui.button-link :href="route('operator.site-diaries.index')" variant="secondary">Quay lại</x-ui.button-link>
     </x-ui.page-header>
 
-    @if ($errors->any())
-        <div class="operator-error-list">{{ $errors->first() }}</div>
+    {{-- Photo errors are shown at the photos. --}}
+    @php
+        $formErrors = collect($errors->getMessages())->reject(fn ($messages, $field) => str_starts_with($field, 'photo'))->flatten();
+    @endphp
+    @if ($formErrors->isNotEmpty())
+        <div class="operator-error-list">{{ $formErrors->first() }}</div>
     @endif
 
     @include('site-diaries._returned')
@@ -67,6 +71,8 @@
             <p class="whitespace-pre-line text-slate-700">{{ $siteDiary->delays_issues }}</p>
         </x-ui.card>
     @endif
+
+    <div class="my-6">@include('site-photos._card')</div>
 
     <div class="flex flex-wrap items-center gap-3">
         @if ($siteDiary->status === 'draft' && auth()->user()?->can('update', $siteDiary))

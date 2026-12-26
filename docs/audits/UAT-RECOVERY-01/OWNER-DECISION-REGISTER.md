@@ -951,7 +951,7 @@ Full validation on 2026-12-25, before the commit: Feature 2889 (34 skipped), Int
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 30 — S0.32: an RFI and a submittal can be created in every project, whatever its name (Owner "Đồng ý sửa", typed in this session on 2026-12-25; local only).** The Owner was asked whether to number RFIs and submittals as change requests since S0.31, leaving the numbers already given as they are.
+**Part 30 — S0.32: an RFI and a submittal can be created in every project, whatever its name (Owner "Đồng ý sửa", typed in this session on 2026-12-25).** The Owner was asked whether to number RFIs and submittals as change requests since S0.31, leaving the numbers already given as they are.
 
 - **Cause:** as in Part 29, `api/zena/rfis` and `api/zena/submittals` (also behind the web forms) cut the first three bytes of the project's name, which could split a Vietnamese letter. RFI numbers must also differ across all companies, so the first RFI of a second project whose name starts with the same three bytes failed too. Submittal numbers need not differ; two such projects got the same ones.
 - **Now:** the project's own code and a running number, for example `PRJ-662-20261225-077E-RFI-0001` and `PRJ-662-20261225-077E-SUB-0001`. Change requests, RFIs and submittals share one class (`App\Support\ProjectRecordNumber`, before `ChangeRequestNumber`) and count apart. The rules of Part 29 hold for all three: after the highest number of that kind the project already has, a number already taken is skipped, and the project row is locked until the record is stored. Change request numbers do not change by this.
@@ -964,7 +964,35 @@ Unchanged, recorded: of the production role set only the Owner holds `rfi.create
 
 Full validation on 2026-12-25 and 26, before the commit: Feature 2898 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 802, MySQL parity 9, Dusk 26 of 26; Unit 960 with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures; PHPStan, SSOT lint and deptrac clean. Two parts of that run failed first. SSOT lint refused the new test, which built its address from a variable; the addresses are now written out, and the lint and this test (SQLite and MySQL) were run again without a failure. 7 of the 26 Dusk tests failed because their two halves ran at the same time on one MySQL server, where migration `2025_09_20_132400` (S0.11) took a foreign key of the other database for its own; with a server for each half all 26 passed.
 
-`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (the manual check for RFIs could not be repeated with the script kept; no fault in the production code), round 2 `approved` after a repeatable run, round 3 `approved` for the two edits in the test, bound to file hashes. The code and the test are committed as `278324030`, identical to the approved files. After the approval this register gained only this result and the validation figures.
+`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (the manual check for RFIs could not be repeated with the script kept; no fault in the production code), round 2 `approved` after a repeatable run, round 3 `approved` for the two edits in the test, bound to file hashes. The code and the test are committed as `278324030`, identical to the approved files. After the approval this register gained only this result and the validation figures. Pushed on 2026-12-26 on the Owner's typed "Đồng ý đẩy lên" (`306f2b4d5..6aec5755c`, fast-forward); CI on `6aec5755c` was green (37 of 37 checks).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 31 — S0.33: photos of site diaries, inspections and defects (Owner "Làm phần ảnh", typed in this session on 2026-12-26; local only).** The Owner was offered: whoever may write a diary, carry out an inspection or record a defect may add photos; whoever may open the record sees them. No permission code and no grant is new; the table approved on 2026-12-19 is applied.
+
+| Record | Who adds a photo | Until | Who removes one |
+|---|---|---|---|
+| Site diary | who may write it | it is submitted (again possible when it is returned) | the same people |
+| Inspection | its inspector, the project's manager | it is completed | the person who added it, in the same period |
+| Defect (NCR) | its inspector or the project's manager while it is open; its assignee until it is resolved | see left | the person who added it, in the same period |
+
+- **Seeing:** whoever may open the record; anyone else gets the answer for a missing one, also for the file itself. Files are on the private disk (`storage/app/site-photos`, part of the backup), never under a public address.
+- **Approval of a diary:** a photo is content. Who adds or removes one counts as a writer and may not approve that diary (S0.18). The page says so.
+- **Limits:** JPG, PNG or WEBP, checked on the content; 10 photos at a time, 30 per record, 9 MB each. The browser also stops at 9 MB in one sending; the server takes at most 10 MB per form. The browser makes photos smaller before sending (longest side 1920 pixels), which also removes the location a phone writes into them; if a browser cannot do that, the original is sent and kept as it is.
+- **Where:** on the page of the record, and in the forms for a new diary and a new defect.
+- New table `site_photos` (expand only). The older free-form lists `qc_inspections.photos` and `ncrs.attachments`, which hold no files, are unchanged.
+
+Evidence: new test `UatRecovery18nS33SitePhotosTest` (14 tests, 634 assertions; SQLite and MySQL 8.0.46). Tried in a browser at desktop and phone width with made-up data: adding photos to a diary, recording a defect with a photo, clearing a choice. The migration was run up, down and up again on MySQL.
+
+Full validation on 2026-12-26, before the commit: Feature 2912 (34 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 816, MySQL parity 9, Dusk 26 of 26; Unit 960 with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures; PHPStan, SSOT lint and deptrac clean. After that run began, small display corrections were made in four page templates and the new test; the diary, inspection and photo tests (SQLite and MySQL), PHPStan and SSOT lint were run again on the approved files, all without a failure.
+
+`INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (eight small points, among them a refusal that was not shown and repeated queries; no access or data fault), rounds 2 and 3 `approved`, bound to file hashes. The code and the test are committed as `ca4beec4a`, identical to the approved files. After the approval this register gained only this result, the validation figures and the first point below.
+
+Unchanged, recorded:
+- Known, small: when a record is closed while its page is open and the person then sends a file that is not a picture, nothing is stored but no message says why.
+- The project baseline API answers 500 on every list, read, compare, create and update call, on SQLite and MySQL; only deleting by id works, and no page uses it. Repair or retire it is still the Owner's decision (BSL-Q1).
+- The inspection page shows its creation time in UTC, seven hours behind; photos show the time at the site.
+- `scripts/backup-files.sh` now names the photo folder; it still leaves out `storage/app/treasury` (treasury evidence). `backup:run` packs all of `storage/app`.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

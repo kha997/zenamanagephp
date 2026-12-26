@@ -1029,7 +1029,7 @@ Committed as `1de0fef36` (records `6d0ccfe31`); pushed fast-forward `185cecf5e..
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 34 — S0.36: "today" is the day at the site (Owner "Đồng ý sửa", typed in this session on 2026-12-26; local only).** The system took "today" from the UTC clock, so before seven in the morning it was still yesterday: a form filled in yesterday's date, a date of today was refused as "in the future", an item was not yet overdue, and on the first of a month pages opened on the month before.
+**Part 34 — S0.36: "today" is the day at the site (Owner "Đồng ý sửa", typed in this session on 2026-12-26).** The system took "today" from the UTC clock, so before seven in the morning it was still yesterday: a form filled in yesterday's date, a date of today was refused as "in the future", an item was not yet overdue, and on the first of a month pages opened on the month before.
 
 - **Now** (`SiteTime::today()`, and `SiteTime::dayBounds()` for a moment the system recorded): treasury (dates filled in, latest allowed date, reconciliation, route legs, period lock, ageing, report month), milestones, overdue and due-soon tasks, project delay and OPPM, evidence dates of a price, "from today" rules of projects, RFIs, submittals and tickets, dates written by a change request, a contract payment, a baseline or a template, staff still active, the current month of cash flow, overhead, payroll and P&L, and the date or year inside new codes and quote numbers. "Done today" counts the day at the site.
 - **At any hour, not only in the early morning:** the activity feed's day filter left out what was recorded between midnight and seven, and the monthly revenue put a deal won in those hours of the first of a month in the month before. Both follow the site now.
@@ -1042,9 +1042,22 @@ Known and left as it is:
 - An appointment typed with a time is compared with the UTC time.
 - `GET api/v1/rbac/audit-log` and the user export compare a date sent to them with the UTC moment. The old mock layout and code no route reaches keep the UTC day; names of exported files keep the UTC time.
 
-Committed locally as `930c46342`, not pushed. Full validation on 2026-12-26: Feature 2931 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 833 of 833, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures. After it only three test files changed (`BusinessKpiServiceTest`, `QuoteModelTest`, `ProjectBaselineTest`); they passed at the present time and at the New Year clock.
+Committed as `930c46342` (records `12b2b9be2`); pushed fast-forward `6d0ccfe31..12b2b9be2` on the Owner's typed "Đồng ý đẩy lên" (2026-12-26). CI on the exact head `12b2b9be2`: 36 of 37 checks passed; the security scan failed on new advisories for a library this change does not touch (Part 35). Full validation on 2026-12-26: Feature 2931 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 833 of 833, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures. After it only three test files changed (`BusinessKpiServiceTest`, `QuoteModelTest`, `ProjectBaselineTest`); they passed at the present time and at the New Year clock.
 
 `INDEPENDENT_REVIEW` by a separate agent: round 1 `changes_requested` (activity feed and monthly revenue were missed), round 2 `changes_requested` (one existing test would fail on the last evening of a month), round 3 `approved` the 84 committed files (hash list sha256 `8815e9bfd05df116ad60f859d19f3c3c5746a2e2bb1a827d8dcc5829b515bb66`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 35 — S0.37: Carbon and axios upgraded for new advisories (Owner "Đồng ý nâng", typed in this session on 2026-12-26; local only).** The security scan of CI failed on `12b2b9be2` because of two Carbon advisories published that day. They were reported to the Owner before any change.
+
+- `nesbot/carbon` 3.15.2 → 3.17.0: GHSA-5cvh-686p-h46c (medium) and GHSA-3hfg-7jjg-93f8 (low), long date strings that cost much CPU time. By its own text the first concerns 3.16.1, so 3.15.2 was probably never exposed to it. 3.17.0 also fixes GHSA-wmq3-qcp5-6wrg (medium, unserialize of a period), to which no direct exposure was found.
+- `axios` 1.21.0 → 1.23.0: GHSA-26pv-57r2-4g6r (moderate; it does not fail CI). The application sets no `baseURL`.
+- Lock files only; `proxy-from-env` is no longer needed. `composer audit` and `npm audit` report nothing.
+- **For a release:** the front end must be built again (`npm ci`, `npm run build`), or browsers keep the old axios. `Dockerfile.prod` does both.
+
+Committed locally as `5d10483fe`, not pushed. Full validation on 2026-12-26: Feature 2931 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 833 of 833, MySQL parity 9, Dusk 26 of 26 (run again on a front end built with the new axios), performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` (hash list sha256 `07c275d63b40cb43f1cfb8f6145b2d7a3c504d2dd8d60b77a83dee072d4505ed`). It read the source changes of both libraries and compared the date results of the old and the new Carbon: identical. Carbon 3.17.0 was only hours old at that time.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -3,6 +3,7 @@
 namespace Src\CoreProject\Resources;
 
 use App\Http\Resources\BaseApiResource;
+use App\Support\SiteTime;
 
 /**
  * Task API Resource
@@ -93,7 +94,7 @@ class TaskResource extends BaseApiResource
      */
     private function isOverdue(): bool
     {
-        return $this->end_date && $this->end_date->isPast() && $this->status !== 'completed';
+        return SiteTime::isPastDue($this->end_date) && $this->status !== 'completed';
     }
     
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SiteTime;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -131,7 +132,7 @@ class SupportTicket extends Model
      */
     public function scopeOverdue($query)
     {
-        return $query->where('due_date', '<', now())
+        return $query->where('due_date', '<', SiteTime::today()->toDateString())
             ->where('status', '!=', 'closed');
     }
 
@@ -192,7 +193,7 @@ class SupportTicket extends Model
      */
     public function getIsOverdueAttribute()
     {
-        return $this->due_date && $this->due_date->isPast() && $this->status !== 'closed';
+        return SiteTime::isPastDue($this->due_date) && $this->status !== 'closed';
     }
 
     /**
@@ -353,14 +354,9 @@ class SupportTicket extends Model
             return 'breach';
         }
 
-        $hoursUntilDue = $this->due_date ? now()->diffInHours($this->due_date, false) : null;
-
-        if ($hoursUntilDue !== null) {
-            if ($hoursUntilDue < 0) {
-                return 'breach';
-            } elseif ($hoursUntilDue < 24) {
-                return 'warning';
-            }
+        // A warning on the day of the deadline and the day before it.
+        if ($this->due_date && $this->due_date->copy()->startOfDay()->lte(SiteTime::today()->addDay())) {
+            return 'warning';
         }
 
         return 'on_track';

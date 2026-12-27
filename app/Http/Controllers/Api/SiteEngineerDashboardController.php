@@ -136,7 +136,7 @@ class SiteEngineerDashboardController extends Controller
                 'done',
             ])
             ->whereNotNull('end_date')
-            ->where('end_date', '<', now())
+            ->where('end_date', '<', SiteTime::today()->toDateString())
             ->get()
             ->filter(function (Task $task): bool {
                 return in_array(self::CAPA_CONTEXT_TAG, (array) $task->tags, true);

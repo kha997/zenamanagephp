@@ -721,7 +721,7 @@ function adminTasks() {
         
         // Helper methods
         isOverdue(dueDate) {
-            return new Date(dueDate) < new Date();
+            return String(dueDate).slice(0, 10) < new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); // from the day after, at the site
         },
         
         isDueToday(dueDate) {

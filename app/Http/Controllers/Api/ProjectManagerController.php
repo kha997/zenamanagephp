@@ -174,7 +174,7 @@ class ProjectManagerController extends Controller
             $totalProjects = $managedProjects->count();
             $activeProjects = $managedProjects->whereIn('status', ['active', 'in_progress'])->count();
             $completedProjects = $managedProjects->where('status', 'completed')->count();
-            $overdueProjects = $managedProjects->where('end_date', '<', now())->whereNotIn('status', ['completed', 'cancelled'])->count();
+            $overdueProjects = $managedProjects->filter(fn ($project) => SiteTime::isPastDue($project->end_date))->whereNotIn('status', ['completed', 'cancelled'])->count();
 
             // Get task statistics
             $totalTasks = Task::whereIn('project_id', $projectIds)->count();

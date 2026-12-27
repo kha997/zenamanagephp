@@ -136,7 +136,7 @@ class CrmReportController extends Controller
                 freshness: Freshness::UNKNOWN,
                 asOf: Carbon::now(),
                 label: $overdueLabel,
-                explanation: 'Số liệu này chỉ tính các khoản đã tới hoặc quá hạn thanh toán theo lịch hợp đồng (dựa trên ngày đến hạn, không dựa vào nhãn trạng thái thủ công), chưa được đánh dấu \'đã thanh toán\'. Chưa phản ánh các khoản đã thu một phần.',
+                explanation: 'Số liệu này chỉ tính các khoản đã quá hạn thanh toán theo lịch hợp đồng (tính từ ngày sau ngày đến hạn, không dựa vào nhãn trạng thái thủ công), chưa được đánh dấu \'đã thanh toán\'. Chưa phản ánh các khoản đã thu một phần.',
             ),
         ];
     }

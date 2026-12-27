@@ -291,7 +291,7 @@ class ProjectRepository
      */
     public function getOverdue(): Collection
     {
-        return $this->model->where('end_date', '<', now())
+        return $this->model->where('end_date', '<', SiteTime::today()->toDateString())
                           ->where('status', '!=', 'completed')
                           ->with($this->defaultWith())
                           ->get();
@@ -316,10 +316,10 @@ class ProjectRepository
      */
     public function getEndingSoon(int $days = 7): Collection
     {
-        $endDate = now()->addDays($days);
+        $endDate = SiteTime::today()->addDays($days)->toDateString();
 
-        return $this->model->where('end_date', '<=', $endDate)
-                          ->where('end_date', '>=', now())
+        return $this->model->whereDate('end_date', '<=', $endDate)
+                          ->where('end_date', '>=', SiteTime::today()->toDateString())
                           ->where('status', '!=', 'completed')
                           ->with($this->defaultWith())
                           ->get();
@@ -410,7 +410,7 @@ class ProjectRepository
             'active_projects' => $query->where('status', 'active')->count(),
             'completed_projects' => $query->where('status', 'completed')->count(),
             'pending_projects' => $query->where('status', 'pending')->count(),
-            'overdue_projects' => $query->where('end_date', '<', now())
+            'overdue_projects' => $query->where('end_date', '<', SiteTime::today()->toDateString())
                                       ->where('status', '!=', 'completed')
                                       ->count(),
             'high_priority_projects' => $query->where('priority', 'high')->count(),

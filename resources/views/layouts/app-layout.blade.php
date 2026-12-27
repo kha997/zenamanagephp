@@ -355,7 +355,7 @@
             
             isOverdue(date) {
                 if (!date) return false;
-                return new Date(date) < new Date();
+                return String(date).slice(0, 10) < new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); // from the day after, at the site
             },
             
             formatDate(date) {
@@ -1157,7 +1157,7 @@
             
             isOverdue(date) {
                 if (!date) return false;
-                return new Date(date) < new Date();
+                return String(date).slice(0, 10) < new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); // from the day after, at the site
             },
             
             formatDate(date) {

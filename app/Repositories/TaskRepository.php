@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
@@ -258,7 +259,7 @@ class TaskRepository
      */
     public function getOverdue(): Collection
     {
-        return $this->model->where('due_date', '<', now())
+        return $this->model->where('end_date', '<', SiteTime::today()->toDateString())
                           ->where('status', '!=', 'completed')
                           ->with(['project', 'assignee', 'creator', 'dependencies'])
                           ->get();
@@ -269,10 +270,10 @@ class TaskRepository
      */
     public function getDueSoon(int $days = 3): Collection
     {
-        $dueDate = now()->addDays($days);
+        $dueDate = SiteTime::today()->addDays($days)->toDateString();
 
-        return $this->model->where('due_date', '<=', $dueDate)
-                          ->where('due_date', '>=', now())
+        return $this->model->whereDate('end_date', '<=', $dueDate)
+                          ->where('end_date', '>=', SiteTime::today()->toDateString())
                           ->where('status', '!=', 'completed')
                           ->with(['project', 'assignee', 'creator', 'dependencies'])
                           ->get();
@@ -395,7 +396,7 @@ class TaskRepository
             'pending_tasks' => $query->where('status', 'pending')->count(),
             'in_progress_tasks' => $query->where('status', 'in_progress')->count(),
             'completed_tasks' => $query->where('status', 'completed')->count(),
-            'overdue_tasks' => $query->where('due_date', '<', now())
+            'overdue_tasks' => $query->where('end_date', '<', SiteTime::today()->toDateString())
                                    ->where('status', '!=', 'completed')
                                    ->count(),
             'high_priority_tasks' => $query->where('priority', 'high')->count(),

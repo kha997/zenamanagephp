@@ -137,9 +137,9 @@
                                 <tr class="border-t border-slate-100">
                                     <td class="py-2">{{ $payment->name }}</td>
                                     <td class="py-2 text-right">{{ number_format((float) $payment->amount, 0, ',', '.') }}₫</td>
-                                    <td class="py-2 text-right">{{ \Carbon\Carbon::parse($payment->due_date)->format('d/m/Y') }}</td>
+                                    <td class="py-2 text-right">{{ $payment->due_date?->format('d/m/Y') ?? '—' }}</td>
                                     <td class="py-2 text-right">
-                                        @if (\Carbon\Carbon::parse($payment->due_date)->lt(now()))
+                                        @if (\App\Support\SiteTime::isPastDue($payment->due_date))
                                             <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">Quá hạn</span>
                                         @else
                                             <span class="rounded bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">Chưa đến hạn</span>

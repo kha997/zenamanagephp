@@ -16,6 +16,7 @@ use App\Models\WorkInstanceStepAttachment;
 use App\Services\DeliverablePdfExportService;
 use App\Services\WorkInstanceExportBundleService;
 use App\Services\ZenaAuditLogger;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -91,7 +92,7 @@ class WorkInstanceController extends BaseApiController
             'steps_by_status' => $this->statusBreakdown((clone $stepQuery)),
             'overdue_steps' => (int) (clone $stepQuery)
                 ->whereNotNull('deadline_at')
-                ->where('deadline_at', '<', now())
+                ->where('deadline_at', '<', SiteTime::today()->toDateString())
                 ->whereNotIn('status', ['completed', 'approved', 'rejected'])
                 ->count(),
         ];

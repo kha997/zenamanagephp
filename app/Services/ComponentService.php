@@ -6,6 +6,7 @@ use App\Models\Component;
 use App\Models\InteractionLog;
 use App\Models\Project;
 use App\Models\Task;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -226,7 +227,7 @@ class ComponentService
             'completed_tasks' => $tasks->where('status', 'completed')->count(),
             'in_progress_tasks' => $tasks->where('status', 'in_progress')->count(),
             'pending_tasks' => $tasks->where('status', 'pending')->count(),
-            'overdue_tasks' => $tasks->where('end_date', '<', now())->where('status', '!=', 'completed')->count(),
+            'overdue_tasks' => $tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))->where('status', '!=', 'completed')->count(),
             'progress_percentage' => $component->progress,
             'budget_utilization' => $component->budget > 0 ? ($component->actual_cost / $component->budget) * 100 : 0,
             'estimated_completion' => $this->estimateCompletion($component),

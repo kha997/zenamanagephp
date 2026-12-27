@@ -235,7 +235,7 @@ class DashboardRoleBasedService
         switch ($role) {
             case 'project_manager':
                 $overview['overdue_tasks'] = Task::whereIn('project_id', $projects->pluck('id'))
-                    ->where('due_date', '<', now())
+                    ->where('end_date', '<', SiteTime::today()->toDateString())
                     ->where('status', '!=', 'completed')
                     ->count();
                 break;
@@ -296,7 +296,7 @@ class DashboardRoleBasedService
             'completed_tasks' => $tasks->where('status', 'completed')->count(),
             'in_progress_tasks' => $tasks->where('status', 'in_progress')->count(),
             'pending_tasks' => $tasks->where('status', 'pending')->count(),
-            'overdue_tasks' => $tasks->where('due_date', '<', now())
+            'overdue_tasks' => $tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))
                 ->where('status', '!=', 'completed')
                 ->count(),
             'completion_rate' => $tasks->count() > 0
@@ -348,7 +348,7 @@ class DashboardRoleBasedService
             'open_rfis' => $rfis->where('status', 'open')->count(),
             'answered_rfis' => $rfis->where('status', 'answered')->count(),
             'closed_rfis' => $rfis->where('status', 'closed')->count(),
-            'overdue_rfis' => $rfis->where('due_date', '<', now())
+            'overdue_rfis' => $rfis->filter(fn ($rfi) => SiteTime::isPastDue($rfi->due_date))
                 ->where('status', '!=', 'closed')
                 ->count(),
             'average_response_time' => $this->calculateAverageResponseTime($rfis),

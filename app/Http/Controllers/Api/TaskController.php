@@ -12,6 +12,7 @@ use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\TaskWatcher;
 use App\Services\ZenaAuditLogger;
+use App\Support\SiteTime;
 use App\Support\TaskCreationAuthority;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -526,7 +527,7 @@ class TaskController extends BaseApiController
             ]);
         }
 
-        if ($task->end_date === null || !$task->end_date->isPast()) {
+        if (!SiteTime::isPastDue($task->end_date)) {
             return $this->error('Task is not overdue for escalation', 422, [
                 'task_id' => (string) $task->id,
                 'overdue_basis' => 'end_date',

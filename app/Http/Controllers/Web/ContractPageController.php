@@ -204,7 +204,7 @@ class ContractPageController extends Controller
             'remaining' => (float) $contract->total_value - $paidTotal,
             'overdue_count' => $payments
                 ->where('status', '!=', \App\Models\ContractPayment::STATUS_PAID)
-                ->filter(fn ($p) => $p->due_date !== null && $p->due_date->isPast())
+                ->filter(fn ($p) => SiteTime::isPastDue($p->due_date))
                 ->count(),
             'manual_expense_total' => $manualExpenseTotal,
             'material_cost_total' => $materialCostTotal,

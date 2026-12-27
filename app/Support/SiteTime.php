@@ -49,6 +49,19 @@ final class SiteTime
     }
 
     /**
+     * S0.38 — whether the day of a deadline is over at the site: overdue from the day after, also when an hour was typed.
+     * No deadline is never overdue. In a query: where(<column>, '<', SiteTime::today()->toDateString()).
+     */
+    public static function isPastDue(DateTimeInterface|string|null $deadline): bool
+    {
+        if ($deadline === null || $deadline === '') {
+            return false;
+        }
+
+        return CarbonImmutable::parse($deadline)->format('Y-m-d') < SiteTime::today()->toDateString();
+    }
+
+    /**
      * S0.36 — the first and last moment, in UTC as stored, of a day at the site: for "done today" on a recorded moment.
      *
      * @return array{Carbon, Carbon}

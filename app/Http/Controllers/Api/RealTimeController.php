@@ -8,6 +8,7 @@ use App\Http\Controllers\BaseApiController;
 use App\Models\Notification;
 use App\Models\Project;
 use App\Models\Task;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -127,7 +128,7 @@ class RealTimeController extends BaseApiController
                 'active_tasks' => Task::where('project_id', $projectId)
                     ->where('status', 'in_progress')->count(),
                 'overdue_tasks' => Task::where('project_id', $projectId)
-                    ->where('due_date', '<', now())
+                    ->where('end_date', '<', SiteTime::today()->toDateString())
                     ->where('status', '!=', 'completed')->count(),
                 'recent_activities' => $this->getRecentActivityCount($projectId, 24), // Last 24 hours
                 'notifications_sent' => Notification::where('project_id', $projectId)

@@ -70,7 +70,7 @@ class BusinessKpiService
             $payments = (clone $unpaid)->get();
 
             $total = (float) $payments->sum('amount');
-            $overdue = $payments->filter(fn ($p) => $p->due_date < now());
+            $overdue = $payments->filter(fn ($p) => SiteTime::isPastDue($p->due_date));
 
             $aging = [
                 'not_due' => 0.0,
@@ -81,7 +81,7 @@ class BusinessKpiService
             ];
 
             foreach ($payments as $payment) {
-                $daysOverdue = now()->diffInDays($payment->due_date, false) * -1;
+                $daysOverdue = $payment->due_date === null ? 0 : (int) $payment->due_date->diffInDays(SiteTime::today(), false);
                 $amount = (float) $payment->amount;
 
                 if ($daysOverdue <= 0) {

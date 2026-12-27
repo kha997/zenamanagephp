@@ -2394,7 +2394,7 @@ function projectsPage() {
                         case 'due_90':
                             return dueDate <= new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
                         case 'overdue':
-                            return dueDate < now;
+                            return this.isOverdue(project.due_date);
                         default:
                             return true;
                     }
@@ -2857,7 +2857,7 @@ function projectsPage() {
 
         isOverdue(dueDate) {
             if (!dueDate) return false;
-            return new Date(dueDate) < new Date();
+            return String(dueDate).slice(0, 10) < new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); // from the day after, at the site
         },
 
         getProjectPriority(project) {

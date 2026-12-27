@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\Project;
 use App\Models\Rfi;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
@@ -297,7 +298,7 @@ class RfiRepository
      */
     public function getOverdue(): Collection
     {
-        return $this->model->where('due_date', '<', now())
+        return $this->model->where('due_date', '<', SiteTime::today()->toDateString())
                           ->where('status', '!=', 'closed')
                           ->with(['project', 'creator', 'assignee', 'tenant'])
                           ->get();
@@ -423,7 +424,7 @@ class RfiRepository
             'high_priority_rfis' => $query->where('priority', 'high')->count(),
             'medium_priority_rfis' => $query->where('priority', 'medium')->count(),
             'low_priority_rfis' => $query->where('priority', 'low')->count(),
-            'overdue_rfis' => $query->where('due_date', '<', now())
+            'overdue_rfis' => $query->where('due_date', '<', SiteTime::today()->toDateString())
                                    ->where('status', '!=', 'closed')
                                    ->count(),
             'recent_rfis' => $query->where('created_at', '>=', now()->subDays(7))->count(),
@@ -653,12 +654,12 @@ class RfiRepository
         }
 
         $dueDate = $rfi->due_date;
-        $now = now();
 
         if ($dueDate) {
-            $isOverdue = $now->gt($dueDate);
-            $daysRemaining = $isOverdue ? 0 : $now->diffInDays($dueDate);
-            $daysOverdue = $isOverdue ? $now->diffInDays($dueDate) : 0;
+            $days = (int) SiteTime::today()->diffInDays($dueDate, false);
+            $isOverdue = $days < 0;
+            $daysRemaining = max(0, $days);
+            $daysOverdue = max(0, -$days);
         } else {
             $isOverdue = false;
             $daysRemaining = null;
@@ -682,12 +683,12 @@ class RfiRepository
         $query = $this->model->where('status', '!=', 'closed');
 
         if ($slaStatus === 'overdue') {
-            $query->where('due_date', '<', now());
+            $query->where('due_date', '<', SiteTime::today()->toDateString());
         } elseif ($slaStatus === 'urgent') {
-            $query->where('due_date', '<=', now()->addDay())
-                  ->where('due_date', '>=', now());
+            $query->whereDate('due_date', '<=', SiteTime::today()->addDay()->toDateString())
+                  ->where('due_date', '>=', SiteTime::today()->toDateString());
         } elseif ($slaStatus === 'normal') {
-            $query->where('due_date', '>', now()->addDay());
+            $query->whereDate('due_date', '>', SiteTime::today()->addDay()->toDateString());
         }
 
         return $query->with(['project', 'creator', 'assignee', 'tenant'])->get();

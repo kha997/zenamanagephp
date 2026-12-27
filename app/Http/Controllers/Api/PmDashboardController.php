@@ -48,7 +48,7 @@ class PmDashboardController extends Controller
         $tasks = Task::whereIn('project_id', $projectIds)->get();
 
         $overdueCount = Task::whereIn('project_id', $projectIds)
-            ->where('end_date', '<', now())
+            ->where('end_date', '<', SiteTime::today()->toDateString())
             ->whereNotIn('status', [Task::STATUS_COMPLETED, Task::STATUS_CANCELLED])
             ->count();
 
@@ -175,8 +175,7 @@ class PmDashboardController extends Controller
 
         $total = $tasks->count();
         $overdue = $tasks->filter(
-            fn ($t) => $t->end_date !== null
-                && $t->end_date < now()
+            fn ($t) => SiteTime::isPastDue($t->end_date)
                 && !in_array($t->status, [Task::STATUS_COMPLETED, Task::STATUS_CANCELLED], true)
         )->count();
 

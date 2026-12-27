@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SiteTime;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -192,7 +193,7 @@ class Submittal extends Model
      */
     public function getIsOverdueAttribute(): bool
     {
-        return $this->due_date && $this->due_date->isPast() && !in_array($this->status, ['approved', 'rejected'], true);
+        return SiteTime::isPastDue($this->due_date) && !in_array($this->status, ['approved', 'rejected'], true);
     }
 
     /**
@@ -208,7 +209,7 @@ class Submittal extends Model
      */
     public function scopeOverdue($query)
     {
-        return $query->where('due_date', '<', now())
+        return $query->where('due_date', '<', SiteTime::today()->toDateString())
             ->whereNotIn('status', ['approved', 'rejected']);
     }
 

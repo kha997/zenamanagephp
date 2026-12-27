@@ -421,7 +421,7 @@ class SupportTicketController extends Controller
             'resolved_tickets' => SupportTicket::where('status', 'resolved')->count(),
             'closed_tickets' => SupportTicket::where('status', 'closed')->count(),
             'urgent_tickets' => SupportTicket::where('priority', 'urgent')->count(),
-            'overdue_tickets' => SupportTicket::where('due_date', '<', now())->where('status', '!=', 'closed')->count(),
+            'overdue_tickets' => SupportTicket::where('due_date', '<', SiteTime::today()->toDateString())->where('status', '!=', 'closed')->count(),
             'avg_resolution_time' => $this->getAverageResolutionTime(),
             'tickets_by_category' => SupportTicket::selectRaw('category, COUNT(*) as count')
                 ->groupBy('category')

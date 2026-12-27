@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\SiteTime;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -322,7 +323,7 @@ class DashboardDataAggregationService
 
         $overdueCount = DB::table('projects')
             ->whereIn('id', $projectIds)
-            ->where('end_date', '<', now())
+            ->where('end_date', '<', SiteTime::today()->toDateString())
             ->where('status', '!=', 'completed')
             ->count();
 
@@ -332,7 +333,7 @@ class DashboardDataAggregationService
 
         $nearDeadlineCount = DB::table('projects')
             ->whereIn('id', $projectIds)
-            ->where('end_date', '<=', now()->addDays(7))
+            ->whereDate('end_date', '<=', SiteTime::today()->addDays(7)->toDateString())
             ->where('status', '!=', 'completed')
             ->count();
 

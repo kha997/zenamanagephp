@@ -1097,6 +1097,21 @@ Committed locally as `16de5e7f5`, not pushed. Full validation on 2026-12-27: Fea
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
+**Part 38 — S0.40: the client portal shows only design work that was sent (Owner "Chỉ mục đã gửi" and "Vẫn cho thấy", typed in the coordinating session on 2026-12-27; local only).**
+
+- **Never sent:** the portal listed every design item of the client's projects, drafts included, with its internal status. A client now sees an item only once it was sent. One never sent answers exactly like a missing one, on opening, approving and asking for changes. Its documents are hidden too.
+- **Sent back for changes:** the item stays visible as "Đang chỉnh sửa" while the team reworks it, whatever the internal step. Documents added, changed or approved since the client's request are hidden until the item is sent again. A document the client saw before is hidden as well once the team touches it.
+- The dashboard shows the status in Vietnamese instead of the internal code. The client's latest request reads "Đang xử lý" until the item is sent again.
+- Staff pages, permissions, migrations and stored data do not change. The setup of one existing test changed, not its assertions: it approved a draft never sent, which a client can no longer open; it now uses a draft that was sent before.
+
+Recorded for later, not changed: the item's name and due date are live, so an edit during the rework is visible at once; a document saved in the same second as the client's request is shown; one more query runs for each document that has an earlier version; the page of a finished item still says the team is working on it.
+
+Committed locally as `16c538972`, not pushed. Full validation on 2026-12-27: Feature 2951 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 853 of 853, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` with small findings. Three were fixed (the cut-off time could move under some MariaDB settings, emulated and not run on a real MariaDB; the wording of the latest request; no test of a second round), and the new version was `approved` (hash list sha256 `a07acb230afc4f77efb1b4192e0b0ca70e231538f7606cbe2d42a830c3cd19fa`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

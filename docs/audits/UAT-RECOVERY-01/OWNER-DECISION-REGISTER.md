@@ -1048,16 +1048,32 @@ Committed as `930c46342` (records `12b2b9be2`); pushed fast-forward `6d0ccfe31..
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 35 — S0.37: Carbon and axios upgraded for new advisories (Owner "Đồng ý nâng", typed in this session on 2026-12-26; local only).** The security scan of CI failed on `12b2b9be2` because of two Carbon advisories published that day. They were reported to the Owner before any change.
+**Part 35 — S0.37: Carbon and axios upgraded for new advisories (Owner "Đồng ý nâng", typed in this session on 2026-12-26).** The security scan of CI failed on `12b2b9be2` because of two Carbon advisories published that day. They were reported to the Owner before any change.
 
 - `nesbot/carbon` 3.15.2 → 3.17.0: GHSA-5cvh-686p-h46c (medium) and GHSA-3hfg-7jjg-93f8 (low), long date strings that cost much CPU time. By its own text the first concerns 3.16.1, so 3.15.2 was probably never exposed to it. 3.17.0 also fixes GHSA-wmq3-qcp5-6wrg (medium, unserialize of a period), to which no direct exposure was found.
 - `axios` 1.21.0 → 1.23.0: GHSA-26pv-57r2-4g6r (moderate; it does not fail CI). The application sets no `baseURL`.
 - Lock files only; `proxy-from-env` is no longer needed. `composer audit` and `npm audit` report nothing.
 - **For a release:** the front end must be built again (`npm ci`, `npm run build`), or browsers keep the old axios. `Dockerfile.prod` does both.
 
-Committed locally as `5d10483fe`, not pushed. Full validation on 2026-12-26: Feature 2931 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 833 of 833, MySQL parity 9, Dusk 26 of 26 (run again on a front end built with the new axios), performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
+Committed as `5d10483fe` (records `a69196ac9`); pushed fast-forward `12b2b9be2..a69196ac9` on the Owner's typed "Đồng ý đẩy lên". CI on the exact head `a69196ac9`: 37 of 37 checks passed. Full validation on 2026-12-26: Feature 2931 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 833 of 833, MySQL parity 9, Dusk 26 of 26 (run again on a front end built with the new axios), performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` (hash list sha256 `07c275d63b40cb43f1cfb8f6145b2d7a3c504d2dd8d60b77a83dee072d4505ed`). It read the source changes of both libraries and compared the date results of the old and the new Carbon: identical. Carbon 3.17.0 was only hours old at that time.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 36 — S0.38: overdue from the day after the deadline, everywhere (Owner "Đồng ý sửa", typed in this session on 2026-12-27; local only).** Tasks, milestones and OPPM counted an item as overdue from the day after its deadline; many other lists compared the deadline with the clock, so it was overdue on the day itself. The Owner chose the first rule for all.
+
+- One rule, `SiteTime::isPastDue()`, by the day at the site (Part 34): RFIs, submittals, inspections, material requests, support tickets, contract instalments, the debt report and its age groups, the customer portal, work steps, the CAPA escalation, project and task counts of the dashboards. "Due soon" and "on schedule" now include the day itself.
+- A deadline with a typed hour is also overdue from the day after.
+- Several dashboard counts of overdue tasks read `tasks.due_date`, which does not exist; they now use `end_date` and show real numbers.
+- An instalment without a due date is not overdue any more; the portal shows "—" for it instead of today's date.
+- Stored data, permissions and existing tests do not change. A new test covers the rule and scans the code for a deadline compared with the clock.
+
+Recorded for later, not changed: some dashboard counts still include cancelled tasks; the browser filters "due in 7/30/90 days" and "due today" of old pages use the UTC clock; the end of a contract's term (`ContractResource`) counts its last day as expired; code without a route: automatic ticket deadlines (`SupportTicketController::calculateDueDate`), the on-time rate (`Web/AnalyticsController`), and repository statistics that add all filters to one query.
+
+Committed locally as `8a9061b09`, not pushed. Full validation on 2026-12-27: Feature 2937 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 839 of 839, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures. The same result with the clock at 04:00 at the site.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` (hash list sha256 `5f336c130aaefd440455fb0eb46d7055ecc967db10471e3556f6285894d1b247`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

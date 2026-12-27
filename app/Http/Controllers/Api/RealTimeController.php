@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\BaseApiController;
+use App\Models\EventRecord;
 use App\Models\Notification;
-use App\Models\Project;
 use App\Models\Task;
+use App\Models\User;
+use App\Support\DashboardProjectScope;
 use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request as HttpRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -18,40 +21,47 @@ use Illuminate\Support\Facades\Log;
  * Real-time Controller.
  *
  * Handles real-time features including activity feeds, notifications, and WebSocket authentication
+ *
+ * OWN-2026-024 S0.39: only the activity feed and its statistics work. The other methods name a class `Request` that does not
+ * exist, so they answer 500 as they always did. Do not repair them by importing it: `sendCustomNotification` checks neither a
+ * permission nor the recipient, and the user activities are invented. Each needs its own access rule first.
  */
 class RealTimeController extends BaseApiController
 {
+    /** As many events as the overview page shows to somebody without the permission of the full activity log. */
+    private const LATEST_EVENTS = 8;
+
+    private const FULL_LOG_PERMISSION = 'event-record.view';
+
     /**
      * Get project activity feed.
      */
-    public function getProjectActivityFeed(Request $request, string $projectId): JsonResponse
+    public function getProjectActivityFeed(HttpRequest $request, string $projectId): JsonResponse
     {
         try {
             $user = Auth::user();
 
-            if (!$user) {
+            if (!$user instanceof User) {
                 return $this->errorResponse('Unauthorized', 401);
             }
 
-            // Verify user has access to project
-            $project = Project::where('id', $projectId)
-                ->where('tenant_id', $user->tenant_id)
-                ->first();
-
-            if (!$project) {
+            // OWN-2026-024 S0.39: only a project the user may see; a hidden one answers like a missing one.
+            if (!DashboardProjectScope::allowsFor($user, $projectId)) {
                 return $this->errorResponse('Project not found', 404);
             }
 
-            $limit = $request->input('limit', 50);
-            $offset = $request->input('offset', 0);
+            $limit = min(max($request->integer('limit', 50), 1), 100);
+            $offset = max($request->integer('offset'), 0);
 
-            // Get recent activities (this would typically come from an activity log table)
-            $activities = $this->getProjectActivities($projectId, $limit, $offset);
+            // One more than asked for tells whether there are more.
+            $activities = $user->hasPermission(self::FULL_LOG_PERMISSION)
+                ? $this->getProjectActivities((string) $user->tenant_id, $projectId, $limit + 1, $offset)
+                : array_slice($this->getProjectActivities((string) $user->tenant_id, $projectId, self::LATEST_EVENTS, 0), $offset, $limit + 1);
 
             return $this->successResponse([
                 'project_id' => $projectId,
-                'activities' => $activities,
-                'has_more' => count($activities) === $limit,
+                'activities' => array_slice($activities, 0, $limit),
+                'has_more' => count($activities) > $limit,
             ]);
         } catch (\Exception $e) {
             Log::error('Error getting project activity feed', [
@@ -103,21 +113,17 @@ class RealTimeController extends BaseApiController
     /**
      * Get activity statistics.
      */
-    public function getActivityStatistics(Request $request, string $projectId): JsonResponse
+    public function getActivityStatistics(HttpRequest $request, string $projectId): JsonResponse
     {
         try {
             $user = Auth::user();
 
-            if (!$user) {
+            if (!$user instanceof User) {
                 return $this->errorResponse('Unauthorized', 401);
             }
 
-            // Verify user has access to project
-            $project = Project::where('id', $projectId)
-                ->where('tenant_id', $user->tenant_id)
-                ->first();
-
-            if (!$project) {
+            // OWN-2026-024 S0.39: only a project the user may see; a hidden one answers like a missing one.
+            if (!DashboardProjectScope::allowsFor($user, $projectId)) {
                 return $this->errorResponse('Project not found', 404);
             }
 
@@ -129,9 +135,14 @@ class RealTimeController extends BaseApiController
                     ->where('status', 'in_progress')->count(),
                 'overdue_tasks' => Task::where('project_id', $projectId)
                     ->where('end_date', '<', SiteTime::today()->toDateString())
-                    ->where('status', '!=', 'completed')->count(),
-                'recent_activities' => $this->getRecentActivityCount($projectId, 24), // Last 24 hours
-                'notifications_sent' => Notification::where('project_id', $projectId)
+                    ->whereNotIn('status', [Task::STATUS_COMPLETED, Task::STATUS_CANCELLED])->count(),
+                // Last 24 hours; without the permission of the full log, only as far as the feed shows.
+                'recent_activities' => min(
+                    $this->getRecentActivityCount((string) $user->tenant_id, $projectId, 24),
+                    $user->hasPermission(self::FULL_LOG_PERMISSION) ? PHP_INT_MAX : self::LATEST_EVENTS
+                ),
+                // The user's own.
+                'notifications_sent' => Notification::where('project_id', $projectId)->where('user_id', $user->id)
                     ->where('created_at', '>=', now()->subDay())->count(),
             ];
 
@@ -375,37 +386,44 @@ class RealTimeController extends BaseApiController
     }
 
     /**
-     * Get project activities (mock implementation).
+     * What was recorded in the project, newest first: the same events, with the same details, as on the overview page.
+     *
+     * @return list<array<string, mixed>>
      */
-    private function getProjectActivities(string $projectId, int $limit, int $offset): array
+    private function getProjectActivities(string $tenantId, string $projectId, int $limit, int $offset): array
     {
-        // This would typically query an activity log table
-        // For now, return mock data
-        return [
-            [
-                'id' => '1',
-                'type' => 'task_created',
-                'description' => 'New task created: "Design Review"',
-                'user' => 'John Doe',
-                'timestamp' => now()->subMinutes(5)->toISOString(),
-            ],
-            [
-                'id' => '2',
-                'type' => 'task_completed',
-                'description' => 'Task completed: "Site Survey"',
-                'user' => 'Jane Smith',
-                'timestamp' => now()->subMinutes(15)->toISOString(),
-            ],
-        ];
+        $events = EventRecord::query()
+            ->where('tenant_id', $tenantId)
+            ->where('project_id', $projectId)
+            ->with('actor:id,name');
+        $events->orderByDesc('occurred_at')->orderByDesc('id')->offset($offset)->limit($limit);
+
+        $activities = [];
+        foreach ($events->get() as $event) {
+            $actor = $event->getRelation('actor');
+            $occurredAt = $event->getAttribute('occurred_at');
+            $activities[] = [
+                'id' => (string) $event->getKey(),
+                'type' => $event->getAttribute('event_key'),
+                'description' => $event->getAttribute('event_key'),
+                'user' => $actor instanceof User ? $actor->name : null,
+                'timestamp' => $occurredAt instanceof \DateTimeInterface ? Carbon::instance($occurredAt)->toISOString() : null,
+            ];
+        }
+
+        return $activities;
     }
 
     /**
-     * Get recent activity count.
+     * Number of events recorded in the project in the last $hours hours.
      */
-    private function getRecentActivityCount(string $projectId, int $hours): int
+    private function getRecentActivityCount(string $tenantId, string $projectId, int $hours): int
     {
-        // Mock implementation
-        return rand(5, 25);
+        return EventRecord::query()
+            ->where('tenant_id', $tenantId)
+            ->where('project_id', $projectId)
+            ->where('occurred_at', '>=', now()->subHours($hours))
+            ->count();
     }
 
     /**

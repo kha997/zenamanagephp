@@ -74,7 +74,7 @@ class TaskService
                 'end_date' => $data['end_date'] ?? null,
                 'status' => $data['status'] ?? Task::STATUS_PENDING,
                 'priority' => $data['priority'] ?? Task::PRIORITY_MEDIUM, // Thay từ PRIORITY_NORMAL
-                'dependencies' => $data['dependencies'] ?? [],
+                'dependencies_json' => $data['dependencies'] ?? [],
                 'conditional_tag' => $data['conditional_tag'] ?? null,
                 'is_hidden' => $data['is_hidden'] ?? false,
                 'estimated_hours' => $data['estimated_hours'] ?? 0.0,
@@ -136,7 +136,13 @@ class TaskService
             ]));
             
             if (!empty($updateFields)) {
-                $task->update($updateFields);
+                // OWN-2026-024 S0.39: the column is `dependencies_json`; under the request's name the list was dropped without a word.
+                $attributes = $updateFields;
+                if (array_key_exists('dependencies', $attributes)) {
+                    $attributes['dependencies_json'] = $attributes['dependencies'];
+                    unset($attributes['dependencies']);
+                }
+                $task->update($attributes);
             }
             
             // Cập nhật progress nếu có (sử dụng method có sẵn để trigger events)

@@ -102,8 +102,7 @@
     <div style="background-color: #fef3c7; border: 1px solid #f59e0b; border-radius: 6px; padding: 16px;">
         <h4 style="color: #92400e; margin-bottom: 8px;">🔒 Security Reminder</h4>
         <p style="color: #92400e; font-size: 14px; margin: 0;">
-            Keep your account secure by using a strong password and enabling two-factor authentication 
-            if available. Never share your login credentials with others.
+            Keep your account secure by using a strong password. Never share your login credentials with others.
         </p>
     </div>
 </div>

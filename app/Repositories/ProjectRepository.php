@@ -292,7 +292,7 @@ class ProjectRepository
     public function getOverdue(): Collection
     {
         return $this->model->where('end_date', '<', SiteTime::today()->toDateString())
-                          ->where('status', '!=', 'completed')
+                          ->whereNotIn('status', ['completed', 'cancelled'])
                           ->with($this->defaultWith())
                           ->get();
     }
@@ -320,7 +320,7 @@ class ProjectRepository
 
         return $this->model->whereDate('end_date', '<=', $endDate)
                           ->where('end_date', '>=', SiteTime::today()->toDateString())
-                          ->where('status', '!=', 'completed')
+                          ->whereNotIn('status', ['completed', 'cancelled'])
                           ->with($this->defaultWith())
                           ->get();
     }
@@ -411,7 +411,7 @@ class ProjectRepository
             'completed_projects' => $query->where('status', 'completed')->count(),
             'pending_projects' => $query->where('status', 'pending')->count(),
             'overdue_projects' => $query->where('end_date', '<', SiteTime::today()->toDateString())
-                                      ->where('status', '!=', 'completed')
+                                      ->whereNotIn('status', ['completed', 'cancelled'])
                                       ->count(),
             'high_priority_projects' => $query->where('priority', 'high')->count(),
             'medium_priority_projects' => $query->where('priority', 'medium')->count(),

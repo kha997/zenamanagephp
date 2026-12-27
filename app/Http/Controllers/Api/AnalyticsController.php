@@ -27,7 +27,7 @@ class AnalyticsController extends Controller
             $completedTasks = Task::where('status', 'completed')->count();
             $inProgressTasks = Task::where('status', 'in_progress')->count();
             $pendingTasks = Task::where('status', 'pending')->count();
-            $overdueTasks = Task::where('end_date', '<', SiteTime::today()->toDateString())->where('status', '!=', 'completed')->count();
+            $overdueTasks = Task::where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed', 'cancelled'])->count();
 
             // Progress statistics
             $avgProgress = Task::avg('progress_percent') ?? 0;
@@ -77,7 +77,7 @@ class AnalyticsController extends Controller
             $onTrackTasks = Task::where('progress_percent', '>=', 75)->count();
             $behindScheduleTasks = Task::where('progress_percent', '<', 50)->count();
             $atRiskTasks = Task::where('end_date', '<', SiteTime::today()->addDays(8)->toDateString()) // up to and including the seventh day
-                ->where('status', '!=', 'completed')
+                ->whereNotIn('status', ['completed', 'cancelled'])
                 ->count();
 
             return response()->json([

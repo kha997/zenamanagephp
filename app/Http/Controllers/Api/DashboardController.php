@@ -11,6 +11,7 @@ use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 
@@ -218,7 +219,7 @@ class DashboardController extends Controller
             })->whereIn('status', ['pending', 'in_progress'])->count(),
             'overdueTasks' => \App\Models\Task::whereHas('project', function ($q) use ($tenantId) {
                 $q->where('tenant_id', $tenantId);
-            })->where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed'])->count(),
+            })->where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed', 'cancelled'])->count(),
             'onSchedule' => \App\Models\Project::where('tenant_id', $tenantId)
                 ->where('status', 'active')
                 ->where('end_date', '>=', SiteTime::today()->toDateString())
@@ -569,14 +570,15 @@ class DashboardController extends Controller
                         ->where('status', 'completed')->count(),
                     'overdue' => \App\Models\Task::where('tenant_id', $tenantId)
                         ->where('end_date', '<', SiteTime::today()->toDateString())
-                        ->whereNotIn('status', ['completed'])->count(),
+                        ->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 ],
                 'team' => [
                     'total_users' => \App\Models\User::where('tenant_id', $tenantId)->count(),
                     'active_users' => \App\Models\User::where('tenant_id', $tenantId)
                         ->where('is_active', true)->count(),
+                    // OWN-2026-024 S0.39: users have no `last_activity_at`; their sessions do (the whole answer failed on MySQL).
                     'online_users' => \App\Models\User::where('tenant_id', $tenantId)
-                        ->where('last_activity_at', '>', now()->subMinutes(15))->count(),
+                        ->whereIn('id', DB::table('user_sessions')->select('user_id')->where('is_active', true)->where('last_activity_at', '>', now()->subMinutes(15)))->count(),
                 ],
             ];
 
@@ -672,7 +674,7 @@ class DashboardController extends Controller
         // Overdue tasks
         $overdueTasks = \App\Models\Task::where('tenant_id', $tenantId)
             ->where('end_date', '<', SiteTime::today()->toDateString())
-            ->whereNotIn('status', ['completed'])
+            ->whereNotIn('status', ['completed', 'cancelled'])
             ->count();
 
         if ($overdueTasks > 0) {

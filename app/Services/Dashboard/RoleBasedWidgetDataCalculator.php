@@ -43,7 +43,7 @@ final class RoleBasedWidgetDataCalculator
 
         if ($role === 'project_manager') {
             $overview['overdue_tasks'] = Task::query()->whereIn('project_id', $projects->pluck('id'))
-                ->where('end_date', '<', SiteTime::today()->toDateString())->where('status', '!=', 'completed')->count();
+                ->where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed', 'cancelled'])->count();
         } elseif ($role === 'site_engineer') {
             $overview['daily_inspections'] = QcInspection::query()
                 ->whereHas('qcPlan', fn ($query) => $query->whereIn('project_id', $projects->pluck('id')))
@@ -80,7 +80,7 @@ final class RoleBasedWidgetDataCalculator
             'completed_tasks' => $tasks->where('status', 'completed')->count(),
             'in_progress_tasks' => $tasks->where('status', 'in_progress')->count(),
             'pending_tasks' => $tasks->where('status', 'pending')->count(),
-            'overdue_tasks' => $tasks->filter(fn (Task $task): bool => SiteTime::isPastDue($task->end_date))->where('status', '!=', 'completed')->count(),
+            'overdue_tasks' => $tasks->filter(fn (Task $task): bool => SiteTime::isPastDue($task->end_date))->whereNotIn('status', ['completed', 'cancelled'])->count(),
             'completion_rate' => $tasks->count() > 0 ? round(($tasks->where('status', 'completed')->count() / $tasks->count()) * 100, 2) : 0,
             'recent_tasks' => $tasks->sortByDesc('created_at')->take(10)->map(fn (Task $task): array => [
                 'id' => $task->id, 'title' => $task->getAttribute('title'), 'status' => $task->status,

@@ -345,7 +345,7 @@ class QcInspectionRepository
             'in_progress_qc_inspections' => $query->where('status', 'in_progress')->count(),
             'recent_qc_inspections' => $query->where('created_at', '>=', now()->subDays(7))->count(),
             'overdue_qc_inspections' => $query->where('inspection_date', '<', SiteTime::today()->toDateString())
-                                             ->where('status', '!=', 'completed')
+                                             ->whereNotIn('status', ['completed', 'cancelled'])
                                              ->count(),
         ];
     }

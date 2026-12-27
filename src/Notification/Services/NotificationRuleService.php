@@ -4,7 +4,6 @@ namespace Src\Notification\Services;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Pagination\LengthAwarePaginator;
 use InvalidArgumentException;
 use Src\Foundation\EventBus;
 use Src\Foundation\Helpers\AuthHelper;
@@ -145,30 +144,25 @@ class NotificationRuleService
     }
 
     /**
-     * Lấy danh sách quy tắc của user
-     * 
-     * @param string $userId
-     * @param int|null $projectId
-     * @param int $page
-     * @param int $perPage
-     * @return LengthAwarePaginator
+     * The user's own rules, newest first; with $projectId only those of that project. The project itself is not loaded: the user
+     * may have left it since (OWN-2026-024 S0.39).
+     *
+     * @return Collection<int, NotificationRule>
      */
-    public function getUserRules(
-        string $userId,
-        ?int $projectId = null,
-        int $page = 1,
-        int $perPage = 20
-    ): LengthAwarePaginator {
-        $query = NotificationRule::query()
-            ->forUser($userId)
-            ->with(['user', 'project'])
-            ->orderBy('created_at', 'desc');
-
+    public function getUserRules(string $userId, ?string $projectId = null, ?string $eventKey = null, ?bool $isEnabled = null): Collection
+    {
+        $query = NotificationRule::query()->where('user_id', $userId);
         if ($projectId !== null) {
-            $query->forProject($projectId);
+            $query->where('project_id', $projectId);
+        }
+        if ($eventKey !== null) {
+            $query->where('event_key', $eventKey);
+        }
+        if ($isEnabled !== null) {
+            $query->where('is_enabled', $isEnabled);
         }
 
-        return $query->paginate($perPage, ['*'], 'page', $page);
+        return $query->orderByDesc('created_at')->orderByDesc('id')->get();
     }
 
     /**

@@ -214,7 +214,7 @@ class CalculationService
                     break;
             }
 
-            if (SiteTime::isPastDue($task->end_date) && $task->status !== 'completed') {
+            if (SiteTime::isPastDue($task->end_date) && !in_array($task->status, ['completed', 'cancelled'], true)) {
                 $workload[$userId]['overdue_tasks']++;
             }
         }
@@ -385,7 +385,7 @@ class CalculationService
                 'completed_tasks' => $tasks->where('status', 'completed')->count(),
                 'in_progress_tasks' => $tasks->where('status', 'in_progress')->count(),
                 'pending_tasks' => $tasks->where('status', 'pending')->count(),
-                'overdue_tasks' => $tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))->where('status', '!=', 'completed')->count(),
+                'overdue_tasks' => $tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 'completion_rate' => $tasks->count() > 0 ? ($tasks->where('status', 'completed')->count() / $tasks->count()) * 100 : 0,
             ],
             'component_metrics' => [

@@ -94,7 +94,7 @@ class TaskResource extends BaseApiResource
      */
     private function isOverdue(): bool
     {
-        return SiteTime::isPastDue($this->end_date) && $this->status !== 'completed';
+        return SiteTime::isPastDue($this->end_date) && !in_array($this->status, ['completed', 'cancelled'], true);
     }
     
     /**

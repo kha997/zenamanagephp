@@ -260,7 +260,7 @@ class TaskRepository
     public function getOverdue(): Collection
     {
         return $this->model->where('end_date', '<', SiteTime::today()->toDateString())
-                          ->where('status', '!=', 'completed')
+                          ->whereNotIn('status', ['completed', 'cancelled'])
                           ->with(['project', 'assignee', 'creator', 'dependencies'])
                           ->get();
     }
@@ -274,7 +274,7 @@ class TaskRepository
 
         return $this->model->whereDate('end_date', '<=', $dueDate)
                           ->where('end_date', '>=', SiteTime::today()->toDateString())
-                          ->where('status', '!=', 'completed')
+                          ->whereNotIn('status', ['completed', 'cancelled'])
                           ->with(['project', 'assignee', 'creator', 'dependencies'])
                           ->get();
     }
@@ -397,7 +397,7 @@ class TaskRepository
             'in_progress_tasks' => $query->where('status', 'in_progress')->count(),
             'completed_tasks' => $query->where('status', 'completed')->count(),
             'overdue_tasks' => $query->where('end_date', '<', SiteTime::today()->toDateString())
-                                   ->where('status', '!=', 'completed')
+                                   ->whereNotIn('status', ['completed', 'cancelled'])
                                    ->count(),
             'high_priority_tasks' => $query->where('priority', 'high')->count(),
             'medium_priority_tasks' => $query->where('priority', 'medium')->count(),

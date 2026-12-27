@@ -236,7 +236,7 @@ class DashboardRoleBasedService
             case 'project_manager':
                 $overview['overdue_tasks'] = Task::whereIn('project_id', $projects->pluck('id'))
                     ->where('end_date', '<', SiteTime::today()->toDateString())
-                    ->where('status', '!=', 'completed')
+                    ->whereNotIn('status', ['completed', 'cancelled'])
                     ->count();
                 break;
 
@@ -297,7 +297,7 @@ class DashboardRoleBasedService
             'in_progress_tasks' => $tasks->where('status', 'in_progress')->count(),
             'pending_tasks' => $tasks->where('status', 'pending')->count(),
             'overdue_tasks' => $tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))
-                ->where('status', '!=', 'completed')
+                ->whereNotIn('status', ['completed', 'cancelled'])
                 ->count(),
             'completion_rate' => $tasks->count() > 0
                 ? round(($tasks->where('status', 'completed')->count() / $tasks->count()) * 100, 2)

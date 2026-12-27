@@ -41,7 +41,7 @@ class AnalyticsController extends Controller
             $completedTasks = (clone $query)->select(['id', 'name', 'status'])->where('status', 'completed')->count();
             $inProgressTasks = (clone $query)->select(['id', 'name', 'status'])->where('status', 'in_progress')->count();
             $pendingTasks = (clone $query)->select(['id', 'name', 'status'])->where('status', 'pending')->count();
-            $overdueTasks = (clone $query)->select(['id', 'name', 'status'])->where('end_date', '<', SiteTime::today()->toDateString())->select(['id', 'name', 'status'])->where('status', '!=', 'completed')->count();
+            $overdueTasks = (clone $query)->select(['id', 'name', 'status'])->where('end_date', '<', SiteTime::today()->toDateString())->select(['id', 'name', 'status'])->whereNotIn('status', ['completed', 'cancelled'])->count();
 
             // Time tracking statistics
             $totalEstimatedHours = (clone $query)->sum('estimated_hours');
@@ -315,7 +315,7 @@ class AnalyticsController extends Controller
             $totalTasks = $taskStats->count();
             $myTasks = $userId ? Task::where('assignee_id', $userId)->count() : 0;
             $completedTasks = (clone $taskStats)->select(['id', 'name', 'status'])->where('status', 'completed')->count();
-            $overdueTasks = (clone $taskStats)->select(['id', 'name', 'status'])->where('end_date', '<', SiteTime::today()->toDateString())->select(['id', 'name', 'status'])->where('status', '!=', 'completed')->count();
+            $overdueTasks = (clone $taskStats)->select(['id', 'name', 'status'])->where('end_date', '<', SiteTime::today()->toDateString())->select(['id', 'name', 'status'])->whereNotIn('status', ['completed', 'cancelled'])->count();
 
             // Project statistics
             $projectStats = Project::query();

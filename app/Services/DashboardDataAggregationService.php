@@ -324,7 +324,7 @@ class DashboardDataAggregationService
         $overdueCount = DB::table('projects')
             ->whereIn('id', $projectIds)
             ->where('end_date', '<', SiteTime::today()->toDateString())
-            ->where('status', '!=', 'completed')
+            ->whereNotIn('status', ['completed', 'cancelled'])
             ->count();
 
         if ($overdueCount > 0) {
@@ -334,7 +334,7 @@ class DashboardDataAggregationService
         $nearDeadlineCount = DB::table('projects')
             ->whereIn('id', $projectIds)
             ->whereDate('end_date', '<=', SiteTime::today()->addDays(7)->toDateString())
-            ->where('status', '!=', 'completed')
+            ->whereNotIn('status', ['completed', 'cancelled'])
             ->count();
 
         return $nearDeadlineCount > 0 ? 'at_risk' : 'on_track';

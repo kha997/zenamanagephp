@@ -462,7 +462,7 @@ function appTasks() {
                 completed: this.tasks.filter(t => t.status === 'completed').length,
                 pending: this.tasks.filter(t => t.status === 'pending').length,
                 inProgress: this.tasks.filter(t => t.status === 'in_progress').length,
-                overdue: this.tasks.filter(t => t.status !== 'completed' && this.isOverdue(t.dueDate)).length,
+                overdue: this.tasks.filter(t => !['completed', 'cancelled'].includes(t.status) && this.isOverdue(t.dueDate)).length,
                 dueToday: this.tasks.filter(t => this.isDueToday(t.dueDate)).length,
                 completedToday: this.tasks.filter(t => t.status === 'completed' && this.isToday(t.createdAt)).length
             };
@@ -573,8 +573,7 @@ function appTasks() {
         },
         
         isDueToday(dueDate) {
-            const today = new Date().toISOString().split('T')[0];
-            return dueDate === today;
+            return String(dueDate).slice(0, 10) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); // the day at the site
         },
         
         isToday(date) {

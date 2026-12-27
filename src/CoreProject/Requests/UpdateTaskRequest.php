@@ -89,13 +89,16 @@ class UpdateTaskRequest extends BaseApiRequest
             ],
             'dependencies' => [
                 'nullable',
-                'array'
+                'list',
+                'max:200'
             ],
             'dependencies.*' => [
                 // OWN-2026-024 S0.21: stop at the first failure, and a dependency the user may not see fails exactly like a missing
                 // one (the closure below must not tell a hidden task's project apart).
                 'bail',
-                'integer',
+                'string',
+                'max:36',
+                'distinct:ignore_case',
                 \App\Support\VisibleTaskScope::existsRule($this->user('api') ?? $this->user()),
                 'not_in:' . $taskId, // Không thể phụ thuộc vào chính nó
                 function ($attribute, $value, $fail) use ($task) {
@@ -130,8 +133,8 @@ class UpdateTaskRequest extends BaseApiRequest
                 'max:9999.99',
                 function ($attribute, $value, $fail) {
                     // Actual hours không được vượt quá estimated hours quá nhiều (cảnh báo)
-                    $estimatedHours = $this->input('estimated_hours') ?? ($this->task ? $this->task->estimated_hours : 0);
-                    if ($value && $estimatedHours && $value > ($estimatedHours * 1.5)) {
+                    $estimatedHours = $this->input('estimated_hours') ?? $this->routeTask()?->estimated_hours;
+                    if (is_numeric($value) && is_numeric($estimatedHours) && $estimatedHours > 0 && $value > ($estimatedHours * 1.5)) {
                         // Chỉ warning, không fail validation
                         session()->flash('warning', 'Số giờ thực tế vượt quá 50% so với ước tính.');
                     }
@@ -220,16 +223,14 @@ class UpdateTaskRequest extends BaseApiRequest
         $dependencies = $this->input('dependencies');
         $taskId = $this->route('task');
         
-        if (!$dependencies) {
+        // OWN-2026-024 S0.39: only for a task the user may see and a list whose every id already passed the rules; otherwise a loop
+        // would tell a hidden task from a missing one.
+        if (!is_array($dependencies) || $dependencies === [] || !is_string($taskId) || $this->routeTask() === null || $validator->errors()->hasAny(['dependencies', 'dependencies.*'])) {
             return;
         }
 
-        // Kiểm tra từng dependency xem có tạo vòng lặp không
-        foreach ($dependencies as $depId) {
-            if ($this->wouldCreateCycle($taskId, $depId, $dependencies)) {
-                $validator->errors()->add('dependencies', 'Không thể tạo vòng lặp trong dependencies.');
-                break;
-            }
+        if ($this->wouldCreateCycle($taskId, $dependencies)) {
+            $validator->errors()->add('dependencies', 'Không thể tạo vòng lặp trong dependencies.');
         }
     }
 
@@ -323,43 +324,32 @@ class UpdateTaskRequest extends BaseApiRequest
     }
 
     /**
-     * Kiểm tra xem dependency có tạo vòng lặp không
+     * Whether one of $dependencies is, or depends directly or through other tasks on, $taskId. Only tasks the user may see are
+     * followed: a loop that passes through a hidden task is not reported, because the answer would show that the task exists.
+     *
+     * @param array<array-key, mixed> $dependencies
      */
-    private function wouldCreateCycle(int $taskId, int $dependencyId, array $allDependencies): bool
+    private function wouldCreateCycle(string $taskId, array $dependencies): bool
     {
-        // Lấy dependencies của task dependency
-        $dependentTask = Task::find($dependencyId);
-        if (!$dependentTask || !$dependentTask->dependencies_json) {
-            return false;
+        $actor = $this->user('api') ?? $this->user();
+        $visited = [];
+        $toVisit = $dependencies;
+        while ($toVisit !== []) {
+            $current = array_pop($toVisit);
+            // Ids are compared without case: MySQL finds a task by its id in either.
+            if (!is_string($current) || isset($visited[strtoupper($current)])) {
+                continue;
+            }
+            if (strcasecmp($current, $taskId) === 0) {
+                return true;
+            }
+            $visited[strtoupper($current)] = true;
+            if (\App\Support\VisibleTaskScope::allowsFor($actor, $current)) {
+                $next = Task::find($current)?->dependencies_json;
+                array_push($toVisit, ...(is_array($next) ? array_values($next) : []));
+            }
         }
 
-        // Kiểm tra đệ quy
-        return $this->checkCycleRecursive($dependentTask->dependencies_json, [$taskId], [$dependencyId]);
-    }
-
-    /**
-     * Kiểm tra vòng lặp đệ quy
-     */
-    private function checkCycleRecursive(array $dependencies, array $targetIds, array $visited): bool
-    {
-        foreach ($dependencies as $depId) {
-            if (in_array($depId, $targetIds)) {
-                return true; // Tìm thấy vòng lặp
-            }
-            
-            if (in_array($depId, $visited)) {
-                continue; // Đã kiểm tra rồi
-            }
-            
-            $visited[] = $depId;
-            $task = Task::find($depId);
-            if ($task && $task->dependencies_json) {
-                if ($this->checkCycleRecursive($task->dependencies_json, $targetIds, $visited)) {
-                    return true;
-                }
-            }
-        }
-        
         return false;
     }
 }

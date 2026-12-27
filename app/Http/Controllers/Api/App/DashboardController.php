@@ -29,7 +29,7 @@ class DashboardController extends Controller
                 })->whereIn('status', ['pending', 'in_progress'])->count(),
                 'overdueTasks' => \App\Models\Task::whereHas('project', function ($q) use ($tenantId) {
                     $q->where('tenant_id', $tenantId);
-                })->where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed'])->count(),
+                })->where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 'onSchedule' => \App\Models\Project::where('tenant_id', $tenantId)
                     ->where('status', 'active')
                     ->where('end_date', '>=', SiteTime::today()->toDateString())

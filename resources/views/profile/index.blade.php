@@ -155,11 +155,6 @@
             </form>
         </div>
         
-        <div class="form-section">
-            <h3 class="form-title">🔐 Two-Factor Authentication</h3>
-            <p>Add an extra layer of security to your account.</p>
-            <button type="button" class="btn btn-primary">Enable 2FA</button>
-        </div>
     </div>
     
     <!-- Activity Tab -->

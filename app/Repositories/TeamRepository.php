@@ -484,7 +484,7 @@ class TeamRepository
             $totalTasks += $project->tasks->count();
             $completedTasks += $project->tasks->where('status', 'completed')->count();
             $overdueTasks += $project->tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))
-                                          ->where('status', '!=', 'completed')
+                                          ->whereNotIn('status', ['completed', 'cancelled'])
                                           ->count();
         }
 

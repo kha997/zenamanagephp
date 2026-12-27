@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\Quote;
 use App\Models\Tenant;
 use App\Services\ErrorEnvelopeService;
+use App\Support\ClientDesignScope;
 use App\Support\Dashboard\Availability;
 use App\Support\Dashboard\Freshness;
 use App\Support\Dashboard\MetricGuard;
@@ -49,18 +50,15 @@ class PortalDashboardController extends Controller
             ->orderBy('name')
             ->get(['id', 'tenant_id', 'name', 'code', 'status']);
 
-        $designItems = DesignItem::query()
-            ->where('tenant_id', $tenant->id)
-            ->whereIn('project_id', $projectIds)
-            ->orderBy('name')
-            ->get(['id', 'project_id', 'name', 'review_status']);
+        // OWN-2026-024 S0.40 (Owner "Chỉ mục đã gửi"): only items that were sent to the client.
+        $designItemQuery = DesignItem::query();
+        ClientDesignScope::apply($designItemQuery);
+        $designItemQuery->where('tenant_id', $tenant->id)->whereIn('project_id', $projectIds)->orderBy('name');
+        $designItems = $designItemQuery->get(['id', 'project_id', 'name', 'review_status']);
 
-        $documents = Document::query()
-            ->where('tenant_id', $tenant->id)
-            ->whereIn('project_id', $projectIds)
-            ->where('status', 'approved')
-            ->orderByDesc('created_at')
-            ->get(['id', 'project_id', 'name', 'title', 'created_at']);
+        $documentQuery = Document::query();
+        $documentQuery->where('tenant_id', $tenant->id)->whereIn('project_id', $projectIds)->where('status', 'approved')->orderByDesc('created_at');
+        $documents = ClientDesignScope::documents($documentQuery->get(['id', 'project_id', 'name', 'title', 'created_at', 'updated_at', 'linked_entity_type', 'linked_entity_id', 'parent_document_id']), (string) $tenant->id);
 
         $contracts = Contract::query()
             ->where('tenant_id', $tenant->id)

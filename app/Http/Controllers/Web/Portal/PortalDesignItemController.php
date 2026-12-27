@@ -10,6 +10,7 @@ use App\Models\DesignItem;
 use App\Models\Notification;
 use App\Models\Opportunity;
 use App\Models\Tenant;
+use App\Support\ClientDesignScope;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,8 @@ class PortalDesignItemController extends Controller
             ->with('revisions', 'project:id,tenant_id,name')
             ->where('tenant_id', $tenantId)
             ->whereIn('project_id', $this->accountProjectIds($tenantId, $accountId));
+        // OWN-2026-024 S0.40 (Owner "Chỉ mục đã gửi"): an item never sent to the client answers like a missing one.
+        ClientDesignScope::apply($query);
 
         return $query->findOrFail($id); // mọi nhánh từ chối đều 404 đồng nhất
     }

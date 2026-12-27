@@ -1077,7 +1077,7 @@ Committed as `8a9061b09` and pushed on 2026-12-27 on the Owner's typed "Đồng 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 37 — S0.39: the remaining errors a user can meet (Owner "Đồng ý sửa", typed in this session on 2026-12-27; local only).**
+**Part 37 — S0.39: the remaining errors a user can meet (Owner "Đồng ý sửa", typed in this session on 2026-12-27).**
 
 - **Changing a task** (`PUT api/v1/tasks/{task}`) answered 500 when dependencies were sent, or actual hours without estimated hours. Both work. The dependencies were also dropped without a word, on creating a task too; they are now saved. A loop is refused. A task the user may not see is never told from a missing one; the price is that a loop passing through a hidden task is not reported.
 - **The notification rules** of a project, and the list of rules, answered 500. Each user gets only the user's own rules.
@@ -1091,13 +1091,13 @@ All 348 readable addresses without an id of their own were opened as the Owner, 
 
 The 5 local `EvidenceFreshnessLiveCheckTest` failures of earlier parts are gone: two broken PHP extensions of this Mac were switched off with the Owner's OK. They were never a fault of the repository.
 
-Committed locally as `16de5e7f5`, not pushed. Full validation on 2026-12-27: Feature 2948 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 850 of 850, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+Committed as `16de5e7f5` and pushed on 2026-12-27 on the Owner's typed "Đồng ý đẩy lên" (`f7802b8a8..879c3f03a`); CI on `879c3f03a`: 37 of 37. Full validation on 2026-12-27: Feature 2948 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 850 of 850, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (a hidden task could be told from a missing one, the feed went further back than the overview, one test proved nothing), then `approved` after the corrections (hash list sha256 `078488283b74feaff5487b49098353a989d48a508a0fd899aed72b0da1a4a180`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 38 — S0.40: the client portal shows only design work that was sent (Owner "Chỉ mục đã gửi" and "Vẫn cho thấy", typed in the coordinating session on 2026-12-27; local only).**
+**Part 38 — S0.40: the client portal shows only design work that was sent (Owner "Chỉ mục đã gửi" and "Vẫn cho thấy", typed in the coordinating session on 2026-12-27).**
 
 - **Never sent:** the portal listed every design item of the client's projects, drafts included, with its internal status. A client now sees an item only once it was sent. One never sent answers exactly like a missing one, on opening, approving and asking for changes. Its documents are hidden too.
 - **Sent back for changes:** the item stays visible as "Đang chỉnh sửa" while the team reworks it, whatever the internal step. Documents added, changed or approved since the client's request are hidden until the item is sent again. A document the client saw before is hidden as well once the team touches it.
@@ -1106,9 +1106,28 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 Recorded for later, not changed: the item's name and due date are live, so an edit during the rework is visible at once; a document saved in the same second as the client's request is shown; one more query runs for each document that has an earlier version; the page of a finished item still says the team is working on it.
 
-Committed locally as `16c538972`, not pushed. Full validation on 2026-12-27: Feature 2951 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 853 of 853, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+Committed as `16c538972` and pushed on 2026-12-27 on the Owner's typed "Đồng ý đẩy lên" (`f7802b8a8..879c3f03a`); CI on `879c3f03a`: 37 of 37. Full validation on 2026-12-27: Feature 2951 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 853 of 853, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` with small findings. Three were fixed (the cut-off time could move under some MariaDB settings, emulated and not run on a real MariaDB; the wording of the latest request; no test of a second round), and the new version was `approved` (hash list sha256 `a07acb230afc4f77efb1b4192e0b0ca70e231538f7606cbe2d42a830c3cd19fa`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 39 — S0.41: old API addresses that only fail (Owner "Sửa 6, bỏ còn lại", typed in this session on 2026-12-27; local only).** A survey found 157 of about 1,330 routes that could only fail: a guard, controller function, request type, table or column is missing. No screen that can be opened uses them.
+
+- **Repaired (6):** `api/zena/site-engineer/dashboard` and `/tasks`, `api/v1/dashboard/role-based/projects`, `api/projects/{projectId}/interaction-logs`, `api/v1/notifications/statistics`, `api/v1/notification-rules/available-events`. The site engineer's page no longer returns invented activities and weather, counts every way of being assigned, and drops a project the user has left.
+- **Removed (99).** No data and no test was deleted.
+- **Kept (52), still failing,** because older tests, mostly security ones, name, call or count them. A new test lists 41 of them and fails when another route points at something missing; the other 11 fail for reasons it cannot see.
+- `GET/PUT/DELETE api/users/{id}` answered 500 for a user of another company; it now answers 404, as for a missing one.
+- Two existing tests changed. The list of projects was expected to fail on MySQL, with the note to assert its contents once it works: they are asserted now. The check that one realtime address answers 500 became a check of the exact list of realtime addresses.
+- Permissions, roles, migrations and stored data do not change.
+
+The survey was wrong once: `GET api/admin/sidebar-configs/default/{role}` works for a company Owner. The review found it and the address stays. The other addresses were then called in the old version with every permission; none did its work. 9 more were put back when the full validation showed that two tests list or count them.
+
+Recorded for later, not changed: notification rules can be saved, but the listener that should act on the offered events is registered nowhere, so they send nothing yet; `interaction_log.read` opens the logs of every project of the company; the project list of the role dashboard includes the total budget; other role dashboard addresses answer 500 for a user without a supported `users.role`; several site-engineer addresses (inspections, RFIs, material requests, daily report) accept any project of the company by id, and the report shows sample safety figures; the task list shows no assignee name for a task assigned only by `assignee_id` or an assignment row; `scripts/test-business-logic-*.sh` still call removed addresses; controller functions without an address remain in the code.
+
+Committed locally as `e249ada77`, not pushed. Full validation on 2026-12-27: Feature 2961 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 863 of 863, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (the working address above, a project shown after leaving it, tasks missed by the count, a false comment), then `approved` after the corrections, and again for the final version (hash list sha256 `ba5c14b9a64e682ed483cc89c699ada12c872c606d9261ae4f5a4551a8456149`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

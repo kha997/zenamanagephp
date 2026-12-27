@@ -31,6 +31,11 @@ Route::prefix('v1/notifications')
             ->name('notifications.store')
             ->middleware('rbac:notification.create');
             
+        // Before /{id}, which would take the word as an id (OWN-2026-024 S0.41).
+        Route::get('/statistics', [NotificationController::class, 'getStatistics'])
+            ->name('notifications.statistics')
+            ->middleware('rbac:notification.read');
+
         Route::get('/{id}', [NotificationController::class, 'show'])
             ->name('notifications.show')
             ->middleware('rbac:notification.read')
@@ -61,11 +66,6 @@ Route::prefix('v1/notifications')
             ->name('notifications.mark-all-read')
             ->middleware('rbac:notification.read');
         
-        // Statistics routes
-        Route::get('/statistics', [NotificationController::class, 'getStatistics'])
-            ->name('notifications.statistics')
-            ->middleware('rbac:notification.read');
-            
         Route::get('/unread-count', [NotificationController::class, 'getUnreadCount'])
             ->name('notifications.unread-count')
             ->middleware('rbac:notification.read');

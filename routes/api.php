@@ -155,21 +155,15 @@ Route::group([], function () {
             // SSO routes
             Route::prefix('oidc')->group(function () {
                 Route::get('providers', [SSOController::class, 'getOIDCProviders']);
-                Route::get('{provider}/initiate', [SSOController::class, 'initiateOIDC']);
-                Route::post('{provider}/callback', [SSOController::class, 'handleOIDCCallback']);
             });
 
             Route::prefix('saml')->group(function () {
                 Route::get('providers', [SSOController::class, 'getSAMLProviders']);
-                Route::get('{provider}/initiate', [SSOController::class, 'initiateSAML']);
-                Route::post('{provider}/callback', [SSOController::class, 'handleSAMLCallback']);
-                Route::post('{provider}/logout', [SSOController::class, 'initiateSAMLLogout']);
             });
 
             // Generic SSO routes
             Route::get('sso/providers', [SSOController::class, 'getSSOProviders']);
             Route::get('sso/config', [SSOController::class, 'getSSOConfig']);
-            Route::post('sso/test', [SSOController::class, 'testSSOConnection']);
 
             Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
                 // Protected auth routes
@@ -256,10 +250,6 @@ Route::group([], function () {
             |--------------------------------------------------------------------------
             */
             Route::apiResource('users', UserController::class);
-            Route::prefix('users')->group(function () {
-                Route::get('profile', [UserController::class, 'profile']);
-                Route::put('profile', [UserController::class, 'updateProfile']);
-            });
 
             /*
             |--------------------------------------------------------------------------
@@ -302,53 +292,19 @@ Route::group([], function () {
             // Real-time Collaboration Routes
             Route::prefix('realtime')->group(function () {
                 Route::get('projects/{project}/activity-feed', [\App\Http\Controllers\Api\RealTimeController::class, 'getProjectActivityFeed']);
-                Route::get('projects/{project}/notification-history', [\App\Http\Controllers\Api\RealTimeController::class, 'getNotificationHistory']);
                 Route::get('projects/{project}/activity-statistics', [\App\Http\Controllers\Api\RealTimeController::class, 'getActivityStatistics']);
-                Route::get('user/activities', [\App\Http\Controllers\Api\RealTimeController::class, 'getUserRecentActivities']);
-                Route::get('user/notification-preferences', [\App\Http\Controllers\Api\RealTimeController::class, 'getNotificationPreferences']);
-                Route::put('user/notification-preferences', [\App\Http\Controllers\Api\RealTimeController::class, 'updateNotificationPreferences']);
-                Route::post('send-notification', [\App\Http\Controllers\Api\RealTimeController::class, 'sendCustomNotification']);
-                Route::post('websocket-auth', [\App\Http\Controllers\Api\RealTimeController::class, 'getWebSocketAuth']);
-                Route::get('connection-status', [\App\Http\Controllers\Api\RealTimeController::class, 'getConnectionStatus']);
             });
 
             // Advanced Integrations Routes
             Route::prefix('integrations')->group(function () {
-                // Calendar Integration Routes
-                Route::prefix('calendar')->group(function () {
-                    Route::get('/', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'index']);
-                    Route::post('google/connect', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'connectGoogle']);
-                    Route::post('outlook/connect', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'connectOutlook']);
-                    Route::post('{integration}/sync', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'syncCalendar']);
-                    Route::delete('{integration}', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'disconnect']);
-                    Route::get('overview', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'getOverview']);
-                });
-
                 // Cloud Storage Routes
                 Route::prefix('storage')->group(function () {
                     Route::post('upload/s3', [\App\Http\Controllers\Api\CloudStorageController::class, 'uploadToS3']);
-                    Route::post('upload/gcs', [\App\Http\Controllers\Api\CloudStorageController::class, 'uploadToGCS']);
                     Route::post('upload/multiple', [\App\Http\Controllers\Api\CloudStorageController::class, 'uploadToMultiple']);
                     Route::delete('s3/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'deleteFromS3']);
                     Route::delete('gcs/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'deleteFromGCS']);
                     Route::get('s3/url/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'getS3Url']);
                     Route::get('gcs/url/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'getGCSUrl']);
-                    Route::get('stats/{provider}', [\App\Http\Controllers\Api\CloudStorageController::class, 'getStats']);
-                });
-
-                // Third-party API Routes
-                Route::prefix('third-party')->group(function () {
-                    Route::post('slack/notify', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendSlackNotification']);
-                    Route::post('teams/notify', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendTeamsNotification']);
-                    Route::post('discord/notify', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendDiscordNotification']);
-                    Route::post('github/create-issue', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createGitHubIssue']);
-                    Route::post('jira/create-issue', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createJiraIssue']);
-                    Route::post('trello/create-card', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createTrelloCard']);
-                    Route::post('asana/create-task', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createAsanaTask']);
-                    Route::post('webhook/send', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendWebhook']);
-                    Route::post('webhook/test', [\App\Http\Controllers\Api\ThirdPartyController::class, 'testWebhook']);
-                    Route::get('weather/{city}', [\App\Http\Controllers\Api\ThirdPartyController::class, 'getWeather']);
-                    Route::get('currency/rates', [\App\Http\Controllers\Api\ThirdPartyController::class, 'getCurrencyRates']);
                 });
             });
 
@@ -356,46 +312,11 @@ Route::group([], function () {
             Route::prefix('performance')->group(function () {
                 // Cache Management Routes
                 Route::prefix('cache')->group(function () {
-                    Route::get('stats', [\App\Http\Controllers\Api\PerformanceController::class, 'getCacheStats']);
-                    Route::post('flush', [\App\Http\Controllers\Api\PerformanceController::class, 'flushCache']);
-                    Route::post('flush/{tag}', [\App\Http\Controllers\Api\PerformanceController::class, 'flushCacheByTag']);
-                    Route::get('keys', [\App\Http\Controllers\Api\PerformanceController::class, 'getCacheKeys']);
                     Route::delete('key/{key}', [\App\Http\Controllers\Api\PerformanceController::class, 'deleteCacheKey']);
-                });
-
-                // Database Optimization Routes
-                Route::prefix('database')->group(function () {
-                    Route::post('optimize', [\App\Http\Controllers\Api\PerformanceController::class, 'optimizeDatabase']);
-                    Route::post('optimize/{table}', [\App\Http\Controllers\Api\PerformanceController::class, 'optimizeTable']);
-                    Route::get('stats', [\App\Http\Controllers\Api\PerformanceController::class, 'getDatabaseStats']);
-                    Route::get('slow-queries', [\App\Http\Controllers\Api\PerformanceController::class, 'getSlowQueries']);
-                    Route::post('create-indexes', [\App\Http\Controllers\Api\PerformanceController::class, 'createMissingIndexes']);
-                    Route::get('fragmentation', [\App\Http\Controllers\Api\PerformanceController::class, 'getTableFragmentation']);
-                });
-
-                // Performance Monitoring Routes
-                Route::prefix('monitoring')->group(function () {
-                    Route::get('metrics', [\App\Http\Controllers\Api\PerformanceController::class, 'getSystemMetrics']);
-                    Route::get('trends', [\App\Http\Controllers\Api\PerformanceController::class, 'getPerformanceTrends']);
-                    Route::get('alerts', [\App\Http\Controllers\Api\PerformanceController::class, 'getPerformanceAlerts']);
-                    Route::get('health', [\App\Http\Controllers\Api\PerformanceController::class, 'getHealthStatus']);
-                });
-
-                // Rate Limiting Routes
-                Route::prefix('rate-limit')->group(function () {
-                    Route::get('status', [\App\Http\Controllers\Api\PerformanceController::class, 'getRateLimitStatus']);
-                    Route::post('reset', [\App\Http\Controllers\Api\PerformanceController::class, 'resetRateLimit']);
-                    Route::get('stats', [\App\Http\Controllers\Api\PerformanceController::class, 'getRateLimitStats']);
                 });
 
                 // CDN Integration Routes
                 Route::prefix('cdn')->group(function () {
-                    Route::post('purge', [\App\Http\Controllers\Api\PerformanceController::class, 'purgeCDNCache']);
-                    Route::post('purge/{provider}', [\App\Http\Controllers\Api\PerformanceController::class, 'purgeCDNCacheByProvider']);
-                    Route::post('upload', [\App\Http\Controllers\Api\PerformanceController::class, 'uploadToCDN']);
-                    Route::get('stats/{provider}', [\App\Http\Controllers\Api\PerformanceController::class, 'getCDNStats']);
-                    Route::get('health/{provider}', [\App\Http\Controllers\Api\PerformanceController::class, 'checkCDNHealth']);
-                    Route::get('config', [\App\Http\Controllers\Api\PerformanceController::class, 'getCDNConfig']);
                     Route::get('url/{path}', [\App\Http\Controllers\Api\PerformanceController::class, 'generateCDNUrl']);
                 });
             });
@@ -516,13 +437,7 @@ Route::group([], function () {
             | Drawing Management Routes
             |--------------------------------------------------------------------------
             */
-            Route::apiResource('drawings', \App\Http\Controllers\Api\DrawingController::class);
-            Route::prefix('drawings')->group(function () {
-                Route::get('{drawing}/download', [\App\Http\Controllers\Api\DrawingController::class, 'download']);
-                Route::post('{drawing}/approve', [\App\Http\Controllers\Api\DrawingController::class, 'approve']);
-                Route::post('{drawing}/reject', [\App\Http\Controllers\Api\DrawingController::class, 'reject']);
-                Route::get('statistics', [\App\Http\Controllers\Api\DrawingController::class, 'statistics']);
-            });
+            Route::apiResource('drawings', \App\Http\Controllers\Api\DrawingController::class)->only(['show', 'destroy']);
 
             /*
             |--------------------------------------------------------------------------
@@ -604,10 +519,6 @@ Route::group([], function () {
                 ->withoutMiddleware(['rbac'])
                 ->middlewareFor(['index', 'show'], 'rbac:task.view')
                 ->middlewareFor(['store', 'update', 'destroy'], 'rbac:task.assign');
-
-            // Task-specific routes
-            Route::prefix('tasks')->group(function () {
-            });
 
             Route::prefix('tasks/{taskId}')->group(function () {
                 Route::get('interaction-logs', [InteractionLogController::class, 'indexByTask'])
@@ -724,7 +635,6 @@ Route::group([], function () {
                 Route::post('/preferences', [App\Http\Controllers\Api\DashboardController::class, 'saveUserPreferences']);
 
                 // Real-time Updates
-                Route::get('/sse', [App\Http\Controllers\Api\DashboardSSEController::class, 'stream']);
                 Route::post('/broadcast', [App\Http\Controllers\Api\DashboardSSEController::class, 'broadcastToUser']);
 
                 // Customization - DISABLED (Service not implemented)
@@ -772,29 +682,6 @@ Route::group([], function () {
                     Route::post('/switch-project', [App\Http\Controllers\Api\DashboardRoleBasedController::class, 'switchProjectContext']);
                 });
                 */
-
-                /*
-                |--------------------------------------------------------------------------
-                | Simple User Management Routes (With Authentication)
-                |--------------------------------------------------------------------------
-                */
-                Route::prefix('simple')->middleware(['production.security'])->as('dashboard.simple.')->group(function () {
-                    Route::apiResource('users', UserController::class);
-                });
-
-                /*
-                |--------------------------------------------------------------------------
-                | Simple User Management V2 Routes (With SimpleJwtAuth)
-                |--------------------------------------------------------------------------
-                */
-                Route::prefix('users-v2')->middleware(['production.security'])->group(function () {
-                    Route::get('/', [UserControllerV2::class, 'index']);
-                    Route::post('/', [UserControllerV2::class, 'store']);
-                    Route::get('/profile', [UserControllerV2::class, 'profile']);
-                    Route::get('/{id}', [UserControllerV2::class, 'show']);
-                    Route::put('/{id}', [UserControllerV2::class, 'update']);
-                    Route::delete('/{id}', [UserControllerV2::class, 'destroy']);
-                });
 
                 /*
                 |--------------------------------------------------------------------------
@@ -906,7 +793,6 @@ Route::group([], function () {
                     Route::post('/preferences', [App\Http\Controllers\Api\DashboardController::class, 'saveUserPreferences'])->name('preferences.store');
 
                     // Real-time Updates
-                    Route::get('/sse', [App\Http\Controllers\Api\DashboardSSEController::class, 'stream'])->name('sse');
                     Route::post('/broadcast', [App\Http\Controllers\Api\DashboardSSEController::class, 'broadcastToUser'])->name('broadcast');
 
                     Route::prefix('customization')->as('customization.')->group(function () {
@@ -955,7 +841,7 @@ Route::group([], function () {
                     |--------------------------------------------------------------------------
                     */
                     Route::prefix('simple')->middleware(['production.security'])->as('dashboard.simple.')->group(function () {
-                        Route::apiResource('users', UserController::class);
+                        Route::apiResource('users', UserController::class)->only(['index', 'store']);
                     });
 
                     /*
@@ -1002,14 +888,6 @@ Route::group([], function () {
                 Route::prefix('sidebar-configs')->group(function () {
                     Route::get('/', [App\Http\Controllers\Api\SidebarConfigController::class, 'index'])->name('api.sidebar-configs.index');
                     Route::post('/', [App\Http\Controllers\Api\SidebarConfigController::class, 'store'])->name('api.sidebar-configs.store');
-                    Route::get('/{sidebarConfig}', [App\Http\Controllers\Api\SidebarConfigController::class, 'show'])->name('api.sidebar-configs.show');
-                    Route::put('/{sidebarConfig}', [App\Http\Controllers\Api\SidebarConfigController::class, 'update'])->name('api.sidebar-configs.update');
-                    Route::delete('/{sidebarConfig}', [App\Http\Controllers\Api\SidebarConfigController::class, 'destroy'])->name('api.sidebar-configs.destroy');
-
-                    // Custom routes
-                    Route::get('/role/{role}', [App\Http\Controllers\Api\SidebarConfigController::class, 'getForRole'])->name('api.sidebar-configs.get-for-role');
-                    Route::post('/clone', [App\Http\Controllers\Api\SidebarConfigController::class, 'clone'])->name('api.sidebar-configs.clone');
-                    Route::put('/role/{role}/reset', [App\Http\Controllers\Api\SidebarConfigController::class, 'reset'])->name('api.sidebar-configs.reset');
                     Route::get('/default/{role}', [App\Http\Controllers\Api\SidebarConfigController::class, 'getDefault'])->name('api.sidebar-configs.get-default');
                 });
             });
@@ -1069,8 +947,6 @@ Route::prefix('auth')->middleware(['rate.limit:auth'])->group(function () {
 
 Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
     // Analytics routes
-    Route::get('/analytics/tasks', [AnalyticsController::class, 'getTasksAnalytics']);
-    Route::get('/analytics/projects', [AnalyticsController::class, 'getProjectsAnalytics']);
     Route::get('/analytics/dashboard', [AnalyticsController::class, 'getDashboardAnalytics']);
 });
 

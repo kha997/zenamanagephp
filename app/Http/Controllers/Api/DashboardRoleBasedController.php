@@ -412,15 +412,13 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $user = Auth::user();
-            $roleConfig = $this->roleBasedService->getRoleConfiguration($user->role);
-
             $query = \App\Models\Project::where('tenant_id', $user->tenant_id);
 
             // OWN-2026-024 DASH-1: only projects the user may see; users.role grants nothing.
             /** @var User $user */
             $query->whereIn('id', DashboardProjectScope::ids($user));
 
-            $projects = $query->select(['id', 'name', 'status', 'progress_percentage', 'budget', 'start_date', 'end_date'])
+            $projects = $query->select(['id', 'name', 'status', 'progress', 'budget_total', 'start_date', 'end_date'])
                 ->orderBy('name')
                 ->get();
 
@@ -429,7 +427,7 @@ class DashboardRoleBasedController extends Controller
                 'data' => [
                     'projects' => $projects,
                     'total_count' => $projects->count(),
-                    'role_access' => $roleConfig['project_access'],
+                    'role_access' => $this->projectAccessLabel($user->getAttribute('role')),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -443,6 +441,16 @@ class DashboardRoleBasedController extends Controller
                 'message' => 'Failed to load available projects',
                 'error' => config('app.debug') ? $e->getMessage() : 'Internal server error',
             ], 500);
+        }
+    }
+
+    /** The access name of the old users.role, only as information: the list does not depend on it, so no known role is no error. */
+    private function projectAccessLabel(?string $role): ?string
+    {
+        try {
+            return $role === null ? null : (string) $this->roleBasedService->getRoleConfiguration($role)['project_access'];
+        } catch (\App\Exceptions\Dashboard\UnsupportedDashboardRole) {
+            return null;
         }
     }
 

@@ -22,9 +22,9 @@ use Illuminate\Support\Facades\Log;
  *
  * Handles real-time features including activity feeds, notifications, and WebSocket authentication
  *
- * OWN-2026-024 S0.39: only the activity feed and its statistics work. The other methods name a class `Request` that does not
- * exist, so they answer 500 as they always did. Do not repair them by importing it: `sendCustomNotification` checks neither a
- * permission nor the recipient, and the user activities are invented. Each needs its own access rule first.
+ * OWN-2026-024 S0.39/S0.41: only the activity feed and its statistics work and have an address. The other methods never worked
+ * (they name a class `Request` that does not exist) and their addresses were removed. Do not bring them back by importing it:
+ * `sendCustomNotification` checks neither a permission nor the recipient, and the user activities are invented.
  */
 class RealTimeController extends BaseApiController
 {

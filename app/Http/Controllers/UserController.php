@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\UserManagementService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Src\Foundation\Utils\JSendResponse;
@@ -79,8 +80,8 @@ class UserController extends Controller
             $user = $this->userService->getUserById($request, $id);
 
             return JSendResponse::success(['user' => $user]);
-        } catch (\UnauthorizedHttpException $e) {
-            return JSendResponse::error($e->getMessage(), 403);
+        } catch (ModelNotFoundException) {
+            return JSendResponse::error('Không tìm thấy user', 404);
         } catch (\Exception $e) {
             return JSendResponse::error('Không thể lấy thông tin user: ' . $e->getMessage(), 500);
         }
@@ -100,8 +101,8 @@ class UserController extends Controller
             $result = $this->userService->updateUser($request, $id);
 
             return JSendResponse::success($result);
-        } catch (\UnauthorizedHttpException $e) {
-            return JSendResponse::error($e->getMessage(), 403);
+        } catch (ModelNotFoundException) {
+            return JSendResponse::error('Không tìm thấy user', 404);
         } catch (\InvalidArgumentException $e) {
             return JSendResponse::fail(['validation' => $e->getMessage()], 422);
         } catch (\Exception $e) {
@@ -123,8 +124,8 @@ class UserController extends Controller
             $result = $this->userService->deleteUser($request, $id);
 
             return JSendResponse::success($result);
-        } catch (\UnauthorizedHttpException $e) {
-            return JSendResponse::error($e->getMessage(), 403);
+        } catch (ModelNotFoundException) {
+            return JSendResponse::error('Không tìm thấy user', 404);
         } catch (\Exception $e) {
             return JSendResponse::error('Không thể xóa user: ' . $e->getMessage(), 500);
         }

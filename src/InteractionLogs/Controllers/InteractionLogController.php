@@ -238,9 +238,8 @@ class InteractionLogController extends Controller
             $visibility = $request->get('visibility', 'internal');
             $perPage = (int) $request->get('per_page', 15);
 
-            // Sửa signature để phù hợp với Service
             $logs = $this->interactionLogService->getProjectLogs(
-                (int) $projectId,
+                $projectId,
                 $type,
                 $visibility,
                 $perPage

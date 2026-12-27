@@ -215,22 +215,15 @@ class UatRecovery09iDash1DashboardProjectAccessTest extends TestCase
     }
 
     /**
-     * The project list selects two columns that do not exist (`progress_percentage`, `budget`): SQLite reads them as text,
-     * MySQL fails the request for everybody, before and after this repair. Either way no other project may appear.
+     * Exactly the expected projects, on every database (before S0.41 the list failed on MySQL: it named missing columns).
      *
      * @param list<string> $expected
      */
     private function assertProjectList(User $user, array $expected, string $label): void
     {
         $list = $this->callAs($user, 'GET', self::BASE . '/projects');
-        if (DB::getDriverName() === 'sqlite') {
-            $this->assertSame(200, $list->getStatusCode(), (string) $list->getContent());
-            $this->assertEqualsCanonicalizing($expected, array_column($list->json('data.projects'), 'id'), $label);
-
-            return;
-        }
-        $this->assertSame(500, $list->getStatusCode(), "{$label}: the list works on this driver now; assert its contents");
-        $this->assertStringNotContainsString('A-HIDDEN', (string) $list->getContent(), $label);
+        $this->assertSame(200, $list->getStatusCode(), (string) $list->getContent());
+        $this->assertEqualsCanonicalizing($expected, array_column($list->json('data.projects'), 'id'), $label);
     }
 
     private function addWidgets(): void

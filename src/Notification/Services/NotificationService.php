@@ -266,6 +266,25 @@ class NotificationService
     }
 
     /**
+     * Số thông báo của một user: tất cả, đã đọc, chưa đọc và theo mức ưu tiên (OWN-2026-024 S0.41)
+     *
+     * @param string $userId
+     * @return array{total: int, read: int, unread: int, by_priority: array<string, int>}
+     */
+    public function getUserStatistics(string $userId): array
+    {
+        $own = static fn () => Notification::query()->where('user_id', $userId);
+        $total = $own()->count();
+        $unread = $own()->whereNull('read_at')->count();
+        $byPriority = [];
+        foreach (Notification::VALID_PRIORITIES as $priority) {
+            $byPriority[$priority] = $own()->where('priority', $priority)->count();
+        }
+
+        return ['total' => $total, 'read' => $total - $unread, 'unread' => $unread, 'by_priority' => $byPriority];
+    }
+
+    /**
      * Lấy thống kê thông báo theo project
      * 
      * @param string $projectId

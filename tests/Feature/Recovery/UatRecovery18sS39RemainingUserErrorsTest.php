@@ -282,7 +282,12 @@ class UatRecovery18sS39RemainingUserErrorsTest extends TestCase
             }
         }
         $this->assertEqualsCanonicalizing(['getProjectActivityFeed', 'getActivityStatistics'], $open, 'another address was opened: it needs its own access rule');
-        $this->api($this->owner, 'POST', '/api/realtime/send-notification', [])->assertStatus(500);
+        // S0.41 removed the other addresses (they answered 500 before).
+        $addresses = array_filter(
+            array_map(static fn ($route): string => $route->uri(), app('router')->getRoutes()->getRoutes()),
+            static fn (string $uri): bool => in_array('realtime', explode('/', $uri), true)
+        );
+        $this->assertEqualsCanonicalizing(['api/realtime/projects/{project}/activity-feed', 'api/realtime/projects/{project}/activity-statistics'], $addresses);
     }
 
     public function test_cancelled_work_is_not_overdue_or_due_soon(): void

@@ -1061,7 +1061,7 @@ Committed as `5d10483fe` (records `a69196ac9`); pushed fast-forward `12b2b9be2..
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 36 — S0.38: overdue from the day after the deadline, everywhere (Owner "Đồng ý sửa", typed in this session on 2026-12-27; local only).** Tasks, milestones and OPPM counted an item as overdue from the day after its deadline; many other lists compared the deadline with the clock, so it was overdue on the day itself. The Owner chose the first rule for all.
+**Part 36 — S0.38: overdue from the day after the deadline, everywhere (Owner "Đồng ý sửa", typed in this session on 2026-12-27).** Tasks, milestones and OPPM counted an item as overdue from the day after its deadline; many other lists compared the deadline with the clock, so it was overdue on the day itself. The Owner chose the first rule for all.
 
 - One rule, `SiteTime::isPastDue()`, by the day at the site (Part 34): RFIs, submittals, inspections, material requests, support tickets, contract instalments, the debt report and its age groups, the customer portal, work steps, the CAPA escalation, project and task counts of the dashboards. "Due soon" and "on schedule" now include the day itself.
 - A deadline with a typed hour is also overdue from the day after.
@@ -1071,9 +1071,29 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 Recorded for later, not changed: some dashboard counts still include cancelled tasks; the browser filters "due in 7/30/90 days" and "due today" of old pages use the UTC clock; the end of a contract's term (`ContractResource`) counts its last day as expired; code without a route: automatic ticket deadlines (`SupportTicketController::calculateDueDate`), the on-time rate (`Web/AnalyticsController`), and repository statistics that add all filters to one query.
 
-Committed locally as `8a9061b09`, not pushed. Full validation on 2026-12-27: Feature 2937 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 839 of 839, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures. The same result with the clock at 04:00 at the site.
+Committed as `8a9061b09` and pushed on 2026-12-27 on the Owner's typed "Đồng ý đẩy lên" (`a69196ac9..f7802b8a8`); CI on `f7802b8a8`: 37 of 37. Full validation on 2026-12-27: Feature 2937 (35 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 839 of 839, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed. Unit: 960, with only the 5 known local `EvidenceFreshnessLiveCheckTest` failures. The same result with the clock at 04:00 at the site.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` (hash list sha256 `5f336c130aaefd440455fb0eb46d7055ecc967db10471e3556f6285894d1b247`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 37 — S0.39: the remaining errors a user can meet (Owner "Đồng ý sửa", typed in this session on 2026-12-27; local only).**
+
+- **Changing a task** (`PUT api/v1/tasks/{task}`) answered 500 when dependencies were sent, or actual hours without estimated hours. Both work. The dependencies were also dropped without a word, on creating a task too; they are now saved. A loop is refused. A task the user may not see is never told from a missing one; the price is that a loop passing through a hidden task is not reported.
+- **The notification rules** of a project, and the list of rules, answered 500. Each user gets only the user's own rules.
+- **The activity feed of a project** and its statistics answered 500, and the code behind them returned invented activities. They now return the recorded events, only of a project the user may see. Without `event-record.view` they stop at the 8 newest events, as the overview page does. The other `api/realtime/*` addresses stay broken on purpose: `sendCustomNotification`, for one, checks neither a permission nor the recipient.
+- **Two-factor sign-in** does not exist. The button "Enable 2FA" was removed; it stood on a page no route opens, so no user met it (the earlier statement to the Owner was corrected). The welcome e-mail no longer advises to turn it on.
+- **Cancelled work** is no longer counted as overdue or due soon in the dashboards, statistics and lists. "Due in 7/30/90 days" and "due today" of the old pages use the day at the site.
+- **`GET api/dashboard/stats`** always failed on MySQL: it read `users.last_activity_at`, which does not exist. SQLite hides this kind of error. It now reads the user's sessions.
+- Permissions, roles, migrations, stored data and existing tests do not change. With only the standard roles, a Project Manager and a Project Member still get 403 on the notification rules and the activity feed.
+
+All 348 readable addresses without an id of their own were opened as the Owner, on SQLite and on MySQL. No page failed. Recorded for later, not changed: about 55 old API addresses answer 500 on both (among them `api/auth/security/*`, `api/performance/*`, `api/integrations/*`, `api/analytics/*`, `api/v1/work-template/*` metadata and search, `api/v1/compensation/*`, `api/zena/designer/*`, `api/zena/pm/risks` and `weekly-report`, `api/drawings`); three more fail only on MySQL because of a missing column (`api/v1/dashboard/role-based/projects`, `api/zena/site-engineer/dashboard` and `/tasks`), and so would `CalculationService`, which nothing calls. Also: creating a task accepts the same dependency twice; a very long list of dependencies is slow to refuse; `security/index` and `admin/settings` still mention two-factor sign-in.
+
+The 5 local `EvidenceFreshnessLiveCheckTest` failures of earlier parts are gone: two broken PHP extensions of this Mac were switched off with the Owner's OK. They were never a fault of the repository.
+
+Committed locally as `16de5e7f5`, not pushed. Full validation on 2026-12-27: Feature 2948 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 850 of 850, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (a hidden task could be told from a missing one, the feed went further back than the overview, one test proved nothing), then `approved` after the corrections (hash list sha256 `078488283b74feaff5487b49098353a989d48a508a0fd899aed72b0da1a4a180`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

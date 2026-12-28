@@ -578,9 +578,19 @@ epics:
         updated_at: 2026-12-27
         done_evidence: "e249ada77; independent review approved; full validation (register Part 39)"
         owner_decision: "Owner typed \"Sửa 6, bỏ còn lại\" in the side session (2026-12-27; register Part 39)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 39)."
+        start_gate: "Pushed on 2026-12-27 on the owner's typed OK; CI 37 of 37 (register Part 39)."
         acceptance_criteria:
           - "The six addresses answer without showing more than before; 99 addresses are gone; no test or data is deleted; the 52 kept ones are recorded."
+      - id: S0.42
+        title: "Project managers view and create RFIs and submittals, and edit and send their own (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-28
+        done_evidence: "5b269568b; independent review approved; full validation (register Part 40)"
+        owner_decision: "Owner typed \"Cho quản lý dự án tạo\" in the coordinating session and \"Cho xem và gửi\" in the side session (2026-12-27; register Part 40)"
+        start_gate: "Committed locally; no push without the owner's OK. A release must run production:rbac once (register Part 40)."
+        acceptance_criteria:
+          - "The Project Manager role holds the six permissions, only in projects the person takes part in; no approving, rejecting, answering, closing or deleting; no other role gains anything."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

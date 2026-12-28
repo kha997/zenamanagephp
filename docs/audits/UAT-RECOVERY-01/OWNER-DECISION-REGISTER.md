@@ -1112,7 +1112,7 @@ Committed as `16c538972` and pushed on 2026-12-27 on the Owner's typed "Đồng 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 39 — S0.41: old API addresses that only fail (Owner "Sửa 6, bỏ còn lại", typed in this session on 2026-12-27; local only).** A survey found 157 of about 1,330 routes that could only fail: a guard, controller function, request type, table or column is missing. No screen that can be opened uses them.
+**Part 39 — S0.41: old API addresses that only fail (Owner "Sửa 6, bỏ còn lại", typed in this session on 2026-12-27).** A survey found 157 of about 1,330 routes that could only fail: a guard, controller function, request type, table or column is missing. No screen that can be opened uses them.
 
 - **Repaired (6):** `api/zena/site-engineer/dashboard` and `/tasks`, `api/v1/dashboard/role-based/projects`, `api/projects/{projectId}/interaction-logs`, `api/v1/notifications/statistics`, `api/v1/notification-rules/available-events`. The site engineer's page no longer returns invented activities and weather, counts every way of being assigned, and drops a project the user has left.
 - **Removed (99).** No data and no test was deleted.
@@ -1125,9 +1125,29 @@ The survey was wrong once: `GET api/admin/sidebar-configs/default/{role}` works 
 
 Recorded for later, not changed: notification rules can be saved, but the listener that should act on the offered events is registered nowhere, so they send nothing yet; `interaction_log.read` opens the logs of every project of the company; the project list of the role dashboard includes the total budget; other role dashboard addresses answer 500 for a user without a supported `users.role`; several site-engineer addresses (inspections, RFIs, material requests, daily report) accept any project of the company by id, and the report shows sample safety figures; the task list shows no assignee name for a task assigned only by `assignee_id` or an assignment row; `scripts/test-business-logic-*.sh` still call removed addresses; controller functions without an address remain in the code.
 
-Committed locally as `e249ada77`, not pushed. Full validation on 2026-12-27: Feature 2961 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 863 of 863, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+Committed as `e249ada77` and pushed on 2026-12-27 on the Owner's typed "Đồng ý đẩy lên" (`879c3f03a..d0fc7a710`); CI on `d0fc7a710`: 37 of 37. Full validation on 2026-12-27: Feature 2961 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 863 of 863, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (the working address above, a project shown after leaving it, tasks missed by the count, a false comment), then `approved` after the corrections, and again for the final version (hash list sha256 `ba5c14b9a64e682ed483cc89c699ada12c872c606d9261ae4f5a4551a8456149`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 40 — S0.42: project managers view and create RFIs and submittals (Owner "Cho quản lý dự án tạo", typed in the coordinating session, and "Cho xem và gửi", typed in this session, both on 2026-12-27; local only).** Until now only the company Owner could.
+
+- **Granted to the Project Manager role:** `rfi.view`, `rfi.create`, `submittal.view`, `submittal.create`, `submittal.edit`, `submittal.submit`. No other role gains anything; the Owner keeps its rights.
+- **Only in projects the person takes part in.** An RFI, a submittal or a project outside them answers exactly like a missing one: lists, pages, search, the create forms, and linking a document to a submittal.
+- **Edit and send only what one created**, also after a rejection. The company Owner may edit and send any. The creator is now recorded in `submittals.created_by`; for an older submittal without it, `submitted_by` counts.
+- **Not granted:** approving, rejecting, answering, closing, deleting, assigning. The pages no longer show buttons the user may not use.
+- The overview page `/operator` counted and named RFIs and submittals of the whole company; it now shows those of the user's projects.
+- An RFI can name only people of the same company. Cancelling and escalating an RFI, which a Project Manager could already do in the whole company, is now limited to the person's projects. Whoever an RFI was escalated to may still resolve it from outside.
+- No migration, no change of stored data. Tests: the setup of several existing ones changed (the user takes part in the project). Expectations changed only where the decision changes them: 81 permissions instead of 75 for the role, two more result types in the search, and a submittal of a project one takes no part in is not found.
+
+**For the release step (H0):** `production:rbac` must be run once, otherwise the Project Manager role does not hold the six permissions. It was not run on any real system.
+
+Recorded for later, not changed: when a project's own PM sends a submittal, nobody gets a notice in the app, because the notice goes to the PM and is skipped for the sender, so the approver is not told; people without `rfi.view` still see the titles of RFIs of their own projects on the overview page; `SubmittalResubmitDirtyStateTest`, a browser test outside the usual CI paths, calls a Dusk function that does not exist (`assertNotDisabled`) and fails; with `assertEnabled` in a temporary copy it passes.
+
+Committed locally as `5b269568b`, not pushed. Full validation on 2026-12-28: Feature 2976 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 878 of 878, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (the overview page; also linking a document and resolving an escalation told a hidden record from a missing one), then `approved` after the corrections (hash list sha256 `c3ee23d1148c168acc4a1924ee2d676b9eb8b33537f90673f3649a4119234dd8`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

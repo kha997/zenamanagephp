@@ -120,6 +120,8 @@ class SubmittalNotificationTest extends TestCase
     public function test_no_self_notification(): void
     {
         $this->project->forceFill(['pm_id' => $this->user->id])->save();
+        // OWN-2026-024 S0.43 fixture: nobody else can approve, so only the sender's own notice is in question.
+        $this->pm->roles()->detach();
         $id = $this->createDraft();
 
         $this->withZenaAuth()->postJson($this->zena('submittals.submit', ['id' => $id]))->assertStatus(200);

@@ -60,13 +60,13 @@ class SubmittalResubmitDirtyStateTest extends DuskTestCase
             $browser->loginAs($user)
                 ->visit(route('operator.submittals.show', $submittal->id))
                 ->assertVisible('#resubmit-button')
-                ->assertNotDisabled('#resubmit-button')
+                ->assertEnabled('#resubmit-button')
                 ->type('#title', ' edited')
                 ->assertDisabled('#resubmit-button')
                 ->assertVisible('#unsaved-changes-warning')
                 ->press('Lưu thay đổi')
                 ->waitForRoute('operator.submittals.show', $submittal->id)
-                ->assertNotDisabled('#resubmit-button');
+                ->assertEnabled('#resubmit-button');
         });
     }
 }

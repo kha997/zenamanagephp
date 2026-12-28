@@ -492,6 +492,8 @@ class SubmittalApiTest extends TestCase
         $permissionNames = [
             'submittal.view', 'submittal.create', 'submittal.edit', 'submittal.delete',
             'submittal.submit', 'submittal.review', 'submittal.approve', 'submittal.reject',
+            // OWN-2026-024 S0.42 fixture: the company Owner as in real life; a submittal opens only for who may see its project.
+            'project.view', \App\Support\Rbac\RbacProtection::OWNER_AUTHORITY_CODE,
         ];
 
         foreach ($permissionNames as $permissionName) {

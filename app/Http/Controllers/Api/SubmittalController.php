@@ -11,9 +11,11 @@ use App\Models\Project;
 use App\Models\Submittal;
 use App\Services\SubmittalLifecycleService;
 use App\Services\ZenaAuditLogger;
+use App\Support\DashboardProjectScope;
 use App\Support\ProjectRecordNumber;
 use App\Support\SiteTime;
 use App\Support\SubmittalContentRules;
+use App\Support\VisibleRecordScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -56,6 +58,7 @@ class SubmittalController extends ApiBaseController
 
         $query = Submittal::query()
             ->where('tenant_id', $this->tenantId());
+        VisibleRecordScope::listSubmittals($query, Auth::user());
 
         if (!empty($relations)) {
             $query->with($relations);
@@ -142,7 +145,7 @@ class SubmittalController extends ApiBaseController
             $this->authorize('create', Submittal::class);
 
             $validator = Validator::make($request->all(), [
-                'project_id' => 'required|exists:projects,id',
+                'project_id' => 'required|string',
                 'title' => 'required|string|max:255',
                 'description' => 'required|string',
                 'submittal_type' => 'required|in:shop_drawing,material_sample,product_data,test_report,other',
@@ -174,6 +177,7 @@ class SubmittalController extends ApiBaseController
                 'manufacturer' => $request->input('manufacturer'),
                 'status' => 'draft',
                 'submitted_by' => $user->id,
+                'created_by' => $user->id,
                 'submittal_number' => $number,
             ]));
 
@@ -215,7 +219,7 @@ class SubmittalController extends ApiBaseController
                 'submittedBy:id,name',
                 'reviewedBy:id,name',
                 // OWN-2026-024 S0.23: only the documents the user may open (VisibleRecordScope).
-                'documents' => static fn (\Illuminate\Database\Eloquent\Relations\Relation $documents) => \App\Support\VisibleRecordScope::listLinkedDocuments($documents->getQuery(), $user),
+                'documents' => static fn (\Illuminate\Database\Eloquent\Relations\Relation $documents) => VisibleRecordScope::listLinkedDocuments($documents->getQuery(), $user),
             ]);
 
             $this->authorize('view', $submittal);
@@ -614,10 +618,12 @@ class SubmittalController extends ApiBaseController
         }
     }
 
+    /** A project the user may not see is answered like a missing one (OWN-2026-024 S0.42). */
     private function projectForTenant(string $projectId): ?Project
     {
         return Project::where('id', $projectId)
             ->where('tenant_id', $this->tenantId())
+            ->whereIn('id', DashboardProjectScope::idsFor(Auth::user()))
             ->first();
     }
 }

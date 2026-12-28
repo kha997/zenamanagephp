@@ -29,7 +29,9 @@ class RfiApiTest extends TestCase
         parent::setUp();
 
         // OWN-2026-024 H3 fixture: the super_admin role-name bypass is gone; grant exactly the codes these routes are gated on.
-        $this->apiActingAsTenantAdmin([], null, ['rfi.view', 'rfi.create', 'rfi.edit', 'rfi.delete', 'rfi.assign', 'rfi.respond', 'rfi.escalate', 'rfi.close', 'rfi.cancel', 'rfi.resolve-escalation']);
+        $this->apiActingAsTenantAdmin([], null, ['rfi.view', 'rfi.create', 'rfi.edit', 'rfi.delete', 'rfi.assign', 'rfi.respond', 'rfi.escalate', 'rfi.close', 'rfi.cancel', 'rfi.resolve-escalation',
+            // OWN-2026-024 S0.42 fixture: the company Owner as in real life; an RFI opens only for who may see its project.
+            \App\Support\Rbac\RbacProtection::OWNER_AUTHORITY_CODE]);
         $this->user = $this->apiFeatureUser;
         $this->project = Project::factory()->create([
             'created_by' => $this->user->id,
@@ -409,6 +411,8 @@ class RfiApiTest extends TestCase
             ['name' => 'rfi.escalate', 'module' => 'rfi', 'action' => 'escalate', 'description' => 'Escalate an RFI to another user'],
         );
         $pmRole->permissions()->syncWithoutDetaching([$permission->id]);
+        // OWN-2026-024 S0.42 fixture: the project manager sees the project it takes part in.
+        $pmRole->permissions()->syncWithoutDetaching([\App\Models\Permission::query()->where('code', 'project.view')->firstOrFail()->id]);
 
         $rfi = Rfi::factory()->create([
             'project_id' => $this->project->id, 'created_by' => $this->user->id,
@@ -548,6 +552,9 @@ class RfiApiTest extends TestCase
             ['name' => 'rfi.resolve-escalation', 'module' => 'rfi', 'action' => 'resolve-escalation', 'description' => 'Resolve an RFI escalation'],
         );
         $memberRole->permissions()->syncWithoutDetaching([$permission->id]);
+        // OWN-2026-024 S0.42 fixture: the user takes part in the project and sees it; only the escalation is somebody else's.
+        $memberRole->permissions()->syncWithoutDetaching([\App\Models\Permission::query()->where('code', 'project.view')->firstOrFail()->id]);
+        \App\Models\UserRoleProject::firstOrCreate(['project_id' => $this->project->id, 'user_id' => $unrelated->id], ['role_id' => $memberRole->id]);
 
         $token = $this->apiLoginToken($unrelated, $this->apiFeatureTenant);
         // See the identical comment in test_escalation_target_can_resolve_their_own_escalation():
@@ -757,6 +764,8 @@ class RfiApiTest extends TestCase
             ['name' => 'rfi.cancel', 'module' => 'rfi', 'action' => 'cancel', 'description' => 'Cancel an RFI'],
         );
         $role->permissions()->syncWithoutDetaching([$permission->id]);
+        // OWN-2026-024 S0.42 fixture: the user sees the project it takes part in.
+        $role->permissions()->syncWithoutDetaching([\App\Models\Permission::query()->where('code', 'project.view')->firstOrFail()->id]);
         \App\Models\UserRoleProject::create(['project_id' => $this->project->id, 'user_id' => $regular->id, 'role_id' => $role->id]);
 
         $token = $this->apiLoginToken($regular, $this->apiFeatureTenant);

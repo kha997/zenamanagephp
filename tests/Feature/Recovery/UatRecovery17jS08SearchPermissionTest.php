@@ -115,10 +115,11 @@ class UatRecovery17jS08SearchPermissionTest extends TestCase
         $expected = [
             // The Owner holds every view code.
             'super_admin' => array_keys(self::TITLES),
-            // Canonical grants: PM holds project, change-request, material and site_diary views; no rfi/submittal/contract/vendor.
+            // Canonical grants: PM holds project, change-request, material and site_diary views; no contract/vendor.
+            // Owner decision 2026-12-27 ("Cho xem và gửi", S0.42): PM also holds rfi.view and submittal.view.
             // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.19): PM, Project Member and site engineer hold inspection.view,
             // so the NCRs of their projects are shown.
-            'Project Manager' => ['project', 'change_request', 'material', 'site_diary', 'ncr'],
+            'Project Manager' => ['project', 'change_request', 'material', 'site_diary', 'ncr', 'rfi', 'submittal'],
             'Project Member' => ['project', 'material', 'site_diary', 'ncr'],
             'Finance' => ['project'],
             // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.18): the site engineer holds site_diary.view.
@@ -158,7 +159,7 @@ class UatRecovery17jS08SearchPermissionTest extends TestCase
         ]);
         Cache::flush();
 
-        $this->assertSame($this->sorted(['project', 'material', 'site_diary', 'ncr']), $this->typesShown($this->people['Project Manager']));
+        $this->assertSame($this->sorted(['project', 'material', 'site_diary', 'ncr', 'rfi', 'submittal']), $this->typesShown($this->people['Project Manager']));
     }
 
     public function test_a_test_owned_role_holding_a_code_sees_that_type(): void

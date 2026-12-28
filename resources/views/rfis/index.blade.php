@@ -8,7 +8,9 @@
         title="RFI"
         description="Tạo, theo dõi và phản hồi các yêu cầu thông tin (Request for Information)."
     >
-        <x-ui.button-link :href="route('operator.rfis.create')">Tạo RFI</x-ui.button-link>
+        @if (auth()->user()?->hasPermission('rfi.create'))
+            <x-ui.button-link :href="route('operator.rfis.create')">Tạo RFI</x-ui.button-link>
+        @endif
     </x-ui.page-header>
 
     <x-ui.card>
@@ -38,7 +40,9 @@
                 title="Chưa có RFI"
                 description="Tạo RFI đầu tiên để bắt đầu luồng hỏi–đáp thông tin dự án."
             >
-                <x-ui.button-link :href="route('operator.rfis.create')">Tạo RFI</x-ui.button-link>
+                @if (auth()->user()?->hasPermission('rfi.create'))
+                    <x-ui.button-link :href="route('operator.rfis.create')">Tạo RFI</x-ui.button-link>
+                @endif
             </x-ui.empty-state>
         @else
             <x-ui.data-table :headers="['Số RFI', 'Tiêu đề', 'Dự án', 'Ưu tiên', 'Trạng thái', 'Hạn trả lời', 'Thao tác']">

@@ -84,10 +84,10 @@ class ZenaAuditInvariantTest extends TestCase
     public function test_rfi_create_update_delete_write_audit_logs(): void
     {
         [$tenant, $user, $password] = $this->createTenantWithUser();
-        $project = Project::factory()->create(['tenant_id' => $tenant->id]);
+        $project = Project::factory()->create(['tenant_id' => $tenant->id, 'pm_id' => $user->id]); // OWN-2026-024 S0.42 fixture: the user leads the project and sees it
         $token = $this->loginAndReturnToken($tenant, $user->email, $password);
 
-        foreach (['rfi.create', 'rfi.edit', 'rfi.delete'] as $permission) {
+        foreach (['rfi.create', 'rfi.edit', 'rfi.delete', 'project.view'] as $permission) {
             $this->grantPermissionToUser($user, $permission);
         }
 

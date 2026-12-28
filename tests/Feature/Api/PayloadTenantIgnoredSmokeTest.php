@@ -26,7 +26,7 @@ class PayloadTenantIgnoredSmokeTest extends TestCase
             $tenantA,
             ['role' => 'admin'],
             ['admin'],
-            ['submittal.create', 'submittal.view']
+            ['submittal.create', 'submittal.view', 'project.view'] // OWN-2026-024 S0.42 fixture: the user is the project's PM and sees it
         );
 
         $project = Project::factory()->create([

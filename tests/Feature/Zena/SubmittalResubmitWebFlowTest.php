@@ -28,9 +28,9 @@ class SubmittalResubmitWebFlowTest extends TestCase
             $tenant,
             [],
             ['admin'],
-            ['submittal.view', 'submittal.create', 'submittal.edit', 'submittal.submit', 'submittal.approve', 'submittal.reject']
+            ['submittal.view', 'submittal.create', 'submittal.edit', 'submittal.submit', 'submittal.approve', 'submittal.reject', 'project.view'] // OWN-2026-024 S0.42 fixture: the user is the project's PM and sees it
         );
-        $project = Project::factory()->create(['tenant_id' => (string) $tenant->id, 'code' => 'PRJ-FLOW-001']);
+        $project = Project::factory()->create(['tenant_id' => (string) $tenant->id, 'code' => 'PRJ-FLOW-001', 'pm_id' => (string) $user->id]);
         $headers = ['X-Tenant-ID' => (string) $tenant->id];
 
         // 1. Create as draft, submit (revision 1).

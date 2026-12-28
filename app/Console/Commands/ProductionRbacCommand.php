@@ -81,9 +81,12 @@ class ProductionRbacCommand extends Command
         // OWN-2026-024 S0.19 (same decision, table lines 3 to 6): the Project Manager plans, creates and carries out inspections
         // and closes defects; site staff carry out the inspections they are assigned and update the defects assigned to them
         // (InspectionAuthority: only inside a project the person takes part in). inspection.delete stays with super_admin.
+        // OWN-2026-024 S0.42 (Owner decision 2026-12-27, "Cho quản lý dự án tạo" and "Cho xem và gửi"): the Project Manager reads
+        // and creates RFIs and submittals of the projects it takes part in, and edits and sends the submittals it created
+        // (VisibleRecordScope, SubmittalPolicy). Not granted: answering, closing, approving, rejecting, deleting, assigning.
         'super_admin' => ['notification.manage_rules', 'interaction_log.read', 'interaction_log.approve'],
         'Finance' => ['task.view', 'notification.read', 'project.view'],
-        'Project Manager' => ['task.view', 'project.view', 'site_diary.create', 'site_diary.approve', 'inspection.view', 'inspection.create', 'inspection.edit', 'inspection.schedule', 'inspection.conduct', 'inspection.complete'],
+        'Project Manager' => ['task.view', 'project.view', 'site_diary.create', 'site_diary.approve', 'inspection.view', 'inspection.create', 'inspection.edit', 'inspection.schedule', 'inspection.conduct', 'inspection.complete', 'rfi.view', 'rfi.create', 'submittal.view', 'submittal.create', 'submittal.edit', 'submittal.submit'],
         'site_engineer' => ['task.view', 'project.view', 'interaction_log.read', 'interaction_log.create', 'notification.read', 'site_diary.view', 'site_diary.create', 'inspection.view', 'inspection.conduct', 'inspection.complete'],
         'Project Member' => ['task.view', 'project.view', 'site_diary.create', 'inspection.view', 'inspection.conduct', 'inspection.complete'],
     ];

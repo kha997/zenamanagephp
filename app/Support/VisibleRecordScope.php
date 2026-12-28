@@ -7,7 +7,9 @@ namespace App\Support;
 use App\Models\ChangeRequest;
 use App\Models\DesignItem;
 use App\Models\Document;
+use App\Models\Rfi;
 use App\Models\SiteDiary;
+use App\Models\Submittal;
 use App\Models\User;
 use App\Support\Rbac\RbacProtection;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
  * - a design item: as a site diary, or it is assigned to the user;
  * - a document: as a site diary, or the user uploaded it or is its designated approver.
  * - a change request (S0.30, Owner "Giới hạn"): as a site diary; who asked for it or decides it has no access of their own.
+ * - an RFI or a submittal (S0.42): as a site diary; who created it or is named on it has no access of their own.
  * The company Owner (canonical Owner authority) opens any record of its own company. Anything that is not a User opens none.
  * The caller answers a record that fails this exactly like a missing one.
  *
@@ -58,6 +61,27 @@ final class VisibleRecordScope
      * @param Builder<ChangeRequest> $query
      */
     public static function listChangeRequests(Builder $query, mixed $user): void
+    {
+        self::narrow($query, $user, []);
+    }
+
+    /**
+     * S0.42: the rule for reading and acting on RFIs; the permission of the action comes on top. One exception: whoever an RFI was
+     * escalated to may resolve the escalation from outside the project (RfiController::resolveEscalation).
+     *
+     * @param Builder<Rfi> $query
+     */
+    public static function listRfis(Builder $query, mixed $user): void
+    {
+        self::narrow($query, $user, []);
+    }
+
+    /**
+     * S0.42: as listRfis(), for submittals.
+     *
+     * @param Builder<Submittal> $query
+     */
+    public static function listSubmittals(Builder $query, mixed $user): void
     {
         self::narrow($query, $user, []);
     }

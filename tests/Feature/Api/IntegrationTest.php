@@ -38,6 +38,8 @@ class IntegrationTest extends TestCase
         $this->user = $this->apiFeatureUser;
         $this->grantAdditionalPermissions($this->user, [
             'submittal.create', 'submittal.view', 'submittal.submit', 'submittal.approve', 'submittal.reject',
+            // OWN-2026-024 S0.42 fixture: the company Owner, who sees every project of the company.
+            \App\Support\Rbac\RbacProtection::OWNER_AUTHORITY_CODE,
         ]);
         $this->project = Project::factory()->create([
             'created_by' => $this->user->id,

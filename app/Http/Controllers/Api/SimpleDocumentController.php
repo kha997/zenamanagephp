@@ -914,6 +914,10 @@ class SimpleDocumentController extends Controller
         if ($modelClass === ChangeRequest::class) {
             \App\Support\VisibleRecordScope::listChangeRequests($query, Auth::user());
         }
+        // S0.42: nor is a submittal.
+        if ($modelClass === Submittal::class) {
+            \App\Support\VisibleRecordScope::listSubmittals($query, Auth::user());
+        }
 
         return $query->first();
     }

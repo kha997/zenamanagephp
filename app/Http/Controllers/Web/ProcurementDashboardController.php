@@ -14,7 +14,9 @@ use App\Models\QcInspection;
 use App\Models\Rfi;
 use App\Models\Submittal;
 use App\Support\SiteTime;
+use App\Support\VisibleRecordScope;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class ProcurementDashboardController extends Controller
@@ -35,13 +37,16 @@ class ProcurementDashboardController extends Controller
             ->where('tenant_id', $tenantId)
             ->count();
 
+        // OWN-2026-024 S0.42: RFIs and submittals of the projects the user may see, as in the linked lists.
         $rfiOpenCount = Rfi::query()
             ->where('tenant_id', $tenantId)
+            ->tap(static fn (Builder $visible) => VisibleRecordScope::listRfis($visible, Auth::user()))
             ->whereIn('status', ['open', 'escalated'])
             ->count();
 
         $rfiOverdueCount = Rfi::query()
             ->where('tenant_id', $tenantId)
+            ->tap(static fn (Builder $visible) => VisibleRecordScope::listRfis($visible, Auth::user()))
             ->whereIn('status', ['open', 'escalated'])
             ->whereNotNull('due_date')
             ->where('due_date', '<', SiteTime::today())
@@ -49,13 +54,14 @@ class ProcurementDashboardController extends Controller
 
         $submittalPendingCount = Submittal::query()
             ->where('tenant_id', $tenantId)
+            ->tap(static fn (Builder $visible) => VisibleRecordScope::listSubmittals($visible, Auth::user()))
             ->whereIn('status', ['submitted', 'pending_review'])
             ->count();
 
         $changeRequestPendingCount = ChangeRequest::query()
             ->where('tenant_id', $tenantId)
             // OWN-2026-024 S0.30: the number the linked list shows.
-            ->tap(static fn (\Illuminate\Database\Eloquent\Builder $visible) => \App\Support\VisibleRecordScope::listChangeRequests($visible, Auth::user()))
+            ->tap(static fn (Builder $visible) => VisibleRecordScope::listChangeRequests($visible, Auth::user()))
             ->where('status', 'submitted')
             ->count();
 
@@ -76,6 +82,7 @@ class ProcurementDashboardController extends Controller
 
         $recentRfis = Rfi::query()
             ->where('tenant_id', $tenantId)
+            ->tap(static fn (Builder $visible) => VisibleRecordScope::listRfis($visible, Auth::user()))
             ->with('project:id,tenant_id,name')
             ->orderByDesc('created_at')
             ->limit(5)

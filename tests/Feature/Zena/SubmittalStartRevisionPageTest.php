@@ -37,9 +37,10 @@ class SubmittalStartRevisionPageTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['submittal.view', 'submittal.edit', 'submittal.submit']
+            ['submittal.view', 'submittal.edit', 'submittal.submit', 'project.view'] // OWN-2026-024 S0.42 fixture: the user is the project's PM and sees it
         );
         $this->project = Project::factory()->create([
+            'pm_id' => (string) $this->user->id,
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Start Revision Test Project',
             'code' => 'PRJ-SR-001',

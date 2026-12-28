@@ -34,7 +34,7 @@
                         {{ $rfi->respondedBy?->name ?? '—' }} · {{ \App\Support\SiteTime::format($rfi->responded_at, 'd/m/Y H:i') ?? '' }}
                     </div>
                 </x-ui.card>
-            @elseif ($rfi->status === 'open' || $rfi->status === 'escalated')
+            @elseif (($rfi->status === 'open' || $rfi->status === 'escalated') && auth()->user()?->hasPermission('rfi.respond'))
                 <x-ui.card title="Gửi phản hồi">
                     @if ($errors->any())
                         <div class="operator-error-list">
@@ -73,7 +73,7 @@
                 </div>
             </x-ui.card>
 
-            @if ($rfi->status === 'answered')
+            @if ($rfi->status === 'answered' && auth()->user()?->hasPermission('rfi.close'))
                 <x-ui.card title="Thao tác">
                     <form method="POST" action="{{ route('operator.rfis.close', $rfi->id) }}">
                         @csrf

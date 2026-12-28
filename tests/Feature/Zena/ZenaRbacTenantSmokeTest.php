@@ -152,6 +152,7 @@ class ZenaRbacTenantSmokeTest extends TestCase
         $permissions = [
             ['code' => 'rfi.view', 'module' => 'rfi', 'action' => 'view', 'description' => 'View RFIs'],
             ['code' => 'submittal.view', 'module' => 'submittal', 'action' => 'view', 'description' => 'View submittals'],
+            ['code' => 'project.view', 'module' => 'project', 'action' => 'view', 'description' => 'View projects'],
             ['code' => 'inspection.view', 'module' => 'inspection', 'action' => 'view', 'description' => 'View inspections'],
         ];
 
@@ -180,7 +181,8 @@ class ZenaRbacTenantSmokeTest extends TestCase
 
     private function assignSystemAdmin(User $user): void
     {
-        foreach (['rfi.view', 'submittal.view', 'inspection.view'] as $permission) {
+        // OWN-2026-024 S0.42 fixture: an RFI or a submittal shows only for who may see its project.
+        foreach (['rfi.view', 'submittal.view', 'inspection.view', 'project.view'] as $permission) {
             $this->grantPermissionToUser($user, $permission);
         }
     }
@@ -196,6 +198,8 @@ class ZenaRbacTenantSmokeTest extends TestCase
             'tenant_id' => $tenant->id,
             'password' => Hash::make(self::DEFAULT_PASSWORD),
         ]);
+
+        $project->update(['pm_id' => (string) $user->id]); // OWN-2026-024 S0.42 fixture: the user leads the project
 
         return [$tenant, $project, $user];
     }

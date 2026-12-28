@@ -379,7 +379,9 @@ class UatRecovery07cO17hH2bTest extends TestCase
         // 27 -> 28 (+ site_diary.create), site_engineer 21 -> 23 (+ site_diary.view, site_diary.create). Nothing else.
         // Owner decision 2026-12-19 ("Đồng ý bảng quyền trên", S0.19, table lines 3 to 6): Project Manager 69 -> 75 (+ inspection.view, .create, .edit,
         // .schedule, .conduct, .complete), Project Member 28 -> 31 and site_engineer 23 -> 26 (+ inspection.view, .conduct, .complete). Nothing else.
-        $this->assertSame(['super_admin' => 225, 'Project Manager' => 75, 'Project Member' => 31, 'Finance' => 17, 'site_engineer' => 26], $counts);
+        // Owner decision 2026-12-27 ("Cho quản lý dự án tạo" and "Cho xem và gửi", S0.42): Project Manager 75 -> 81 (+ rfi.view, .create,
+        // submittal.view, .create, .edit, .submit). Nothing else.
+        $this->assertSame(['super_admin' => 225, 'Project Manager' => 81, 'Project Member' => 31, 'Finance' => 17, 'site_engineer' => 26], $counts);
         $this->assertSame(0, DB::table('role_permission_revocations')->count(), 'no revocation exists unless deliberately made');
         $this->assertSame(['seed'], DB::table('role_permissions')->whereNotNull('grant_source')->distinct()->pluck('grant_source')->all());
 

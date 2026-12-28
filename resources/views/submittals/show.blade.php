@@ -124,7 +124,7 @@
                 @endif
             @endcan
 
-            @if (in_array($submittal->status, ['submitted', 'pending_review'], true))
+            @if (in_array($submittal->status, ['submitted', 'pending_review'], true) && auth()->user()?->canAny(['approve', 'reject'], $submittal))
                 <x-ui.card title="Xét duyệt">
                     @if ($errors->any())
                         <div class="operator-error-list">
@@ -178,7 +178,7 @@
                 </div>
             </x-ui.card>
 
-            @if (in_array($submittal->status, ['draft', 'revising', 'rejected'], true))
+            @if (in_array($submittal->status, ['draft', 'revising', 'rejected'], true) && auth()->user()?->can('submit', $submittal))
             <x-ui.card title="Thao tác">
                 @can('submit', $submittal)
                     @if ($submittal->status === 'draft')

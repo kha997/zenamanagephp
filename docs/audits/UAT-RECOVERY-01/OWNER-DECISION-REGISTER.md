@@ -1131,7 +1131,7 @@ Committed as `e249ada77` and pushed on 2026-12-27 on the Owner's typed "Đồng 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 40 — S0.42: project managers view and create RFIs and submittals (Owner "Cho quản lý dự án tạo", typed in the coordinating session, and "Cho xem và gửi", typed in this session, both on 2026-12-27; local only).** Until now only the company Owner could.
+**Part 40 — S0.42: project managers view and create RFIs and submittals (Owner "Cho quản lý dự án tạo", typed in the coordinating session, and "Cho xem và gửi", typed in this session, both on 2026-12-27).** Until now only the company Owner could.
 
 - **Granted to the Project Manager role:** `rfi.view`, `rfi.create`, `submittal.view`, `submittal.create`, `submittal.edit`, `submittal.submit`. No other role gains anything; the Owner keeps its rights.
 - **Only in projects the person takes part in.** An RFI, a submittal or a project outside them answers exactly like a missing one: lists, pages, search, the create forms, and linking a document to a submittal.
@@ -1143,11 +1143,29 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 **For the release step (H0):** `production:rbac` must be run once, otherwise the Project Manager role does not hold the six permissions. It was not run on any real system.
 
-Recorded for later, not changed: when a project's own PM sends a submittal, nobody gets a notice in the app, because the notice goes to the PM and is skipped for the sender, so the approver is not told; people without `rfi.view` still see the titles of RFIs of their own projects on the overview page; `SubmittalResubmitDirtyStateTest`, a browser test outside the usual CI paths, calls a Dusk function that does not exist (`assertNotDisabled`) and fails; with `assertEnabled` in a temporary copy it passes.
+Recorded for later, not changed (the first and the last were done in Part 41): when a project's own PM sends a submittal, nobody gets a notice in the app, because the notice goes to the PM and is skipped for the sender, so the approver is not told; people without `rfi.view` still see the titles of RFIs of their own projects on the overview page; `SubmittalResubmitDirtyStateTest`, a browser test outside the usual CI paths, calls a Dusk function that does not exist (`assertNotDisabled`) and fails; with `assertEnabled` in a temporary copy it passes.
 
-Committed locally as `5b269568b`, not pushed. Full validation on 2026-12-28: Feature 2976 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 878 of 878, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
+Committed as `5b269568b` and pushed on 2026-12-28 on the Owner's typed "Đồng ý đẩy lên" (`d0fc7a710..8156c3dba`); CI on `8156c3dba`: 37 of 37. Full validation on 2026-12-28: Feature 2976 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 878 of 878, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; composer audit and npm audit report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (the overview page; also linking a document and resolving an escalation told a hidden record from a missing one), then `approved` after the corrections (hash list sha256 `c3ee23d1148c168acc4a1924ee2d676b9eb8b33537f90673f3649a4119234dd8`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 41 — S0.43: whoever can approve is told when a submittal is sent (Owner "tiếp tục việc còn dở", typed in this session on 2026-12-28, after both items were named as next; local only).** No grant, no new business decision.
+
+- **First send:** only the project's PM was told, who may not approve and is usually the sender. Everybody who can approve and sees the project is now told too: active people of the company, each once, never the sender. The PM is still told when somebody else sends.
+- **Sent again after a rejection:** who rejected it is told, as before. If that person can no longer reject, the people who can approve are told instead, except the sender.
+- One notice that fails no longer keeps the others from being told. Slack messages do not change.
+- `SubmittalResubmitDirtyStateTest` called a Dusk function that does not exist; corrected, and it passes. It is still outside the usual CI paths.
+- Permissions, migrations and stored data do not change. The setup of one existing test changed (nobody else can approve), not its assertions.
+
+Recorded for later, not changed: a decision is told to who sent the submittal, so if the Owner sends one that a PM created, the PM is not told of the rejection; if finding the project's PM fails, nobody is told (logged, the submittal is still sent).
+
+**New advisories, reported to the Owner and not changed:** `composer audit` on 2026-12-29 lists five, in packages this part does not touch: `egulias/email-validator` 4.0.5 (two, high; fixed in 4.0.7), `league/commonmark` 2.11.1 (medium; 2.12.0), `predis/predis` 3.8.2 (medium, persistent connections; 3.9.0), `nette/utils` 4.1.6 (low; 4.1.7). The "Security Vulnerability Scan" of the CI will fail until they are upgraded.
+
+Committed locally as `20b3fa7f8`, not pushed. Full validation finished on 2026-12-29: Feature 2984 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 886 of 886, MySQL parity 9, Dusk 26 of 26 and the submittal browser test, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; npm audit reports nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (an Owner who sent again was told of the own action), then `approved` after the corrections (hash list sha256 `fc98341508dc4496cdb5904f5330694a3a091c3a3f22e1eda5f62152ab414efd`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

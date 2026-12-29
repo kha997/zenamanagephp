@@ -487,9 +487,8 @@ class UatRecovery06O17TaskCreationAuthorityTest extends TestCase
             $this->assertNothingPersisted($before, "import {$label}");
         }
 
-        // An AUTHORISED import gets past authority, but the import itself is non-functional before this patch and after it:
-        // ImportExportService references an un-imported CsvReader class (pre-existing, recorded, out of scope). Whatever the
-        // outcome, nothing may land outside the authorised project / tenant.
+        // An AUTHORISED import (repaired by OWN-2026-024 S0.45): whatever the outcome, nothing may land outside the authorised
+        // project / tenant.
         $outsideBefore = DB::table('tasks')->where('project_id', '!=', $this->p1->id)->count();
         $this->app['auth']->forgetGuards();
         Sanctum::actingAs($this->admin);
@@ -498,7 +497,7 @@ class UatRecovery06O17TaskCreationAuthorityTest extends TestCase
         $this->assertSame(0, DB::table('tasks')->where('tenant_id', $this->b->id)->count());
         $this->assertSame($outsideBefore, DB::table('tasks')->where('project_id', '!=', $this->p1->id)->count());
         $created = DB::table('tasks')->where('name', 'imported one')->get();
-        foreach ($created as $t) { // only if the pre-existing import defect is ever fixed
+        foreach ($created as $t) {
             $this->assertAuditedOnce((string) $t->id, $this->admin, $this->p1, 'import');
         }
     }

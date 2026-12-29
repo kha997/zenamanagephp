@@ -32,10 +32,6 @@ return [
     */
     'import' => [
         'max_rows' => env('IMPORT_MAX_ROWS', 10000),
-        'allowed_file_types' => ['xlsx', 'xls', 'csv'],
-        'max_file_size' => env('IMPORT_MAX_FILE_SIZE', 10240), // 10MB in KB
-        'temp_directory' => 'imports',
-        'cleanup_after_days' => env('IMPORT_CLEANUP_DAYS', 7),
     ],
 
     /*

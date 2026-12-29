@@ -86,7 +86,7 @@ class BulkOperationsService
         try {
             DB::beginTransaction();
 
-            foreach (array_chunk($userData, $this->batchSize) as $batch) {
+            foreach (array_chunk($userData, $this->batchSize, true) as $batch) {
                 foreach ($batch as $index => $data) {
                     try {
                         $rules = [
@@ -334,7 +334,7 @@ class BulkOperationsService
         try {
             DB::beginTransaction();
 
-            foreach (array_chunk($projectData, $this->batchSize) as $batch) {
+            foreach (array_chunk($projectData, $this->batchSize, true) as $batch) {
                 foreach ($batch as $index => $data) {
                     try {
                         // OWN-2026-024 L-1 (mirrors F-4): a bulk create is a project creation, so it needs the same canonical,
@@ -508,7 +508,7 @@ class BulkOperationsService
         try {
             DB::beginTransaction();
 
-            foreach (array_chunk($taskData, $this->batchSize) as $batch) {
+            foreach (array_chunk($taskData, $this->batchSize, true) as $batch) {
                 foreach ($batch as $index => $data) {
                     try {
                         $rowProjectId = (string) ($projectId ?? ($data['project_id'] ?? ''));

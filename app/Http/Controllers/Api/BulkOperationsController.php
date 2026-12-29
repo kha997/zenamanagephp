@@ -8,9 +8,12 @@ use App\Models\User;
 use App\Services\BulkOperationsService;
 use App\Services\ImportExportService;
 use App\Support\BulkExportFiles;
+use App\Support\ImportFileRejected;
 use App\Support\TaskCreationAuthority;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -411,75 +414,19 @@ class BulkOperationsController extends Controller
         }
     }
 
-    /**
-     * Import users.
-     */
+    /** Import users. */
     public function importUsers(Request $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'file' => 'required|file|mimes:xlsx,xls,csv|max:10240', // 10MB max
-                'options' => 'nullable|array',
-            ]);
-
-            $file = $request->file('file');
-            $filepath = $file->store('imports');
-            $fullPath = storage_path('app/' . $filepath);
-
-            $results = $this->importExportService->importUsers($fullPath, $request->options ?? []);
-
-            // Clean up uploaded file
-            unlink($fullPath);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Users import completed',
-                'data' => $results,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Import failed: ' . $e->getMessage(),
-            ], 400);
-        }
+        return $this->runImport($request, 'Users', fn (UploadedFile $file, array $options): array => $this->importExportService->importUsers($file, $options));
     }
 
-    /**
-     * Import projects.
-     */
+    /** Import projects. */
     public function importProjects(Request $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
-                'options' => 'nullable|array',
-            ]);
-
-            $file = $request->file('file');
-            $filepath = $file->store('imports');
-            $fullPath = storage_path('app/' . $filepath);
-
-            $results = $this->importExportService->importProjects($fullPath, $request->options ?? []);
-
-            // Clean up uploaded file
-            unlink($fullPath);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Projects import completed',
-                'data' => $results,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Import failed: ' . $e->getMessage(),
-            ], 400);
-        }
+        return $this->runImport($request, 'Projects', fn (UploadedFile $file, array $options): array => $this->importExportService->importProjects($file, $options));
     }
 
-    /**
-     * Import tasks.
-     */
+    /** Import tasks. */
     public function importTasks(Request $request): JsonResponse
     {
         // CB-3 + O-17: the request's options.tenant_id is never authority; project tenant-scoped; creation authority first.
@@ -488,39 +435,36 @@ class BulkOperationsController extends Controller
             return $project;
         }
 
+        return $this->runImport($request, 'Tasks', fn (UploadedFile $file, array $options): array => $this->importExportService->importTasks(
+            $file,
+            (string) $project->id,
+            ['tenant_id' => (string) $project->tenant_id] + $options
+        ));
+    }
+
+    /**
+     * OWN-2026-024 S0.45: the uploaded file is read where PHP put it (removed after the request), so no copy stays behind.
+     *
+     * @param \Closure(UploadedFile, array<string, mixed>): array<string, mixed> $import
+     */
+    private function runImport(Request $request, string $label, \Closure $import): JsonResponse
+    {
+        $validator = Validator::make($request->all(), ['file' => ['required', 'file', 'max:10240'], 'options' => ['nullable', 'array']]); // 10MB
+        $file = $request->file('file');
+        if ($validator->fails() || !$file instanceof UploadedFile) {
+            return response()->json(['status' => 'error', 'message' => 'Validation failed', 'errors' => $validator->errors()->toArray()], 422);
+        }
+
         try {
-            $request->validate([
-                'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
-                'project_id' => 'required|string',
-                'options' => 'nullable|array',
-            ]);
+            return response()->json(['status' => 'success', 'message' => "{$label} import completed", 'data' => $import($file, $request->input('options') ?? [])]);
+        } catch (ImportFileRejected $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage(), 'data' => ['success' => 0, 'errors' => $e->rowErrors]], 422);
+        } catch (AuthorizationException $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 403);
+        } catch (\Throwable $e) {
+            report($e);
 
-            $options = $request->options ?? [];
-            $options['tenant_id'] = (string) $project->tenant_id;
-
-            $file = $request->file('file');
-            $filepath = $file->store('imports');
-            $fullPath = storage_path('app/' . $filepath);
-
-            $results = $this->importExportService->importTasks(
-                $fullPath,
-                (string) $project->id,
-                $options
-            );
-
-            // Clean up uploaded file
-            unlink($fullPath);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Tasks import completed',
-                'data' => $results,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Import failed: ' . $e->getMessage(),
-            ], 400);
+            return response()->json(['status' => 'error', 'message' => 'Không nhập được tệp. Chưa có dòng nào được lưu.'], 500);
         }
     }
 

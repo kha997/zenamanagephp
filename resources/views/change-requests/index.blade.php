@@ -65,7 +65,7 @@
                             } }}
                         </td>
                         <td class="text-sm text-slate-600">
-                            {{ $changeRequest->cost_impact !== null ? number_format((float) $changeRequest->cost_impact) : '—' }}
+                            {{ $changeRequest->cost_impact > 0 ? number_format($changeRequest->cost_impact) : '—' }}
                         </td>
                         <td><x-ui.status-badge :status="$changeRequest->status" /></td>
                         <td>

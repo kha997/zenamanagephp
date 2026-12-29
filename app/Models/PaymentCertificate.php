@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property float $total_this_period Total for this period
  * @property float $retention_amount Retention amount deducted this period
  * @property float $advance_deduction Advance recovery deducted this period
+ * @property bool $advance_deduction_manual Whether the advance recovery was typed by hand
  * @property float $net_payable Net payable after deductions
  * @property string|null $submitted_by User ULID who submitted
  * @property \Carbon\Carbon|null $submitted_at Submission timestamp
@@ -66,6 +67,7 @@ class PaymentCertificate extends Model
         'total_this_period',
         'retention_amount',
         'advance_deduction',
+        'advance_deduction_manual',
         'net_payable',
         'submitted_by',
         'submitted_at',
@@ -83,6 +85,7 @@ class PaymentCertificate extends Model
         'total_this_period' => 'float',
         'retention_amount' => 'float',
         'advance_deduction' => 'float',
+        'advance_deduction_manual' => 'boolean',
         'net_payable' => 'float',
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',

@@ -35,6 +35,12 @@
                 @endif
             </x-ui.card>
 
+            @if ($changeRequest->approval_notes)
+                <x-ui.card title="Ý kiến phê duyệt">
+                    <div class="whitespace-pre-line text-slate-800">{{ $changeRequest->approval_notes }}</div>
+                </x-ui.card>
+            @endif
+
             @if ($changeRequest->rejection_reason)
                 <x-ui.card title="Lý do từ chối">
                     <div class="whitespace-pre-line text-slate-800">{{ $changeRequest->rejection_reason }}</div>
@@ -87,8 +93,14 @@
                     <x-ui.field-value label="Dự án" :value="($changeRequest->project?->name ?? '—') . ($changeRequest->project?->code ? ' (' . $changeRequest->project->code . ')' : '')" />
                     <x-ui.field-value label="Loại thay đổi" :value="match($changeRequest->change_type) { 'scope' => 'Phạm vi', 'cost' => 'Chi phí', 'schedule' => 'Tiến độ', 'quality' => 'Chất lượng', 'design' => 'Thiết kế', default => 'Khác' }" />
                     <x-ui.field-value label="Mức ưu tiên" :value="match($changeRequest->priority) { 'urgent' => 'Khẩn cấp', 'high' => 'Cao', 'medium' => 'Trung bình', 'low' => 'Thấp', default => $changeRequest->priority }" />
-                    <x-ui.field-value label="Tác động chi phí" :value="$changeRequest->cost_impact !== null ? number_format((float) $changeRequest->cost_impact) : null" />
-                    <x-ui.field-value label="Tác động tiến độ" :value="$changeRequest->schedule_impact_days !== null ? $changeRequest->schedule_impact_days . ' ngày' : null" />
+                    <x-ui.field-value label="Tác động chi phí" :value="$changeRequest->cost_impact > 0 ? number_format($changeRequest->cost_impact) : null" />
+                    <x-ui.field-value label="Tác động tiến độ" :value="$changeRequest->schedule_impact_days > 0 ? $changeRequest->schedule_impact_days . ' ngày' : null" />
+                    @if ($changeRequest->approved_cost !== null)
+                        <x-ui.field-value label="Chi phí được duyệt" :value="number_format((float) $changeRequest->approved_cost)" />
+                    @endif
+                    @if ($changeRequest->approved_schedule_days !== null)
+                        <x-ui.field-value label="Số ngày được duyệt" :value="$changeRequest->approved_schedule_days . ' ngày'" />
+                    @endif
                     <x-ui.field-value label="Người đề xuất" :value="$changeRequest->requestedBy?->name" />
                     <x-ui.field-value label="Người phê duyệt" :value="$changeRequest->approvedBy?->name" />
                     <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($changeRequest->created_at, 'd/m/Y H:i')" />

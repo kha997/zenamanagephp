@@ -194,8 +194,8 @@ class ChangeRequestController extends BaseApiController
                 'description' => 'required|string',
                 'change_type' => 'required|in:scope,cost,schedule,quality,design,other',
                 'impact_analysis' => 'required|string',
-                'cost_impact' => 'nullable|numeric|min:0',
-                'schedule_impact_days' => 'nullable|integer|min:0',
+                'cost_impact' => 'nullable|numeric|min:0|max:' . ChangeRequest::MAX_COST,
+                'schedule_impact_days' => 'nullable|integer|min:0|max:' . ChangeRequest::MAX_DAYS,
                 'priority' => 'required|in:low,medium,high,urgent',
                 'justification' => 'required|string',
                 'alternatives_considered' => 'nullable|string',
@@ -512,8 +512,8 @@ class ChangeRequestController extends BaseApiController
                 'description' => 'sometimes|string',
                 'change_type' => 'sometimes|in:scope,cost,schedule,quality,design,other',
                 'impact_analysis' => 'sometimes|string',
-                'cost_impact' => 'nullable|numeric|min:0',
-                'schedule_impact_days' => 'nullable|integer|min:0',
+                'cost_impact' => 'nullable|numeric|min:0|max:' . ChangeRequest::MAX_COST,
+                'schedule_impact_days' => 'nullable|integer|min:0|max:' . ChangeRequest::MAX_DAYS,
                 'priority' => 'sometimes|in:low,medium,high,urgent',
                 'justification' => 'sometimes|string',
                 'alternatives_considered' => 'nullable|string',
@@ -680,8 +680,8 @@ class ChangeRequestController extends BaseApiController
 
             $validator = Validator::make($request->all(), [
                 'approval_comments' => 'nullable|string',
-                'approved_cost' => 'nullable|numeric|min:0',
-                'approved_schedule_days' => 'nullable|integer|min:0',
+                'approved_cost' => 'nullable|numeric|min:0|max:' . ChangeRequest::MAX_COST,
+                'approved_schedule_days' => 'nullable|integer|min:0|max:' . ChangeRequest::MAX_DAYS,
             ]);
 
             if ($validator->fails()) {
@@ -696,7 +696,7 @@ class ChangeRequestController extends BaseApiController
 
             $changeRequest->update([
                 'status' => 'approved',
-                'approval_comments' => $request->input('approval_comments'),
+                'approval_notes' => $request->input('approval_comments'),
                 'approved_cost' => $request->input('approved_cost'),
                 'approved_schedule_days' => $request->input('approved_schedule_days'),
                 'approved_by' => $user->id,
@@ -1152,7 +1152,9 @@ class ChangeRequestController extends BaseApiController
 
         $approvedDays = (int) ($changeRequest->approved_schedule_days ?? $changeRequest->impact_days ?? 0);
         $startDate = $project?->start_date?->toDateString() ?? SiteTime::today()->toDateString();
-        $endDate = $project?->end_date?->copy()?->addDays($approvedDays)->toDateString()
+        // approve() already moved the project's end by the days it was given; only days it was not given are still to be added.
+        $daysToAdd = isset($changeRequest->approved_schedule_days) ? 0 : $approvedDays;
+        $endDate = $project?->end_date?->copy()?->addDays($daysToAdd)->toDateString()
             ?? SiteTime::today()->addDays(max($approvedDays, 1))->toDateString();
         $cost = (float) ($changeRequest->approved_cost ?? $changeRequest->impact_cost ?? 0);
 

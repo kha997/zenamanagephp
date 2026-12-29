@@ -888,6 +888,9 @@ Route::prefix('operator')->name('operator.')->middleware(['auth', 'tenant.isolat
     Route::get('/contracts/{id}', [App\Http\Controllers\Web\ContractPageController::class, 'show'])->middleware('rbac:contract.view')->name('contracts.show');
     Route::get('/contracts/{id}/pdf', [App\Http\Controllers\Web\ContractPageController::class, 'downloadPdf'])->middleware('rbac:contract.view')->name('contracts.pdf');
     Route::post('/contracts/{id}/expenses', [App\Http\Controllers\Web\ContractPageController::class, 'storeExpense'])->middleware('rbac:contract.expense.create')->name('contracts.expenses.store');
+    Route::post('/contracts/{id}/activate', [App\Http\Controllers\Web\ContractPageController::class, 'activate'])->middleware('rbac:contract.update')->name('contracts.activate');
+    Route::post('/contracts/{id}/payments/{payment}/paid', [App\Http\Controllers\Web\ContractPageController::class, 'markPaymentPaid'])->middleware('rbac:contract.payment.update')->name('contracts.payments.paid');
+    Route::post('/contracts/{id}/payments/{payment}/unpaid', [App\Http\Controllers\Web\ContractPageController::class, 'markPaymentUnpaid'])->middleware('rbac:contract.payment.update')->name('contracts.payments.unpaid');
     Route::post('/contracts/{id}/finance-settings', [App\Http\Controllers\Web\ContractPageController::class, 'updateFinanceSettings'])->middleware('rbac:contract.update')->name('contracts.finance-settings.update');
     Route::post('/contracts/{id}/expenses/{expense}/delete', [App\Http\Controllers\Web\ContractPageController::class, 'deleteExpense'])->middleware('rbac:contract.expense.delete')->name('contracts.expenses.delete');
 
@@ -902,6 +905,7 @@ Route::prefix('operator')->name('operator.')->middleware(['auth', 'tenant.isolat
     Route::post('/contracts/{id}/certificates/{certificate}/lines', [App\Http\Controllers\Web\ContractPageController::class, 'saveCertificateLines'])->middleware('rbac:payment_certificate.create')->name('contracts.certificates.lines.save');
     Route::post('/contracts/{id}/certificates/{certificate}/submit', [App\Http\Controllers\Web\ContractPageController::class, 'submitCertificate'])->middleware('rbac:payment_certificate.create')->name('contracts.certificates.submit');
     Route::post('/contracts/{id}/certificates/{certificate}/approve', [App\Http\Controllers\Web\ContractPageController::class, 'approveCertificate'])->middleware('rbac:payment_certificate.approve')->name('contracts.certificates.approve');
+    Route::post('/contracts/{id}/certificates/{certificate}/return', [App\Http\Controllers\Web\ContractPageController::class, 'returnCertificate'])->middleware('rbac:payment_certificate.approve')->name('contracts.certificates.return');
     Route::get('/contracts/{id}/certificates/{certificate}/pdf', [App\Http\Controllers\Web\ContractPageController::class, 'certificatePdf'])->middleware('rbac:payment_certificate.view')->name('contracts.certificates.pdf');
     Route::get('/contracts/{id}/certificates/{certificate}/documents/{template}', [App\Http\Controllers\Web\ContractPageController::class, 'renderCertificateDocument'])->middleware('rbac:payment_certificate.view')->name('contracts.certificates.documents.render');
 

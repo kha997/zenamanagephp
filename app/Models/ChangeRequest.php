@@ -77,6 +77,10 @@ class ChangeRequest extends Model
         self::PRIORITY_CRITICAL,
     ];
 
+    /** Largest cost the column decimal(15,2) takes, and a bound on days that keeps every date valid. */
+    public const MAX_COST = 9999999999999;
+    public const MAX_DAYS = 36500;
+
     /**
      * Các trạng thái có thể chuyển đổi.
      */
@@ -124,6 +128,13 @@ class ChangeRequest extends Model
         'attachments',
         'impact_analysis',
         'risk_assessment',
+        // OWN-2026-024 S0.47: names of the form and the API; the first two are stored in impact_cost and impact_days.
+        'cost_impact',
+        'schedule_impact_days',
+        'justification',
+        'alternatives_considered',
+        'approved_cost',
+        'approved_schedule_days',
     ];
 
     protected $casts = [
@@ -133,6 +144,8 @@ class ChangeRequest extends Model
         'actual_days' => 'integer',
         'impact_cost' => 'decimal:2',
         'impact_days' => 'integer',
+        'approved_cost' => 'decimal:2',
+        'approved_schedule_days' => 'integer',
         'impact_kpi' => 'array',
         'requested_at' => 'datetime',
         'due_date' => 'date',
@@ -146,6 +159,28 @@ class ChangeRequest extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
     ];
+
+    /**
+     * The cost asked for, under the name the form and the API use (column impact_cost, not null: nothing typed is 0).
+     */
+    protected function costImpact(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: static fn (mixed $value, array $attributes): float => (float) ($attributes['impact_cost'] ?? 0),
+            set: static fn (mixed $value): array => ['impact_cost' => $value ?? 0],
+        );
+    }
+
+    /**
+     * The days asked for, under the name the form and the API use (column impact_days).
+     */
+    protected function scheduleImpactDays(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: static fn (mixed $value, array $attributes): int => (int) ($attributes['impact_days'] ?? 0),
+            set: static fn (mixed $value): array => ['impact_days' => $value ?? 0],
+        );
+    }
 
     /**
      * Quan hệ với Tenant.

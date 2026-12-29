@@ -226,5 +226,7 @@
     "2026_11_26_100000_add_split_percent_to_task_assignments": "expand",
     "2026_12_03_100000_add_tenant_id_to_templates_table": "expand",
     "2026_12_19_100000_add_return_fields_to_site_diaries_table": "expand",
-    "2026_12_26_100000_create_site_photos_table": "expand"
+    "2026_12_26_100000_create_site_photos_table": "expand",
+    "2026_12_29_100000_add_proposal_and_approval_fields_to_change_requests_table": "expand",
+    "2026_12_29_110000_add_advance_deduction_manual_to_payment_certificates_table": "expand"
 }

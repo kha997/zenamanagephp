@@ -1175,11 +1175,32 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - 115 addresses and 36 texts were compared between the old and the new versions. Ordinary addresses and the app's mail template give the same result. A leading space or tab in an address now passes the e-mail rule; the app trims form input before.
 - Not tried: real DNS lookups, real mail sending and a real Redis server.
 
-Recorded for later, not changed: `POST` `import/users`, `import/projects` and `import/tasks` of the bulk operations API use file readers (`CsvReader`, `XlsxReader`) that do not exist, so they can only fail; no screen was found that calls them. If they are repaired, trim the e-mail column. The survey of Part 39 did not list them, because it looked for missing guards, controller functions, request types, tables and columns. With `REDIS_CLIENT=predis` and `REDIS_PERSISTENT=true` (both off by default), a Redis account without the `ECHO` command opens a new connection every time.
+Recorded here and repaired in Part 43: `POST` `import/users`, `import/projects` and `import/tasks` of the bulk operations API use file readers (`CsvReader`, `XlsxReader`) that do not exist, so they can only fail; no screen was found that calls them. If they are repaired, trim the e-mail column. The survey of Part 39 did not list them, because it looked for missing guards, controller functions, request types, tables and columns. With `REDIS_CLIENT=predis` and `REDIS_PERSISTENT=true` (both off by default), a Redis account without the `ECHO` command opens a new connection every time.
 
-Committed locally as `7083acb07`, not pushed. Full validation on 2026-12-29: Feature 2984 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 886 of 886, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed.
+Committed as `7083acb07`; pushed with S0.43 on 2026-12-29 (Owner "Đồng ý đẩy lên", `8156c3dba..796333ef3`). Full validation on 2026-12-29: Feature 2984 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 886 of 886, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` (hash list sha256 `472dc46d594201dcf9283da80d2e489f39ae3d806986c917a716dcc7047c15ce`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 43 — S0.45: the import of users, projects and tasks from a file works again (Owner "Sửa thành 1 phần riêng", typed in this session on 2026-12-29; local only).** `POST` `import/users`, `import/projects` and `import/tasks` of the bulk operations API used file readers that do not exist, so every import failed.
+
+- `.xlsx` and `.csv` are read by a small reader of our own (`app/Support/ImportFileReader.php`). The library that fits PHP 8.2 (`openspout` 4.28) has a high advisory without a fix for it (GHSA-84qc-g7hh-cwgg), so no library was added. An old `.xls` file is refused with the advice to save it as `.xlsx`.
+- A file is stored whole or not at all. The answer names the row in the file and what is wrong with it, in Vietnamese, without database text or server paths.
+- No right is widened: the gate `auth.bulk.manage`, `project.create` for projects, and the O-17 rules for tasks (with `task.assign` for an assignee) stay. The company is the caller's. Imported users get no role.
+- A user without a password in the file gets a random unknown one and must use "forgotten password", which needs real e-mail.
+- Limits: 50 users, otherwise 1000 rows; 50 columns; 10 MB; 10 seconds of reading for an Excel file. The uploaded file leaves no copy.
+- The row number in the errors of the JSON bulk creation is now also right beyond the first 100 rows.
+
+Recorded for later, not changed:
+- There is no screen for the import. The import template and the Excel export still need a spreadsheet library that is not installed.
+- No file saved by real Excel, LibreOffice or Google Sheets was tried, only files of another program (openpyxl) and hand-made ones: import one real Excel file by hand before people rely on it.
+- Three details of the protection against crafted files are right but not held by a test: the guarded read inside a text and inside a cell, and the cut of a number format to 255 characters.
+- Copies of uploads from failed imports before this change may still lie in `storage/app/imports` of a server.
+
+Committed locally as `8ff2d4a65`, not pushed. Full validation on 2026-12-29: Feature 3018 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 920 of 920, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in the fifth round (hash list sha256 `2fbef1a966a9f26b6c9b49aec37efe8549589de2d1bd2fd58740882fd2da2bfe`). The first four asked for changes, mostly because small crafted files could exhaust memory or time.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

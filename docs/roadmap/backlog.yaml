@@ -608,9 +608,19 @@ epics:
         updated_at: 2026-12-29
         done_evidence: "7083acb07; independent review approved; full validation (register Part 42)"
         owner_decision: "Owner typed \"Đồng ý nâng\" in the side session (2026-12-29; register Part 42)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 42)."
+        start_gate: "Pushed 2026-12-29 with the owner's OK (8156c3dba..796333ef3)."
         acceptance_criteria:
           - "composer audit reports nothing; only the four packages change in composer.lock."
+      - id: S0.45
+        title: "Repair the import of users, projects and tasks from a file (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "8ff2d4a65; independent review approved; full validation (register Part 43)"
+        owner_decision: "Owner typed \"Sửa thành 1 phần riêng\" in the side session (2026-12-29; register Part 43)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 43)."
+        acceptance_criteria:
+          - "An .xlsx or .csv file is stored whole or not at all; errors name the row; no right is widened."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

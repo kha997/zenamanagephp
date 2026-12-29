@@ -524,6 +524,10 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'tenant.isolation'])->gr
     Route::post('/admin/users/{user}/reset-password', [App\Http\Controllers\Web\Admin\UserAdminController::class, 'resetPassword'])->middleware('rbac:admin.company.manage')->name('admin.users.reset-password');
     Route::get('/admin/roles', [App\Http\Controllers\Web\Admin\RoleAdminController::class, 'index'])->middleware('rbac:admin.company.manage')->name('admin.roles');
     Route::get('/admin/company', [App\Http\Controllers\Web\Admin\CompanyAdminController::class, 'show'])->middleware('rbac:admin.company.manage')->name('admin.company');
+    // OWN-2026-024 S0.46: the page for /api/auth/bulk/import/*, behind the same two gates as that address.
+    Route::get('/admin/import', [App\Http\Controllers\Web\Admin\ImportPageController::class, 'index'])->middleware(['rbac', 'rbac:auth.bulk.manage'])->name('admin.import');
+    Route::post('/admin/import', [App\Http\Controllers\Web\Admin\ImportPageController::class, 'store'])->middleware(['rbac', 'rbac:auth.bulk.manage'])->name('admin.import.store');
+    Route::get('/admin/import/template/{type}', [App\Http\Controllers\Web\Admin\ImportPageController::class, 'template'])->whereIn('type', ['projects', 'tasks', 'users'])->middleware(['rbac', 'rbac:auth.bulk.manage'])->name('admin.import.template');
     Route::post('/admin/company', [App\Http\Controllers\Web\Admin\CompanyAdminController::class, 'update'])->middleware('rbac:admin.company.manage')->name('admin.company.update');
 
     Route::get('/settings/notifications', [App\Http\Controllers\Web\NotificationSettingsPageController::class, 'show'])->middleware('rbac:notification.channel.manage')->name('settings.notifications');

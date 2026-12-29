@@ -23,6 +23,9 @@ class RoleBasedAccessControlMiddleware
     /** Session key: the paths denied since the user was last let through to a page. */
     private const DENIED_PATHS = 'rbac.denied_paths';
 
+    /** Request attribute: a gate denied this request. */
+    private const DENIED = 'rbac_denied';
+
     /**
      * Handle an incoming request.
      *
@@ -103,9 +106,8 @@ class RoleBasedAccessControlMiddleware
         // Add access context to request
         $request->attributes->set('required_role_permission', $roleOrPermission);
         $request->attributes->set('access_granted', true);
-        $this->forgetDenials($request);
 
-        return $next($request);
+        return $this->letThrough($request, $next);
     }
 
     /**
@@ -294,9 +296,8 @@ class RoleBasedAccessControlMiddleware
 
         $request->attributes->set('required_role_permission', 'rbac:authenticated');
         $request->attributes->set('access_granted', true);
-        $this->forgetDenials($request);
 
-        return $next($request);
+        return $this->letThrough($request, $next);
     }
 
     /**
@@ -315,6 +316,7 @@ class RoleBasedAccessControlMiddleware
             return ErrorEnvelopeService::error($code, $jsonMessage, $details, $statusCode, $requestId);
         }
 
+        $request->attributes->set(self::DENIED, true);
         if ($request->isMethodSafe() && $request->hasSession()) {
             $denied = (array) $request->session()->get(self::DENIED_PATHS, []);
             if ($request->routeIs('app.today') || in_array($request->path(), $denied, true)) {
@@ -328,12 +330,18 @@ class RoleBasedAccessControlMiddleware
         return redirect()->back()->with('error', $webMessage);
     }
 
-    /** The user was let through to a page, so what was denied before is no circle. */
-    private function forgetDenials(Request $request): void
+    /**
+     * The user was let through to a page, so what was denied before is no circle. S0.46: known only once the whole request is
+     * through, since a page may have a second gate after this one that denies it.
+     */
+    private function letThrough(Request $request, Closure $next): Response
     {
-        if ($request->isMethodSafe() && !$request->expectsJson() && $request->hasSession()) {
+        $response = $next($request);
+        if (!$request->attributes->get(self::DENIED) && $request->isMethodSafe() && !$request->expectsJson() && $request->hasSession()) {
             $request->session()->forget(self::DENIED_PATHS);
         }
+
+        return $response;
     }
 
     /**

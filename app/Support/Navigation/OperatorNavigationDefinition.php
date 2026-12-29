@@ -48,6 +48,7 @@ final class OperatorNavigationDefinition
             new OperatorNavItem('Tài khoản', 'app.admin.users', 'Quản trị', 'team'),
             new OperatorNavItem('Vai trò', 'app.admin.roles', 'Quản trị', 'api-tokens'),
             new OperatorNavItem('Công ty', 'app.admin.company', 'Quản trị', 'dashboard'),
+            new OperatorNavItem('Nhập từ tệp', 'app.admin.import', 'Quản trị', 'reports'),
         ];
     }
 }

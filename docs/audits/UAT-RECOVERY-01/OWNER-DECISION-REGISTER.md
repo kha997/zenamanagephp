@@ -1161,11 +1161,25 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 Recorded for later, not changed: a decision is told to who sent the submittal, so if the Owner sends one that a PM created, the PM is not told of the rejection; if finding the project's PM fails, nobody is told (logged, the submittal is still sent).
 
-**New advisories, reported to the Owner and not changed:** `composer audit` on 2026-12-29 lists five, in packages this part does not touch: `egulias/email-validator` 4.0.5 (two, high; fixed in 4.0.7), `league/commonmark` 2.11.1 (medium; 2.12.0), `predis/predis` 3.8.2 (medium, persistent connections; 3.9.0), `nette/utils` 4.1.6 (low; 4.1.7). The "Security Vulnerability Scan" of the CI will fail until they are upgraded.
+**New advisories, reported to the Owner (upgraded in Part 42):** `composer audit` on 2026-12-29 lists five, in packages this part does not touch: `egulias/email-validator` 4.0.5 (two, high; fixed in 4.0.7), `league/commonmark` 2.11.1 (medium; 2.12.0), `predis/predis` 3.8.2 (medium, persistent connections; 3.9.0), `nette/utils` 4.1.6 (low; 4.1.7). The "Security Vulnerability Scan" of the CI fails without the upgrade.
 
 Committed locally as `20b3fa7f8`, not pushed. Full validation finished on 2026-12-29: Feature 2984 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 886 of 886, MySQL parity 9, Dusk 26 of 26 and the submittal browser test, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; npm audit reports nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: first `changes requested` (an Owner who sent again was told of the own action), then `approved` after the corrections (hash list sha256 `fc98341508dc4496cdb5904f5330694a3a091c3a3f22e1eda5f62152ab414efd`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 42 — S0.44: four PHP libraries upgraded for the five advisories of Part 41 (Owner "Đồng ý nâng", typed in this session on 2026-12-29; local only).** Only `composer.lock` changes: `egulias/email-validator` 4.0.5 to 4.0.7, `league/commonmark` 2.11.1 to 2.12.0, `nette/utils` 4.1.6 to 4.1.7, `predis/predis` 3.8.2 to 3.9.0. No constraint, code, permission, migration or stored data changes. `composer audit` and `npm audit` report nothing.
+
+- The versions were one to three days old. The review read what changed in their source and found nothing suspicious; the locked commits are those of the public releases.
+- 115 addresses and 36 texts were compared between the old and the new versions. Ordinary addresses and the app's mail template give the same result. A leading space or tab in an address now passes the e-mail rule; the app trims form input before.
+- Not tried: real DNS lookups, real mail sending and a real Redis server.
+
+Recorded for later, not changed: `POST` `import/users`, `import/projects` and `import/tasks` of the bulk operations API use file readers (`CsvReader`, `XlsxReader`) that do not exist, so they can only fail; no screen was found that calls them. If they are repaired, trim the e-mail column. The survey of Part 39 did not list them, because it looked for missing guards, controller functions, request types, tables and columns. With `REDIS_CLIENT=predis` and `REDIS_PERSISTENT=true` (both off by default), a Redis account without the `ECHO` command opens a new connection every time.
+
+Committed locally as `7083acb07`, not pushed. Full validation on 2026-12-29: Feature 2984 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 886 of 886, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` (hash list sha256 `472dc46d594201dcf9283da80d2e489f39ae3d806986c917a716dcc7047c15ce`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -601,6 +601,16 @@ epics:
         start_gate: "Committed locally; no push without the owner's OK (register Part 41)."
         acceptance_criteria:
           - "Everybody who can approve a submittal and sees its project is told once when it is sent, never the sender; no permission changes."
+      - id: S0.44
+        title: "Upgrade four PHP libraries for five new advisories (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "7083acb07; independent review approved; full validation (register Part 42)"
+        owner_decision: "Owner typed \"Đồng ý nâng\" in the side session (2026-12-29; register Part 42)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 42)."
+        acceptance_criteria:
+          - "composer audit reports nothing; only the four packages change in composer.lock."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

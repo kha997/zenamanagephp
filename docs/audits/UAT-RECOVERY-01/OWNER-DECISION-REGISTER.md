@@ -1204,7 +1204,7 @@ Committed as `8ff2d4a65`; pushed on 2026-12-29 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 44 — S0.46: a page to import from a file, and files of real spreadsheet programs tried (Owner "làm tiếp những mục còn lại", typed in this session on 2026-12-29; local only).** Answers the first two points Part 43 recorded for later.
+**Part 44 — S0.46: a page to import from a file, and files of real spreadsheet programs tried (Owner "làm tiếp những mục còn lại", typed in this session on 2026-12-29).** Answers the first two points Part 43 recorded for later.
 
 - **Page "Nhập từ tệp"** (`/app/admin/import`, menu Quản trị): download a sample, choose the kind of data and the file. A refused file stores nothing and the page names the rows (the first 50, the rest counted).
 - **No right is widened.** The page carries both gates of `/api/auth/bulk/import/*` (`rbac` and `rbac:auth.bulk.manage`), asks for the permission again itself, offers projects only with `project.create` and tasks only with `task.create`, and lists only projects the person may create tasks in (O-17). By default this is the Owner.
@@ -1218,9 +1218,33 @@ Recorded for later, not changed:
 - The page sends people to Tài khoản to give roles and passwords; that needs `admin.company.manage`, which the Owner has.
 - `TodayPerformanceTest` fails when its file is run alone, with and without this change: the first request asks twice whether a table exists. In the whole suite it passes.
 
-Committed locally as `4b5079378`, not pushed. Full validation on 2026-12-29: Feature 3032 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 934 of 934, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+Committed as `4b5079378`; pushed on 2026-12-29 (Owner "Đồng ý đẩy lên", `0c109080a..50adde551`; all 37 GitHub checks of `50adde551` passed). Full validation on 2026-12-29: Feature 3032 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 934 of 934, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in the third round (hash list sha256 `1ed29adc74c879e5399fa7a2dea7a6663cd35bb50ebe2d9b44023f877d3a0e09`). The first asked for the second gate, the second for the end of the circle.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 45 — S0.47: the money of a construction project is stored as it was typed (Owner "Sửa 3 lỗi", typed in this session on 2026-12-29; local only).** A trial of the construction part with made-up data found three places where figures were lost or stuck.
+
+- **Change requests** keep the cost, days, reason and alternatives of the form, and the comment, cost and days of the approval. Before, they were dropped without a word. What was typed before this change cannot be brought back and must be entered again.
+- **Payment certificates:** the quantities can be typed and saved on the page. Before, they never reached the server and every certificate was 0. Unsaved or zero figures are not sent, a certificate of 0 is not approved, and the approver can return one to draft.
+- **Advance recovery** follows the quantities and the contract's settings until someone types an amount. A typed amount stays, 0 included; before, the approval replaced a typed 0 with the suggestion.
+- **Contracts:** a draft can be put in force, and an instalment marked as received with its date. The mark can be taken back unless the treasury follows that money.
+- **Two people at once:** save, send, approve and return lock the contract and the certificate, so an approved certificate cannot be reopened or paid twice.
+- **Approved days** are counted once in the baseline. Storing them would otherwise have counted them twice.
+- **No right is widened.** The new buttons use permissions that exist (`contract.update`, `contract.payment.update`, `payment_certificate.approve`); by default only the Owner holds them.
+- Two migrations add nullable or defaulted columns; no stored row is changed.
+
+Recorded for later, not changed:
+- An approval on the web page carries no figures of its own, so applying the request now uses the cost and days asked for. They were 0 before.
+- An approved change request does not change the contract's value. That is an Owner decision.
+- Settings changed after a certificate was sent do not alter it, and the approver's page does not say that the suggestion moved.
+- The payment address of the API can still take back an instalment the treasury follows; the page refuses.
+- The trial also found permission questions (for example, a site engineer cannot update an assigned task) and missing notices. They need Owner decisions.
+
+Committed locally as `5cfc6fc9c`, not pushed. Full validation on 2026-12-30: Feature 3049 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 951 of 951, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in the third round (hash list sha256 `b60816596a549116f8092038926e8833acc43579f63582d2852ab3fbcfb939d9`). The first asked for the classification of the migration, the locks, the advance recovery after a change of settings and the days counted twice; the second approved with two smaller points, which were fixed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

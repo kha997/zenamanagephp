@@ -628,9 +628,19 @@ epics:
         updated_at: 2026-12-29
         done_evidence: "4b5079378; independent review approved; full validation (register Part 44)"
         owner_decision: "Owner typed \"làm tiếp những mục còn lại\" in the side session (2026-12-29; register Part 44)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 44)."
+        start_gate: "Pushed 2026-12-29 with the owner's OK (register Part 44)."
         acceptance_criteria:
           - "The page opens for nobody the import address refuses; a refused file stores nothing and names its rows; the samples carry the columns the import reads."
+      - id: S0.47
+        title: "Change requests, payment certificates and contract instalments keep the figures typed (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "5cfc6fc9c; independent review approved; full validation (register Part 45)"
+        owner_decision: "Owner typed \"Sửa 3 lỗi\" in the side session (2026-12-29; register Part 45)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 45)."
+        acceptance_criteria:
+          - "A change request keeps its cost, days, reason and alternatives; certificate quantities are stored and paid; a draft contract can be put in force and an instalment marked as received."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

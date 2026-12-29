@@ -1183,7 +1183,7 @@ Committed as `7083acb07`; pushed with S0.43 on 2026-12-29 (Owner "Đồng ý đ�
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 43 — S0.45: the import of users, projects and tasks from a file works again (Owner "Sửa thành 1 phần riêng", typed in this session on 2026-12-29; local only).** `POST` `import/users`, `import/projects` and `import/tasks` of the bulk operations API used file readers that do not exist, so every import failed.
+**Part 43 — S0.45: the import of users, projects and tasks from a file works again (Owner "Sửa thành 1 phần riêng", typed in this session on 2026-12-29).** `POST` `import/users`, `import/projects` and `import/tasks` of the bulk operations API used file readers that do not exist, so every import failed.
 
 - `.xlsx` and `.csv` are read by a small reader of our own (`app/Support/ImportFileReader.php`). The library that fits PHP 8.2 (`openspout` 4.28) has a high advisory without a fix for it (GHSA-84qc-g7hh-cwgg), so no library was added. An old `.xls` file is refused with the advice to save it as `.xlsx`.
 - A file is stored whole or not at all. The answer names the row in the file and what is wrong with it, in Vietnamese, without database text or server paths.
@@ -1198,9 +1198,29 @@ Recorded for later, not changed:
 - Three details of the protection against crafted files are right but not held by a test: the guarded read inside a text and inside a cell, and the cut of a number format to 255 characters.
 - Copies of uploads from failed imports before this change may still lie in `storage/app/imports` of a server.
 
-Committed locally as `8ff2d4a65`, not pushed. Full validation on 2026-12-29: Feature 3018 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 920 of 920, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+Committed as `8ff2d4a65`; pushed on 2026-12-29 (Owner "Đồng ý đẩy lên", `796333ef3..0c109080a`; all 37 GitHub checks of `0c109080a` passed). Full validation on 2026-12-29: Feature 3018 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 920 of 920, MySQL parity 9, Dusk 26 of 26, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in the fifth round (hash list sha256 `2fbef1a966a9f26b6c9b49aec37efe8549589de2d1bd2fd58740882fd2da2bfe`). The first four asked for changes, mostly because small crafted files could exhaust memory or time.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 44 — S0.46: a page to import from a file, and files of real spreadsheet programs tried (Owner "làm tiếp những mục còn lại", typed in this session on 2026-12-29; local only).** Answers the first two points Part 43 recorded for later.
+
+- **Page "Nhập từ tệp"** (`/app/admin/import`, menu Quản trị): download a sample, choose the kind of data and the file. A refused file stores nothing and the page names the rows (the first 50, the rest counted).
+- **No right is widened.** The page carries both gates of `/api/auth/bulk/import/*` (`rbac` and `rbac:auth.bulk.manage`), asks for the permission again itself, offers projects only with `project.create` and tasks only with `task.create`, and lists only projects the person may create tasks in (O-17). By default this is the Owner.
+- **Samples** for projects, tasks and users are workbooks in `resources/import-templates`: headings only, choices for status and priority, and a guide sheet. No spreadsheet library is needed. The template address of the API still needs one.
+- **Shared gate middleware:** denied paths are forgotten only when the whole request got through. Otherwise a page with two gates sends a person refused by the second one round in a circle (see S0.26). Who may open what does not change; the reviewer compared 73 requests before and after.
+- **Real files:** projects, tasks and users saved by Microsoft Excel for Mac (made-up data, changed and saved by the Owner), and tasks and users exported by Google Sheets, all came in right: accents, dates, decimals, a leading zero in a phone number. LibreOffice was not tried; it is not installed.
+
+Recorded for later, not changed:
+- Importing the same file again makes the tasks again, and projects without a code; the page says so.
+- The page takes 9 MB, because PHP allows 10 MB for the whole request.
+- The page sends people to Tài khoản to give roles and passwords; that needs `admin.company.manage`, which the Owner has.
+- `TodayPerformanceTest` fails when its file is run alone, with and without this change: the first request asks twice whether a table exists. In the whole suite it passes.
+
+Committed locally as `4b5079378`, not pushed. Full validation on 2026-12-29: Feature 3032 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 934 of 934, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in the third round (hash list sha256 `1ed29adc74c879e5399fa7a2dea7a6663cd35bb50ebe2d9b44023f877d3a0e09`). The first asked for the second gate, the second for the end of the circle.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -1248,7 +1248,7 @@ Committed as `5cfc6fc9c`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 46 — S0.48: people of a construction project are told in the app when something waits for them (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-30; local only).** The trial of Part 45 showed that nobody was told about assigned work, diaries or inspections.
+**Part 46 — S0.48: people of a construction project are told in the app when something waits for them (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-30).** The trial of Part 45 showed that nobody was told about assigned work, diaries or inspections.
 
 - **New notices:** a task given (to its assignee) or marked as blocked (to the project's manager); a site diary sent (to the manager, or to the Owner when the manager wrote it or cannot approve it), approved or returned with its reason (to its writer); an inspection given or moved to another day (to its inspector); an RFI given (to its assignee) or answered (to who wrote and who asked it).
 - **Who is told:** only an active person of the same company who can open the record, never the one who acted. A notice that fails is logged and does not stop the action. In the app only: no e-mail, no Slack.
@@ -1261,13 +1261,30 @@ Recorded for later, not changed:
 - Assigning through the general task address of the API, a work template or a file import sends no notice. The screens for one task do.
 - `POST /api/task-assignments` has always answered 500, because its controller expects the task in the address. No screen uses it.
 - Notices of defects keep their English titles, which existing tests fix.
-- `DELETE /api/v1/projects/{project}/contracts/{contract}` removes a contract whose instalments the treasury follows and leaves those instalments without a contract (run by the reviewer; older than this change). To be fixed next.
+- `DELETE /api/v1/projects/{project}/contracts/{contract}` removes a contract whose instalments the treasury follows and leaves those instalments without a contract (run by the reviewer; older than this change). Refused since Part 47.
 - Naming another person on a closed RFI still tells that person to answer it (read, not run).
 - An instalment taken back through the API before this change, with its route still open, can be marked as received again on the page only.
 
-Committed locally as `b1a235662`, not pushed. Full validation on 2026-12-30: Feature 3059 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 961 of 961, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+Committed as `b1a235662`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", `f583bc220..70d86e798`). Full validation on 2026-12-30: Feature 3059 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 961 of 961, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in the second round (hash list sha256 `171ef20b95ecadf9df03445fa492b85e6471ac1fc02aeb8cfd9c505c9f1c2bfc`). The first found no defect in the program, but two tests that also passed when a notice had no link or its failure reached the user. They were tightened, and eight deliberate breaks of the code each fail them.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 47 — S0.49: a contract whose instalments have a treasury route is not deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30; local only).** Both API addresses for deleting a contract removed it although the treasury followed its money, and left the instalment and its route without a contract. No screen deletes contracts.
+
+- **Refused:** when any instalment of the contract has a treasury route, a cancelled one too, as for deleting the instalment itself (Part 46). Nothing changes then, and the answer says why.
+- **At the same moment:** the treasury checks again, under its lock, that the contract still exists before it makes a route.
+- **No right is widened.** No migration. Other contracts are deleted as before.
+
+Recorded for later, not changed (needs an Owner decision on when a contract may be deleted at all):
+- Deleting a contract without a route still leaves its instalments, expenses and bills of quantities behind, and removes its payment certificates, approved ones too. The expenses come first: the treasury's cost settlements refer to them.
+- An instalment added at the moment its contract is deleted can still be left behind (read, not run); the treasury makes no route for it.
+- Contracts already deleted this way are not repaired.
+
+Committed locally as `c5d3310c7`, not pushed. Full validation on 2026-12-30: Feature 3063 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 965 of 965, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `22fe45f7471e6afc0141fdc27c683fbc947d6f7d7d6e428e6c97c8742dca9322`). The first found no defect in the program, but the tests also passed without the locks or with the second check before the lock. A test of the order of the reads was added; it fails for each of those, for the missing locks on MySQL only. It would still accept a lock released too early or an outer transaction that reads first (the reviewer's optional note, not done). Two people at once on two connections was not run.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -1224,7 +1224,7 @@ Committed as `4b5079378`; pushed on 2026-12-29 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 45 — S0.47: the money of a construction project is stored as it was typed (Owner "Sửa 3 lỗi", typed in this session on 2026-12-29; local only).** A trial of the construction part with made-up data found three places where figures were lost or stuck.
+**Part 45 — S0.47: the money of a construction project is stored as it was typed (Owner "Sửa 3 lỗi", typed in this session on 2026-12-29).** A trial of the construction part with made-up data found three places where figures were lost or stuck.
 
 - **Change requests** keep the cost, days, reason and alternatives of the form, and the comment, cost and days of the approval. Before, they were dropped without a word. What was typed before this change cannot be brought back and must be entered again.
 - **Payment certificates:** the quantities can be typed and saved on the page. Before, they never reached the server and every certificate was 0. Unsaved or zero figures are not sent, a certificate of 0 is not approved, and the approver can return one to draft.
@@ -1242,9 +1242,32 @@ Recorded for later, not changed:
 - The payment address of the API can still take back an instalment the treasury follows; the page refuses.
 - The trial also found permission questions (for example, a site engineer cannot update an assigned task) and missing notices. They need Owner decisions.
 
-Committed locally as `5cfc6fc9c`, not pushed. Full validation on 2026-12-30: Feature 3049 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 951 of 951, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+Committed as `5cfc6fc9c`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", `50adde551..f583bc220`; all 37 GitHub checks of `f583bc220` passed). Full validation on 2026-12-30: Feature 3049 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 951 of 951, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in the third round (hash list sha256 `b60816596a549116f8092038926e8833acc43579f63582d2852ab3fbcfb939d9`). The first asked for the classification of the migration, the locks, the advance recovery after a change of settings and the days counted twice; the second approved with two smaller points, which were fixed.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 46 — S0.48: people of a construction project are told in the app when something waits for them (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-30; local only).** The trial of Part 45 showed that nobody was told about assigned work, diaries or inspections.
+
+- **New notices:** a task given (to its assignee) or marked as blocked (to the project's manager); a site diary sent (to the manager, or to the Owner when the manager wrote it or cannot approve it), approved or returned with its reason (to its writer); an inspection given or moved to another day (to its inspector); an RFI given (to its assignee) or answered (to who wrote and who asked it).
+- **Who is told:** only an active person of the same company who can open the record, never the one who acted. A notice that fails is logged and does not stop the action. In the app only: no e-mail, no Slack.
+- **Every notice opens its record.** Notices of defects, submittals, escalated RFIs and change requests led nowhere before, and the one of a new task led to an address for programs. When the person may not open the record, the notice stays without a destination.
+- **Instalments:** the payment address of the API now refuses, as the page does, to change the state, amount or date of an instalment the treasury follows, or to delete one that has a treasury route (the point recorded in Part 45).
+- **No right is widened.** No migration.
+
+Recorded for later, not changed:
+- A site engineer named on an RFI gets no notice, because that role may not open RFIs. This is an Owner decision.
+- Assigning through the general task address of the API, a work template or a file import sends no notice. The screens for one task do.
+- `POST /api/task-assignments` has always answered 500, because its controller expects the task in the address. No screen uses it.
+- Notices of defects keep their English titles, which existing tests fix.
+- `DELETE /api/v1/projects/{project}/contracts/{contract}` removes a contract whose instalments the treasury follows and leaves those instalments without a contract (run by the reviewer; older than this change). To be fixed next.
+- Naming another person on a closed RFI still tells that person to answer it (read, not run).
+- An instalment taken back through the API before this change, with its route still open, can be marked as received again on the page only.
+
+Committed locally as `b1a235662`, not pushed. Full validation on 2026-12-30: Feature 3059 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 961 of 961, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in the second round (hash list sha256 `171ef20b95ecadf9df03445fa492b85e6471ac1fc02aeb8cfd9c505c9f1c2bfc`). The first found no defect in the program, but two tests that also passed when a notice had no link or its failure reached the user. They were tightened, and eight deliberate breaks of the code each fail them.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

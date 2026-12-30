@@ -638,9 +638,19 @@ epics:
         updated_at: 2026-12-29
         done_evidence: "5cfc6fc9c; independent review approved; full validation (register Part 45)"
         owner_decision: "Owner typed \"Sửa 3 lỗi\" in the side session (2026-12-29; register Part 45)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 45)."
+        start_gate: "Pushed 2026-12-30 with the owner's OK (register Part 45)."
         acceptance_criteria:
           - "A change request keeps its cost, days, reason and alternatives; certificate quantities are stored and paid; a draft contract can be put in force and an instalment marked as received."
+      - id: S0.48
+        title: "People of a construction project are told in the app about work, diaries, inspections and RFIs (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-30
+        done_evidence: "b1a235662; independent review approved; full validation (register Part 46)"
+        owner_decision: "Owner typed \"Làm tiếp việc còn mở\" in the side session (2026-12-30; register Part 46)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 46)."
+        acceptance_criteria:
+          - "The person concerned, and only a person who can open the record, gets one in-app notice that opens it; the API keeps an instalment the treasury follows."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

@@ -1288,7 +1288,7 @@ Committed as `c5d3310c7`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 48 — S0.50: only a contract nothing was recorded on is deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30, to the question whether only such a contract may be deleted; local only).** Deleting a contract without a treasury route removed its payment certificates, approved ones too, and left its instalments, expenses and bills of quantities without a contract.
+**Part 48 — S0.50: only a contract nothing was recorded on is deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30, to the question whether only such a contract may be deleted; pushed).** Deleting a contract without a treasury route removed its payment certificates, approved ones too, and left its instalments, expenses and bills of quantities without a contract.
 
 - **Refused:** when the contract has an instalment, an expense, a payment certificate, a bill of quantities or a material receipt. The answer names what is recorded, and nothing changes. With a certificate or a receipt, which are never deleted, it says to keep the contract; otherwise only what was entered by mistake is to be removed. The Owner was asked about the first four; receipts were added because deleting the contract cut them loose from it.
 - **At the same moment:** an instalment, expense, advance or bill of quantities is no longer added to a contract deleted meanwhile, nor by the treasury when it approves an expense that was to record a new cost on it.
@@ -1296,15 +1296,33 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **Consequence:** a contract made from an accepted quote has a bill of quantities from the start, so it goes only after that was removed, for one entered by mistake.
 
 Recorded for later, not changed (found by the reviewer, older than this change):
-- `DELETE /api/zena/boqs/{id}` removes a bill of quantities together with the lines of its certificates, an approved one too (run by the reviewer).
-- Deleting an expense the treasury already settled from the contract page ends in an error page; the expense stays (run by the reviewer).
+- `DELETE /api/zena/boqs/{id}` removes a bill of quantities together with the lines of its certificates, an approved one too (run by the reviewer). Closed by Part 49.
+- Deleting an expense the treasury already settled from the contract page ends in an error page; the expense stays (run by the reviewer). Closed by Part 49.
 - A bill of quantities whose last line was removed on the contract page still keeps the contract; only the API removes it.
 - A treasury expense still waiting for approval does not keep the contract of its new cost; approval is then refused with the reason.
 - Contracts already deleted the old way are not repaired.
 
-Committed locally as `0cb0d2222`, not pushed. Full validation on 2026-12-30: Feature 3080 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 982 of 982, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing. Two people at once on two connections was not run; the tests hold the order of the locks.
+Committed as `0cb0d2222`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", `f670e5649..7cf3eb1d1`). Full validation on 2026-12-30: Feature 3080 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 982 of 982, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing. Two people at once on two connections was not run; the tests hold the order of the locks.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `c0c9a6d71ce0893959dafd15ec81d21433c5882f959d70c26cf5cc1b33b1e1e3`). The first asked for two changes, both made: the answer had advised removing records even when a certificate keeps the contract anyway, and approving a treasury expense could wait in a circle with approving a certificate of the same contract.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 49 — S0.51: quantities and costs in use are not deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30, to the question whether to fix these two; local only).**
+
+- **Bill of quantities:** the API deleted a bill, or one line of it, together with the lines of the certificates that used it, approved ones too. Both now refuse and say what uses it. A quantity named in a treasury expense ended in an error; it is refused with a reason too, on the contract page as well.
+- **Expense:** deleting one that a treasury payment refers to, from the contract page, ended in an error page. The page now says why it stays.
+- **On the contract page,** a line used in a certificate that is not approved yet used to give an error page (422); it is now a message on the page.
+- **No right is widened.** No migration. What nobody uses is deleted as before.
+
+Recorded for later, not changed (found by the reviewer, older than this change):
+- **`DELETE /api/v1/projects/{project}` really deletes the project, and with it its bills of quantities and the lines of approved certificates; its contracts stay without a project** (run by the reviewer). It refuses only when the project has tasks or components. `DELETE /api/zena/projects/{id}` only hides the project. Needs an Owner decision.
+- The API can still add or change a line, or delete an unused one, after a certificate of the contract was approved; the contract page locks the bill then.
+- A cost named only in a treasury expense not approved yet can be deleted; approval is then refused, with a reason about the amount.
+
+Committed locally as `610a78c63`, not pushed. Full validation on 2026-12-30: Feature 3089 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 991 of 991, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing. Two people at once on two connections was not run; the tests hold the order of the locks.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `1d063461d3fe72f511182e88f35f3c88b01d1760116c4482981daf19b815e650`). After the first, the tests were extended to a second bill and contract, and the wording to costs settled through an advance.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

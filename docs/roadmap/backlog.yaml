@@ -668,9 +668,19 @@ epics:
         updated_at: 2026-12-30
         done_evidence: "0cb0d2222; independent review approved; full validation (register Part 48)"
         owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-30; register Part 48)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 48)."
+        start_gate: "Pushed 2026-12-30 with the owner's OK (register Part 48)."
         acceptance_criteria:
           - "Instalments, expenses, certificates, bills of quantities and material receipts each keep the contract, and nothing is added to a contract that is gone."
+      - id: S0.51
+        title: "Quantities and costs in use are not deleted (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-30
+        done_evidence: "610a78c63; independent review approved; full validation (register Part 49)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-30; register Part 49)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 49)."
+        acceptance_criteria:
+          - "A bill of quantities, a line of it or an expense that a certificate or the treasury uses is kept, with a reason, and nothing changes."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

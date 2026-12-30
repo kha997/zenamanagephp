@@ -91,7 +91,9 @@ class UatRecovery18zcS49ContractDeletionTest extends TestCase
         $this->assertDatabaseHas('contracts', ['id' => (string) $contract->id]);
         $this->assertSame(2, ContractPayment::query()->withoutGlobalScopes()->where('contract_id', (string) $contract->id)->count());
 
-        // Another contract of the same project, with money received but no route, may go as before.
+        // Another contract of the same project, with no route: since S0.50 (Owner decision) its instalments keep it, and it may go without them.
+        $this->callAs($this->owner, 'DELETE', $uri($free))->assertStatus(422);
+        ContractPayment::query()->where('contract_id', (string) $free->id)->delete();
         $this->callAs($this->owner, 'DELETE', $uri($free))->assertOk();
         $this->assertDatabaseMissing('contracts', ['id' => (string) $free->id]);
     }

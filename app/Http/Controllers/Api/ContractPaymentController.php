@@ -120,7 +120,7 @@ class ContractPaymentController extends BaseApiController
             return $this->validationError($validator->errors());
         }
 
-        $payment = ContractPayment::query()->create([
+        $values = [
             'tenant_id' => $tenantId,
             'contract_id' => $contract,
             'name' => $request->string('name')->value(),
@@ -129,7 +129,17 @@ class ContractPaymentController extends BaseApiController
             'status' => (string) $request->input('status', ContractPayment::STATUS_PLANNED),
             'paid_at' => $request->input('paid_at'),
             'note' => $request->input('note'),
-        ]);
+        ];
+
+        try {
+            $payment = DB::transaction(static function () use ($contract, $values): ContractPayment {
+                Contract::lockForNewRecord($contract);
+
+                return ContractPayment::query()->create($values);
+            });
+        } catch (ModelNotFoundException) {
+            return $this->notFound('Contract not found');
+        }
 
         return $this->successResponse($payment, 'Contract payment created successfully', 201);
     }

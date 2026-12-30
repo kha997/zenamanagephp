@@ -123,15 +123,18 @@ class ContractPageController extends Controller
         $tenantId = (string) Auth::user()?->tenant_id;
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
-        \App\Models\ContractExpense::query()->create([
-            'tenant_id' => $tenantId,
-            'contract_id' => (string) $contract->id,
-            'expense_date' => $validated['expense_date'],
-            'amount' => (float) $validated['amount'],
-            'category' => $validated['category'],
-            'description' => $validated['description'],
-            'recorded_by' => (string) Auth::id(),
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(static function () use ($contract, $tenantId, $validated): void {
+            Contract::lockForNewRecord((string) $contract->id);
+            \App\Models\ContractExpense::query()->create([
+                'tenant_id' => $tenantId,
+                'contract_id' => (string) $contract->id,
+                'expense_date' => $validated['expense_date'],
+                'amount' => (float) $validated['amount'],
+                'category' => $validated['category'],
+                'description' => $validated['description'],
+                'recorded_by' => (string) Auth::id(),
+            ]);
+        });
 
         return back()->with('success', 'Đã ghi khoản chi.');
     }
@@ -440,6 +443,7 @@ class ContractPageController extends Controller
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($contract, $tenantId, $validated): void {
+            Contract::lockForNewRecord((string) $contract->id);
             $contract->forceFill($validated)->save();
 
             $advance = (float) $validated['advance_amount'];
@@ -573,17 +577,20 @@ class ContractPageController extends Controller
             'unit_price' => ['nullable', 'numeric', 'gte:0'],
         ]);
 
-        $boq = $this->ensureContractBoq($contract, $tenantId);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($contract, $tenantId, $validated): void {
+            Contract::lockForNewRecord((string) $contract->id);
+            $boq = $this->ensureContractBoq($contract, $tenantId);
 
-        \App\Models\BoqLineItem::query()->create([
-            'tenant_id' => $tenantId,
-            'boq_id' => (string) $boq->id,
-            'code' => $validated['code'],
-            'name' => $validated['name'],
-            'unit' => $validated['unit'],
-            'quantity' => (float) $validated['quantity'],
-            'unit_price' => isset($validated['unit_price']) ? (float) $validated['unit_price'] : null,
-        ]);
+            \App\Models\BoqLineItem::query()->create([
+                'tenant_id' => $tenantId,
+                'boq_id' => (string) $boq->id,
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'unit' => $validated['unit'],
+                'quantity' => (float) $validated['quantity'],
+                'unit_price' => isset($validated['unit_price']) ? (float) $validated['unit_price'] : null,
+            ]);
+        });
 
         return back()->with('success', 'Đã thêm dòng BOQ.');
     }

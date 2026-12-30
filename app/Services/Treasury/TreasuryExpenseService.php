@@ -15,6 +15,7 @@ use App\Models\Treasury\TreasuryLedgerEntry as Entry;
 use App\Models\Treasury\TreasuryWallet;
 use App\Models\User;
 use App\Support\SiteTime;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -134,6 +135,15 @@ class TreasuryExpenseService
         $plan = (array) ($expense->expense_plan ?? []);
 
         return DB::transaction(function () use ($project, $actor, $expense, $note, $selfApproval, $wallet, $plan): Document {
+            // OWN-2026-024 S0.50: the contract of a new cost first, before the project, as the contract page does.
+            $newContractId = (string) data_get($plan, 'new_contract_expense.contract_id', '');
+            if ($newContractId !== '') {
+                try {
+                    Contract::lockForNewRecord($newContractId);
+                } catch (ModelNotFoundException) {
+                    throw new TreasuryRuleViolation('Hợp đồng của chi phí mới đã bị xóa. Hãy từ chối khoản chi này.', 'new_contract_expense');
+                }
+            }
             // GAP-107 L-1: no posting dated inside a locked period (project row locked first).
             app(TreasuryPeriodLockService::class)->requireOpen($project, $expense->transaction_date);
             // Class 0 → class 2 → class 4 → class 5.

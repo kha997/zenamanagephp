@@ -167,6 +167,17 @@ class Contract extends Model
         return $this->hasOne(Boq::class, 'contract_id');
     }
 
+    /**
+     * OWN-2026-024 S0.50: only a contract nothing was recorded on is deleted, and these tables have no foreign key to it. Call
+     * it inside the transaction that adds the record: a deletion then waits for it, or has already happened.
+     *
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException when the contract was deleted meanwhile
+     */
+    public static function lockForNewRecord(string $id): void
+    {
+        self::query()->withoutGlobalScopes()->whereKey($id)->lockForUpdate()->firstOrFail(['id']);
+    }
+
     public function getContractNumberAttribute(): ?string
     {
         return $this->attributes['contract_number'] ?? $this->attributes['code'] ?? null;

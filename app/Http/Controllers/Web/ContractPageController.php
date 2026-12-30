@@ -11,6 +11,7 @@ use App\Models\Contract;
 use App\Models\DeliverableTemplate;
 use App\Models\PaymentCertificate;
 use App\Models\Project;
+use App\Services\BoqDeletion;
 use App\Services\DeliverablePdfExportService;
 use App\Services\DeliverableTemplateVersionService;
 use App\Services\DocumentContext\DocumentContextRegistry;
@@ -144,11 +145,25 @@ class ContractPageController extends Controller
         $tenantId = (string) Auth::user()?->tenant_id;
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
-        \App\Models\ContractExpense::query()
-            ->where('tenant_id', $tenantId)
-            ->where('contract_id', (string) $contract->id)
-            ->findOrFail($expense)
-            ->delete();
+        // OWN-2026-024 S0.51: the treasury keeps what it paid, and refers to the cost (foreign key). A payment locks the cost too.
+        $deleted = \Illuminate\Support\Facades\DB::transaction(static function () use ($tenantId, $contract, $expense): bool {
+            /** @var \App\Models\ContractExpense $cost */
+            $cost = \App\Models\ContractExpense::query()
+                ->where('tenant_id', $tenantId)
+                ->where('contract_id', (string) $contract->id)
+                ->whereKey($expense)
+                ->lockForUpdate()
+                ->firstOrFail();
+            if (\App\Models\Treasury\TreasuryCostSettlementAllocation::query()->where('cost_source_contract_expense_id', (string) $cost->getKey())->exists()) {
+                return false;
+            }
+            $cost->delete();
+
+            return true;
+        });
+        if (!$deleted) {
+            return back()->withErrors(['expense' => 'Chi phí này đã gắn với chứng từ ở Ngân quỹ nên không xóa được.']);
+        }
 
         return back()->with('success', 'Đã xóa khoản chi.');
     }
@@ -632,7 +647,7 @@ class ContractPageController extends Controller
         return back()->with('success', 'Đã cập nhật dòng BOQ.');
     }
 
-    public function deleteBoqLine(string $id, string $line): RedirectResponse
+    public function deleteBoqLine(BoqDeletion $deletion, string $id, string $line): RedirectResponse
     {
         $tenantId = $this->currentTenantId();
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
@@ -641,20 +656,19 @@ class ContractPageController extends Controller
             return $redirect;
         }
 
-        if (\App\Models\PaymentCertificateLine::query()->where('boq_line_item_id', $line)->exists()) {
-            abort(422, 'Dòng BOQ đã dùng trong chứng chỉ.');
-        }
-
         $boq = $contract->boq;
         if (!$boq) {
             abort(404);
         }
 
-        \App\Models\BoqLineItem::query()
+        $item = \App\Models\BoqLineItem::query()
             ->where('tenant_id', $tenantId)
             ->where('boq_id', (string) $boq->id)
-            ->findOrFail($line)
-            ->delete();
+            ->findOrFail($line);
+        $refusal = $deletion->delete($boq, $item);
+        if ($refusal !== null) {
+            return back()->withErrors(['boq' => $refusal]);
+        }
 
         return back()->with('success', 'Đã xóa dòng BOQ.');
     }

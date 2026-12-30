@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\Boq;
 use App\Models\BoqLineItem;
 use App\Models\Component;
+use App\Services\BoqDeletion;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -191,7 +192,7 @@ class BoqLineItemController extends BaseApiController
         return $this->successResponse($item->fresh()->load('component:id,tenant_id,project_id,name'), 'BOQ line item updated successfully');
     }
 
-    public function destroy(Request $request, string $boq, string $lineItem): JsonResponse
+    public function destroy(Request $request, BoqDeletion $deletion, string $boq, string $lineItem): JsonResponse
     {
         $tenantId = $this->tenantId($request);
         if ($tenantId === '') {
@@ -207,7 +208,10 @@ class BoqLineItemController extends BaseApiController
 
         $this->authorize('delete', $parentBoq);
 
-        $item->delete();
+        $refusal = $deletion->delete($parentBoq, $item);
+        if ($refusal !== null) {
+            return $this->validationError(['line_item' => [$refusal]]);
+        }
 
         return $this->successResponse(null, 'BOQ line item deleted successfully');
     }

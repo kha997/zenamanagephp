@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Models\Boq;
+use App\Services\BoqDeletion;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -176,7 +177,7 @@ class BoqController extends BaseApiController
         return $this->successResponse($boq->fresh()->load('project:id,tenant_id,name,code'), 'BOQ updated successfully');
     }
 
-    public function destroy(Request $request, string $id): JsonResponse
+    public function destroy(Request $request, BoqDeletion $deletion, string $id): JsonResponse
     {
         $tenantId = $this->tenantId($request);
         if ($tenantId === '') {
@@ -191,7 +192,10 @@ class BoqController extends BaseApiController
 
         $this->authorize('delete', $boq);
 
-        $boq->delete();
+        $refusal = $deletion->delete($boq);
+        if ($refusal !== null) {
+            return $this->validationError(['boq' => [$refusal]]);
+        }
 
         return $this->successResponse(null, 'BOQ deleted successfully');
     }

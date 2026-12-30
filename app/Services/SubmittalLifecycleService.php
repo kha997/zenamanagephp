@@ -392,6 +392,7 @@ class SubmittalLifecycleService
                     'type' => $type,
                     'title' => $titlePrefix . $submittal->submittal_number,
                     'body' => $submittal->title,
+                    'link_url' => ($recipient = User::query()->find($recipientId)) instanceof User ? SiteWorkNotices::linkFor($recipient, $submittal) : null,
                     'project_id' => $submittal->project_id,
                 ]);
             } catch (\Throwable $e) {

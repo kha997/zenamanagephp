@@ -382,12 +382,7 @@ class ContractPageController extends Controller
                 return back()->withErrors(['payment' => 'Đợt này chưa được đánh dấu đã thu.']);
             }
             // Same row lock as TreasuryRouteService::createContractPaymentRoute, so no route can appear in between.
-            $followed = \App\Models\Treasury\TreasuryPaymentRoute::query()
-                ->where('tenant_id', (string) $locked->tenant_id)
-                ->where('linked_contract_payment_id', (string) $locked->id)
-                ->where('status', '!=', \App\Models\Treasury\TreasuryPaymentRoute::STATUS_CANCELLED)
-                ->exists();
-            if ($followed) {
+            if ($locked->isFollowedByTreasury()) {
                 return back()->withErrors(['payment' => 'Tiền của đợt này đã được truy vết ở Ngân quỹ. Hủy tuyến tiền trước khi bỏ đánh dấu.']);
             }
             $before = $locked->paid_at?->toDateString();

@@ -71,6 +71,7 @@ class RfiEscalationService
             $target = User::query()->find($escalation->escalated_to);
 
             if ($target) {
+                $rfi = Rfi::query()->find($escalation->rfi_id);
                 Notification::query()->create([
                     'user_id' => $escalation->escalated_to,
                     'tenant_id' => $escalation->tenant_id,
@@ -78,6 +79,7 @@ class RfiEscalationService
                     'priority' => Notification::PRIORITY_CRITICAL,
                     'title' => 'RFI đã được escalate',
                     'body' => $escalation->escalation_reason,
+                    'link_url' => $rfi instanceof Rfi ? SiteWorkNotices::linkFor($target, $rfi) : null,
                     'channel' => Notification::CHANNEL_INAPP,
                     'data' => [
                         'rfi_id' => $escalation->rfi_id,

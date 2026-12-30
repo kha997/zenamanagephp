@@ -122,6 +122,10 @@ class TaskAssignmentController extends BaseApiController
                 ])->getKey();
             });
 
+            if ($request->input('role') === TaskAssignment::ROLE_ASSIGNEE) {
+                app(\App\Services\SiteWorkNotices::class)->taskAssigned((string) $task->id, (string) $request->input('user_id'), (string) $user->id);
+            }
+
             $assignment = TaskAssignment::query()->withoutGlobalScopes()->with(['task', 'user'])->findOrFail($assignmentId);
 
             return $this->successResponse($assignment, 'Assignment created successfully', 201);

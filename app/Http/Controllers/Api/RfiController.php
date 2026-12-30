@@ -159,6 +159,7 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            app(\App\Services\SiteWorkNotices::class)->rfiAssigned((string) $rfi->id, (string) $user->id);
 
             return $this->successResponse($rfi, 'RFI created successfully', 201);
         } catch (\Exception $e) {
@@ -225,6 +226,7 @@ class RfiController extends ApiBaseController
                 return $this->validationError($validator->errors());
             }
 
+            $assigneeBefore = (string) $rfi->getAttribute('assigned_to');
             $rfi->update($request->only([
                 'title', 'subject', 'question', 'description', 'priority', 'due_date',
                 'assigned_to', 'location', 'drawing_reference', 'status',
@@ -241,6 +243,9 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            if ((string) $rfi->getAttribute('assigned_to') !== $assigneeBefore) {
+                app(\App\Services\SiteWorkNotices::class)->rfiAssigned((string) $rfi->id, (string) $user->id);
+            }
 
             return $this->successResponse($rfi, 'RFI updated successfully');
         } catch (ModelNotFoundException $e) {
@@ -310,6 +315,7 @@ class RfiController extends ApiBaseController
                 return $this->validationError($validator->errors());
             }
 
+            $assigneeBefore = (string) $rfi->getAttribute('assigned_to');
             $rfi->update([
                 'assigned_to' => $request->input('assigned_to'),
                 'status' => 'in_progress',
@@ -328,6 +334,9 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            if ((string) $rfi->getAttribute('assigned_to') !== $assigneeBefore) {
+                app(\App\Services\SiteWorkNotices::class)->rfiAssigned((string) $rfi->id, (string) $user->id);
+            }
 
             return $this->successResponse($rfi, 'RFI assigned successfully');
         } catch (ModelNotFoundException $e) {
@@ -386,6 +395,7 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            app(\App\Services\SiteWorkNotices::class)->rfiAnswered((string) $rfi->id, (string) $user->id);
 
             return $this->successResponse($rfi, 'RFI response submitted successfully');
         } catch (ModelNotFoundException $e) {

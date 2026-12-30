@@ -98,7 +98,7 @@ class TaskController extends BaseApiController
     {
         $title = (string) ($task->title ?? $task->name ?? 'Overdue CAPA task');
         $dueDate = $task->end_date?->toDateString();
-        $linkUrl = route('api.zena.tasks.show', ['id' => (string) $task->id], false);
+        $linkUrl = route('app.tasks.show', ['task' => (string) $task->id], false);
 
         return Notification::create([
             'tenant_id' => (string) $task->tenant_id,
@@ -168,12 +168,11 @@ class TaskController extends BaseApiController
                     'user_id' => $assigneeId,
                     'type' => 'task_assigned',
                     'priority' => Notification::PRIORITY_NORMAL,
-                    'title' => 'New task assigned to you',
-                    'body' => sprintf('You have been assigned task "%s".', (string) ($task->title ?? $task->name)),
+                    'title' => mb_substr('Bạn được giao việc: ' . ($task->title ?? $task->name), 0, 255),
                     'channel' => Notification::CHANNEL_INAPP,
                     'event_key' => 'zena.task.created',
                     'project_id' => $task->project_id ? (string) $task->project_id : null,
-                    'link_url' => route('api.zena.tasks.show', ['id' => (string) $task->id], false),
+                    'link_url' => route('app.tasks.show', ['task' => (string) $task->id], false),
                     'data' => [
                         'task_id' => (string) $task->id,
                         'assigned_by' => $actorUserId,

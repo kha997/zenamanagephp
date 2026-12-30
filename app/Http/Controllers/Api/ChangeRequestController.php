@@ -15,6 +15,7 @@ use App\Models\Document;
 use App\Models\Notification;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\User;
 use App\Services\ErrorEnvelopeService;
 use App\Services\ZenaAuditLogger;
 use App\Support\DashboardProjectScope;
@@ -65,6 +66,7 @@ class ChangeRequestController extends BaseApiController
             'priority' => Notification::PRIORITY_NORMAL,
             'title' => $title,
             'body' => $body,
+            'link_url' => ($recipient = User::query()->find($recipientUserId)) instanceof User ? \App\Services\SiteWorkNotices::linkFor($recipient, $changeRequest) : null,
             'channel' => Notification::CHANNEL_INAPP,
             'event_key' => $eventKey,
             'project_id' => $changeRequest->project_id,
@@ -622,7 +624,7 @@ class ChangeRequestController extends BaseApiController
                     $changeRequest,
                     $changeRequest->assigned_to,
                     'change_request_submitted',
-                    'Change request submitted for approval',
+                    'Yêu cầu thay đổi chờ duyệt',
                     $changeRequest->title,
                     'change_request.submitted'
                 );
@@ -723,7 +725,7 @@ class ChangeRequestController extends BaseApiController
                     $changeRequest,
                     $changeRequest->requested_by,
                     'change_request_approved',
-                    'Change request approved',
+                    'Yêu cầu thay đổi đã được duyệt',
                     $changeRequest->title,
                     'change_request.approved'
                 );
@@ -737,7 +739,7 @@ class ChangeRequestController extends BaseApiController
                     $changeRequest,
                     $pmId,
                     'change_request_approved_pm',
-                    'Change request approved (project update)',
+                    'Yêu cầu thay đổi của dự án đã được duyệt',
                     $changeRequest->title,
                     'change_request.approved'
                 );
@@ -823,7 +825,7 @@ class ChangeRequestController extends BaseApiController
                     $changeRequest,
                     $changeRequest->requested_by,
                     'change_request_rejected',
-                    'Change request rejected',
+                    'Yêu cầu thay đổi bị từ chối',
                     $changeRequest->title,
                     'change_request.rejected'
                 );
@@ -934,7 +936,7 @@ class ChangeRequestController extends BaseApiController
                     $changeRequest,
                     $requestedBy,
                     'change_request_implemented',
-                    'Change request implemented',
+                    'Yêu cầu thay đổi đã thực hiện',
                     $changeRequest->title,
                     'change_request.implemented'
                 );
@@ -948,7 +950,7 @@ class ChangeRequestController extends BaseApiController
                     $changeRequest,
                     $pmId,
                     'change_request_implemented_pm',
-                    'Change request implemented (project update)',
+                    'Yêu cầu thay đổi của dự án đã thực hiện',
                     $changeRequest->title,
                     'change_request.implemented'
                 );

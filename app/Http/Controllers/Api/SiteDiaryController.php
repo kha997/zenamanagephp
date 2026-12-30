@@ -359,6 +359,7 @@ class SiteDiaryController extends BaseApiController
             return $this->validationError(['status' => ['Chỉ gửi duyệt được nhật ký đang là bản nháp.']]);
         }
         $this->audit($request, 'site_diary.submit', $siteDiary, 200);
+        app(\App\Services\SiteWorkNotices::class)->diarySubmitted((string) $siteDiary->getKey(), (string) Auth::id());
 
         return $this->zenaSuccessResponse(
             $this->serialize($siteDiary->fresh() ?? $siteDiary),
@@ -402,6 +403,7 @@ class SiteDiaryController extends BaseApiController
             return $this->validationError(['status' => ['Chỉ phê duyệt được nhật ký đã gửi duyệt.']]);
         }
         $this->audit($request, 'site_diary.approve', $siteDiary, 200);
+        app(\App\Services\SiteWorkNotices::class)->diaryApproved((string) $siteDiary->getKey(), (string) Auth::id());
 
         return $this->zenaSuccessResponse(
             $this->serialize($siteDiary->fresh() ?? $siteDiary),
@@ -448,6 +450,7 @@ class SiteDiaryController extends BaseApiController
             return $this->validationError(['status' => ['Chỉ trả lại được nhật ký đã gửi duyệt.']]);
         }
         $this->audit($request, 'site_diary.return', $siteDiary, 200, ['return_reason' => $reason]);
+        app(\App\Services\SiteWorkNotices::class)->diaryReturned((string) $siteDiary->getKey(), (string) Auth::id());
 
         return $this->zenaSuccessResponse(
             $this->serialize($siteDiary->fresh() ?? $siteDiary),

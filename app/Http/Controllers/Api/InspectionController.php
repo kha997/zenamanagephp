@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\QcInspection;
 use App\Models\QcPlan;
 use App\Models\Task;
+use App\Models\User;
 use App\Models\WorkInstanceFieldValue;
 use App\Models\WorkInstanceStep;
 use App\Services\ZenaAuditLogger;
@@ -281,6 +282,7 @@ class InspectionController extends ApiBaseController
                 $plan->project_id,
                 $this->tenantId()
             );
+            app(\App\Services\SiteWorkNotices::class)->inspectionAssigned((string) $inspection->getKey(), (string) Auth::id());
 
             return $this->successResponse($this->transformInspection($inspection), 'Inspection created successfully', 201);
         } catch (\Exception $e) {
@@ -395,6 +397,8 @@ class InspectionController extends ApiBaseController
                 }
             }
 
+            $inspectorBefore = (string) $inspection->getAttribute('inspector_id');
+            $dayBefore = $inspection->getAttribute('inspection_date')?->toDateString();
             $inspection->update(array_filter($data, fn ($value) => $value !== null));
 
             $inspection->load([
@@ -413,6 +417,15 @@ class InspectionController extends ApiBaseController
                 $inspection->qcPlan?->project_id,
                 $this->tenantId()
             );
+            // Correcting a finished inspection asks nothing of its inspector.
+            if ($inspection->getAttribute('status') !== 'completed') {
+                $notices = app(\App\Services\SiteWorkNotices::class);
+                if ((string) $inspection->getAttribute('inspector_id') !== $inspectorBefore) {
+                    $notices->inspectionAssigned((string) $inspection->getKey(), (string) Auth::id());
+                } elseif ($inspection->getAttribute('inspection_date')?->toDateString() !== $dayBefore) {
+                    $notices->inspectionRescheduled((string) $inspection->getKey(), (string) Auth::id());
+                }
+            }
 
             return $this->successResponse($this->transformInspection($inspection), 'Inspection updated successfully');
         } catch (ModelNotFoundException $e) {
@@ -485,6 +498,7 @@ class InspectionController extends ApiBaseController
                 return $this->validationError($validator->errors());
             }
 
+            $dayBefore = $inspection->getAttribute('inspection_date')?->toDateString();
             // A started or finished inspection is not sent back to "scheduled".
             $changed = $this->changeWhile($inspection, ['scheduled'], fn (QcInspection $locked): array => [
                 'inspection_date' => $request->input('inspection_date'),
@@ -513,6 +527,9 @@ class InspectionController extends ApiBaseController
                 $inspection->qcPlan?->project_id,
                 $this->tenantId()
             );
+            if ($inspection->getAttribute('inspection_date')?->toDateString() !== $dayBefore) {
+                app(\App\Services\SiteWorkNotices::class)->inspectionRescheduled((string) $inspection->getKey(), (string) Auth::id());
+            }
 
             return $this->successResponse($this->transformInspection($inspection), 'Inspection scheduled successfully');
         } catch (ModelNotFoundException $e) {
@@ -1237,6 +1254,7 @@ class InspectionController extends ApiBaseController
                 'priority' => Notification::PRIORITY_NORMAL,
                 // notifications.title is VARCHAR(255); the NCR title alone may already be 255 characters.
                 'title' => mb_substr($titlePrefix . $ncr->getAttribute('title'), 0, 255),
+                'link_url' => ($recipient = User::query()->find((string) $recipientId)) instanceof User ? \App\Services\SiteWorkNotices::linkFor($recipient, $ncr) : null,
                 'body' => $ncr->getAttribute('ncr_number'),
                 'channel' => Notification::CHANNEL_INAPP,
                 'event_key' => $eventKey,

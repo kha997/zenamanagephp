@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\TaskAssignment;
 use App\Models\User;
+use App\Services\SiteWorkNotices;
 use App\Services\TaskAssignmentShareException;
 use App\Services\TaskAssignmentShares;
 use App\Support\TaskCreationAuthority;
@@ -32,7 +33,7 @@ class TaskAssigneeController extends Controller
 {
     public const AUDIT_ACTION = 'task.assignee.changed';
 
-    public function update(Request $request, string $task): RedirectResponse
+    public function update(Request $request, string $task, SiteWorkNotices $notices): RedirectResponse
     {
         $validated = $request->validate(['assignee_id' => ['required', 'string']]);
 
@@ -66,6 +67,10 @@ class TaskAssigneeController extends Controller
         }
         if ($outcome['refused'] !== null) {
             return back()->withErrors(['assignee_id' => $outcome['refused']]);
+        }
+
+        if (!$outcome['unchanged']) {
+            $notices->taskAssigned((string) $row->id, $assigneeId, (string) $actor->getKey());
         }
 
         $name = (string) User::query()->whereKey($assigneeId)->value('name');

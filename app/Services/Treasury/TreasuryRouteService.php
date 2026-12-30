@@ -166,6 +166,7 @@ class TreasuryRouteService
 
         return DB::transaction(function () use ($project, $actor, $payment, $destination, $amount): Route {
             $locked = $this->lockPayment($payment);
+            $this->requireProjectPayment($project, $locked); // again, and only after the lock: its contract may have been deleted since the first check
             $this->requirePaid($locked);
             $allocated = $this->allocatedCents((string) $locked->id);
             if ($allocated + $amount > TreasuryBalanceService::toCents((string) $locked->amount)) {

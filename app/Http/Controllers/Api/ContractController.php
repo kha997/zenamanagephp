@@ -6,15 +6,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Exceptions\DeliverablePdfExportUnavailableException;
 use App\Models\Contract;
+use App\Models\ContractPayment;
 use App\Models\MaterialReceipt;
 use App\Models\MaterialReceiptLine;
 use App\Models\Project;
+use App\Models\Treasury\TreasuryPaymentRoute;
 use App\Services\DeliverablePdfExportService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -237,7 +240,26 @@ class ContractController extends BaseApiController
 
         $this->authorize('delete', $contractModel);
 
-        $contractModel->delete();
+        // OWN-2026-024 S0.49: the treasury keeps its routes, cancelled ones too, and they refer to the instalments. The contract
+        // is locked before its instalments, as the contract page does; a new route locks the instalment.
+        $deleted = DB::transaction(static function () use ($tenantId, $contractModel): bool {
+            Contract::query()->whereKey($contractModel->getKey())->lockForUpdate()->value('id');
+            $paymentIds = ContractPayment::query()
+                ->where('tenant_id', $tenantId)
+                ->where('contract_id', $contractModel->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id');
+            if (TreasuryPaymentRoute::query()->where('tenant_id', $tenantId)->whereIn('linked_contract_payment_id', $paymentIds)->exists()) {
+                return false;
+            }
+            $contractModel->delete();
+
+            return true;
+        });
+        if (!$deleted) {
+            return $this->validationError(['contract' => ['Hợp đồng có đợt thu đã có tuyến tiền ở Ngân quỹ nên không xóa được.']]);
+        }
 
         return $this->successResponse(null, 'Contract deleted successfully');
     }

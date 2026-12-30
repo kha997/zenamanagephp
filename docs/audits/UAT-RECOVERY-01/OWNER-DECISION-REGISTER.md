@@ -1271,20 +1271,40 @@ Committed as `b1a235662`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 47 — S0.49: a contract whose instalments have a treasury route is not deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30; local only).** Both API addresses for deleting a contract removed it although the treasury followed its money, and left the instalment and its route without a contract. No screen deletes contracts.
+**Part 47 — S0.49: a contract whose instalments have a treasury route is not deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30; pushed).** Both API addresses for deleting a contract removed it although the treasury followed its money, and left the instalment and its route without a contract. No screen deletes contracts.
 
 - **Refused:** when any instalment of the contract has a treasury route, a cancelled one too, as for deleting the instalment itself (Part 46). Nothing changes then, and the answer says why.
 - **At the same moment:** the treasury checks again, under its lock, that the contract still exists before it makes a route.
 - **No right is widened.** No migration. Other contracts are deleted as before.
 
-Recorded for later, not changed (needs an Owner decision on when a contract may be deleted at all):
+Recorded for later (the first two are closed by Part 48):
 - Deleting a contract without a route still leaves its instalments, expenses and bills of quantities behind, and removes its payment certificates, approved ones too. The expenses come first: the treasury's cost settlements refer to them.
 - An instalment added at the moment its contract is deleted can still be left behind (read, not run); the treasury makes no route for it.
 - Contracts already deleted this way are not repaired.
 
-Committed locally as `c5d3310c7`, not pushed. Full validation on 2026-12-30: Feature 3063 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 965 of 965, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
+Committed as `c5d3310c7`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", `70d86e798..f670e5649`). Full validation on 2026-12-30: Feature 3063 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 965 of 965, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `22fe45f7471e6afc0141fdc27c683fbc947d6f7d7d6e428e6c97c8742dca9322`). The first found no defect in the program, but the tests also passed without the locks or with the second check before the lock. A test of the order of the reads was added; it fails for each of those, for the missing locks on MySQL only. It would still accept a lock released too early or an outer transaction that reads first (the reviewer's optional note, not done). Two people at once on two connections was not run.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 48 — S0.50: only a contract nothing was recorded on is deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30, to the question whether only such a contract may be deleted; local only).** Deleting a contract without a treasury route removed its payment certificates, approved ones too, and left its instalments, expenses and bills of quantities without a contract.
+
+- **Refused:** when the contract has an instalment, an expense, a payment certificate, a bill of quantities or a material receipt. The answer names what is recorded, and nothing changes. With a certificate or a receipt, which are never deleted, it says to keep the contract; otherwise only what was entered by mistake is to be removed. The Owner was asked about the first four; receipts were added because deleting the contract cut them loose from it.
+- **At the same moment:** an instalment, expense, advance or bill of quantities is no longer added to a contract deleted meanwhile, nor by the treasury when it approves an expense that was to record a new cost on it.
+- **No right is widened.** No migration. The Part 47 test that let a contract with instalments go was changed to this decision.
+- **Consequence:** a contract made from an accepted quote has a bill of quantities from the start, so it goes only after that was removed, for one entered by mistake.
+
+Recorded for later, not changed (found by the reviewer, older than this change):
+- `DELETE /api/zena/boqs/{id}` removes a bill of quantities together with the lines of its certificates, an approved one too (run by the reviewer).
+- Deleting an expense the treasury already settled from the contract page ends in an error page; the expense stays (run by the reviewer).
+- A bill of quantities whose last line was removed on the contract page still keeps the contract; only the API removes it.
+- A treasury expense still waiting for approval does not keep the contract of its new cost; approval is then refused with the reason.
+- Contracts already deleted the old way are not repaired.
+
+Committed locally as `0cb0d2222`, not pushed. Full validation on 2026-12-30: Feature 3080 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 982 of 982, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing. Two people at once on two connections was not run; the tests hold the order of the locks.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `c0c9a6d71ce0893959dafd15ec81d21433c5882f959d70c26cf5cc1b33b1e1e3`). The first asked for two changes, both made: the answer had advised removing records even when a certificate keeps the contract anyway, and approving a treasury expense could wait in a circle with approving a certificate of the same contract.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

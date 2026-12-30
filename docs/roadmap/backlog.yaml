@@ -658,9 +658,19 @@ epics:
         updated_at: 2026-12-30
         done_evidence: "c5d3310c7; independent review approved; full validation (register Part 47)"
         owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-30; register Part 47)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 47)."
+        start_gate: "Pushed 2026-12-30 with the owner's OK (register Part 47)."
         acceptance_criteria:
           - "Both API addresses refuse to delete such a contract, and no treasury route is made for a contract that is gone."
+      - id: S0.50
+        title: "Only a contract nothing was recorded on is deleted (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-30
+        done_evidence: "0cb0d2222; independent review approved; full validation (register Part 48)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-30; register Part 48)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 48)."
+        acceptance_criteria:
+          - "Instalments, expenses, certificates, bills of quantities and material receipts each keep the contract, and nothing is added to a contract that is gone."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

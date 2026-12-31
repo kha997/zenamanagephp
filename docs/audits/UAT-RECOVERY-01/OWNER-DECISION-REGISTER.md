@@ -1351,6 +1351,19 @@ Committed locally as `26bdcf574`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
+**Part 51 — S0.53: `ws` 8.23.1 → 8.23.4 (Owner "Đồng ý nâng", typed in this session on 2026-12-31; local only).** Clears four new advisories of high severity (denial of service): GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525. Only the `overrides` entry in `package.json` and one lock entry change.
+
+- **Effect on the app:** none seen. `ws` comes in through laravel-echo and socket.io-client, whose browser build uses the browser's own WebSocket. The built interface is byte for byte the same before and after.
+- **Checked on 2026-12-31:** clean install, build, `npm audit` 0 findings, `composer audit` 0 findings. No PHP file changed and no PHP test reads the package files, so the full validation of Part 50 was not repeated.
+
+Recorded for later, not changed (found by the reviewer, older than this change): vite 8.3.7 and playwright-core 1.58.2 carry their own older copies of `ws` inside, which `npm audit` cannot see. They are development and test tools and are not in the built interface. The likeliest exposure is `npm run dev`, which listens on every network address of the machine.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` (`package.json` sha256 `67c900a05b4b5d67fbadcfb5206925117e89de31b38c3354cadbdab958d2af15`, `package-lock.json` `a78f670e51d6d760d6ec2dfe0954766efb1e9f31cc29a3df795084673efa1726`).
+
+Committed locally as `3724c26c7`, not pushed.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
 ## Integration note (PR)
 Numbered reports 00–70 were produced on local base `a0381f5e3`. The PR was re-based onto `main` `cb958ad48` (83 newer commits) and re-verified there; see `90-integration-verification.md`. Raw UAT drivers (`docs/uat/`) are intentionally not part of the PR; the original files remain in the source worktree.
 

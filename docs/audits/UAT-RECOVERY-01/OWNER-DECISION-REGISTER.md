@@ -1415,7 +1415,7 @@ CI of `75c95ffef`: 33 checks passed, 3 failed (Feature Tests, UAT Recovery suite
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 54 — S0.56: who created, changed or deleted a project is recorded (Owner "Đồng ý sửa", typed in this session on 2026-12-31; local only).** Closes one point of Part 50.
+**Part 54 — S0.56: who created, changed or deleted a project is recorded (Owner "Đồng ý sửa", typed in this session on 2026-12-31; pushed on 2026-12-31).** Closes one point of Part 50.
 
 - **Cause:** the project log named columns that its table does not have, so every write failed and left only a warning on the server.
 - **Now:** creating, changing and deleting a project each leave a row in `audit_logs`: who, when, from which address, and the old and new value of what changed. This covers the API, the project pages, the old `/projects` addresses, a project made from an opportunity or a contract, bulk creation, import and bulk change, a status change with its reason, and an approved change request that moves the budget or the end date.
@@ -1426,7 +1426,7 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **No right is widened.** No migration, no change to stored data, no assertion of an existing test weakened.
 
 Recorded for later, not changed:
-- The same broken log service is still used for tasks (`TaskService` and the listeners `LogTaskAudit`, `UpdateProjectProgress`, `SendTaskNotification`; read, not run).
+- The same broken log service is still used for tasks (`TaskService` and the listeners `LogTaskAudit`, `UpdateProjectProgress`, `SendTaskNotification`; read, not run). Closed for the task log by Part 55, which does not use that service.
 - `POST /api/v1/projects` answers 500 when no project code is sent, and calls a function that does not exist when a template is named (the second read, not run).
 - Two approvals of change requests of one project at the same moment could record an outdated old budget (read, not run).
 
@@ -1434,7 +1434,38 @@ Validation on 2026-12-31: all parts passed: Feature 3151 (35 skipped), Unit 960 
 
 `INDEPENDENT_REVIEW` by a separate agent: changes requested twice, then `approved` in round 3 (hash list sha256 `b8d0735ebe6479e3719d97fbc2046a2ff6d387968948133ded32d01c51fe8688`). The old `/projects` addresses, `POST /api/v1/projects` and texts that look like numbers come from its findings.
 
-Committed locally as `c9229cd3c`, not pushed.
+Committed as `c9229cd3c`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", `75c95ffef..9e091467c`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 55 — S0.57: who changed or deleted a task is recorded (Owner "Đồng ý sửa", typed in this session on 2026-12-31; local only).** Closes one point of Part 54.
+
+- **Before:** creating a task and choosing its person on the task page were recorded. Every other change, and deletion, was not.
+- **Now:** each change or deletion made by a person leaves a row in `audit_logs`: who, when, from which address, and the old and new value of what changed. This covers the API (`/api/zena`, `/api/tasks`, `/api/v1`), the task pages (edit, block, unblock), the schedule page, the bulk status change, the people a task is given to with their share, the tasks it waits for, and the tasks of a project made from a template (edit, progress).
+- **Deleting a task that others wait for** also ends their waiting. The row of the deleted task names those tasks; they get no row of their own, so to see why a task stopped waiting, look for it under `needed_by` in the `task.deleted` rows.
+- **Change in behaviour:** the change and its row are stored together. If the row cannot be written, the change is refused.
+- **Not recorded:** changes the system makes by itself. Changes made before this package cannot be recovered.
+- **No screen shows these rows yet.** Who may see them is an Owner decision.
+- **No right is widened.** No migration, no change to stored data, no existing test changed.
+
+Recorded for later, not changed (old faults, present before this package):
+- `PUT /api/v1/tasks/{id}` with `progress_percent` answers 500 and stores nothing.
+- `PUT /api/zena/tasks/{id}` with a non-empty `dependencies` list answers 500: it calls a function that does not exist (found by the reviewer).
+- Switching a template task on or off (`toggle-conditional`) always answers 500. Its log is written in the code but no test can reach it.
+- The bulk status change reads tasks from a copy kept for five minutes, so setting back an earlier status may do nothing although success is reported (read, not run).
+- `POST /api/work-templates` answers 500, and `POST /api/work-templates/{id}/apply` could not create a task in our probes.
+- The code that updates existing tasks from a template (`partial_sync`) has no caller; it has no log.
+- `LogTaskAudit` and the old log calls in `TaskService` are dead code.
+- The bulk status change leaves a second, older row (`bulk_task_status_update`) without a company.
+- The row does not keep the hours of an assignment, and a task already marked as deleted in the database would be removed without a row; no working address was found that sets either.
+
+Tests: `UatRecovery18zjS57TaskLogTest`, 49 cases, on SQLite and MySQL.
+
+Validation on 2026-12-31: all parts passed: Feature 3200 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 1102 of 1102, browser 27 of 27; PHPStan, SSOT and deptrac clean; `composer audit` and `npm audit` 0 findings. No page was tried by hand in a real browser, and two people changing one task at the same moment was not run.
+
+`INDEPENDENT_REVIEW` by a separate agent: changes requested once (deleting a task another one waits for did not record the lost link), then `approved` in round 2 (hash list sha256 `1bd91d05971aab3160ce7db0ffaba68c389ec0135b974d6a07d227fdb2cf7e8e`).
+
+Committed locally as `1b523626f`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

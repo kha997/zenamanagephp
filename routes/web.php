@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\Team;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -584,7 +585,13 @@ Route::post('/projects', function (Request $request) {
     $data = $request->only(['name', 'description', 'code', 'status', 'budget_total']);
     $data['tenant_id'] = $user->tenant_id;
 
-    $project = Project::create($data);
+    // OWN-2026-024 S0.56: these legacy addresses store the change and the row saying who made it together.
+    $project = DB::transaction(static function () use ($data, $user): Project {
+        $project = Project::create($data);
+        \App\Support\ProjectAudit::created((string) $user->getAuthIdentifier(), $project, 'web.projects.store');
+
+        return $project;
+    });
 
     return response()->json([
         'message' => 'Project created',
@@ -628,7 +635,7 @@ Route::put('/projects/{project}', function (Request $request, string $project) u
     $project = $legacyCompanyProject($project);
     abort_unless(\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $project->id), 404); // OWN-2026-024 S0.29
     $data = $request->only(['name', 'description', 'code', 'status', 'budget_total']);
-    $project->update(array_filter($data, fn ($value) => $value !== null));
+    app(\App\Services\ProjectService::class)->updateProject($project, array_filter($data, fn ($value) => $value !== null), (string) Auth::id());
 
     return response()->json([
         'message' => 'Project updated',
@@ -639,7 +646,7 @@ Route::put('/projects/{project}', function (Request $request, string $project) u
 Route::delete('/projects/{project}', function (string $project) use ($legacyCompanyProject) {
     $project = $legacyCompanyProject($project);
     abort_unless(\App\Support\DashboardProjectScope::allowsFor(Auth::user(), (string) $project->id), 404); // OWN-2026-024 S0.29
-    $project->delete();
+    app(\App\Services\ProjectService::class)->deleteProject($project, (string) Auth::id());
 
     return response()->json([
         'message' => 'Project deleted',

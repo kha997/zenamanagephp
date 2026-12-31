@@ -494,6 +494,7 @@ class OpportunityController extends BaseApiController
 
             // OWN-2026-024 F-2: naming the first PM at conversion is an auditable appointment (same transaction as the project).
             $this->auditFirstPm($user, $project, 'crm.opportunity.convert');
+            \App\Support\ProjectAudit::created((string) $user->id, $project, 'crm.opportunity.convert');
 
             $locked->converted_project_id = (string) $project->id;
             $locked->save();
@@ -734,6 +735,7 @@ class OpportunityController extends BaseApiController
 
                 // OWN-2026-024 F-2: same audit as convert(), inside this transaction, so a later failure rolls it back too.
                 $this->auditFirstPm($user, $project, 'crm.opportunity.create-contract');
+                \App\Support\ProjectAudit::created((string) $user->id, $project, 'crm.opportunity.create-contract');
 
                 $locked->converted_project_id = (string) $project->id;
                 $locked->save();

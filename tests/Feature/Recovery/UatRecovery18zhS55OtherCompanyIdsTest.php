@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Recovery;
 
+use App\Http\Controllers\Api\SimpleDocumentController;
+use App\Http\Controllers\Web\DocumentController;
 use App\Http\Middleware\VerifyCsrfToken;
 use App\Models\DesignItem;
 use App\Models\Permission;
@@ -16,9 +18,11 @@ use App\Models\User;
 use App\Models\WorkInstance;
 use App\Models\WorkInstanceStep;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -54,6 +58,7 @@ class UatRecovery18zhS55OtherCompanyIdsTest extends TestCase
     {
         parent::setUp();
         $this->withoutMiddleware(VerifyCsrfToken::class);
+        $this->useTheRealAddresses();
         Storage::fake('local');
         Artisan::call('production:rbac');
         $this->a = Tenant::factory()->create();
@@ -69,6 +74,19 @@ class UatRecovery18zhS55OtherCompanyIdsTest extends TestCase
         ];
         $hidden->delete();
         $this->people = ['own' => (string) $this->colleague->id, 'foreign' => (string) $this->persona($b, ['super_admin'])->id, 'missing' => (string) Str::ulid()];
+    }
+
+    /**
+     * With app.debug on at boot (CI), routes/debug_api.php replaces POST api/documents with a stub that stores nothing; production
+     * never loads it. Registering the real file again puts the production routes back (as in UatRecovery17rS17ApiListsTest).
+     */
+    private function useTheRealAddresses(): void
+    {
+        Route::middleware('api')->prefix('api')->group(base_path('routes/api.php'));
+        foreach (self::documentAddresses() as [$address]) {
+            $controller = $address === '/app/documents' ? DocumentController::class : SimpleDocumentController::class;
+            $this->assertSame($controller . '@store', Route::getRoutes()->match(Request::create($address, 'POST'))->getActionName(), "$address is the real address");
+        }
     }
 
     /** @return array<string, array{0: string}> */

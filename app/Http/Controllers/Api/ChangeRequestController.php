@@ -709,6 +709,7 @@ class ChangeRequestController extends BaseApiController
             if ($changeRequest->status === 'approved') {
                 $project = $changeRequest->project;
                 if ($project) {
+                    $before = $project->getAttributes();
                     if ($request->input('approved_cost')) {
                         $project->increment('budget_total', $request->input('approved_cost'));
                     }
@@ -717,6 +718,9 @@ class ChangeRequestController extends BaseApiController
                             ->addDays((int) $request->input('approved_schedule_days'));
                         $project->save();
                     }
+                    // OWN-2026-024 S0.56: the approval changes the project, so it is in the project's log too.
+                    $after = \Illuminate\Support\Arr::only($project->refresh()->getAttributes(), ['budget_total', 'end_date']);
+                    \App\Support\ProjectAudit::updated((string) $user->id, $project, $before, 'change_request.approve', ['change_request_id' => (string) $changeRequest->getKey()], $after);
                 }
             }
 

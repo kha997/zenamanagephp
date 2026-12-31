@@ -131,15 +131,21 @@ class ProjectController extends Controller // Thêm extends Controller
             $projectData = $request->validated();
             $projectData['tenant_id'] = $request->user('api')->tenant_id ?? 1; // Thêm 'api' guard
             
-            // Tạo project từ template nếu có
-            if (isset($projectData['work_template_id'])) {
-                $templateId = $projectData['work_template_id'];
-                unset($projectData['work_template_id']);
-                
-                $project = Project::createFromTemplate($templateId, $projectData);
-            } else {
-                $project = Project::create($projectData);
-            }
+            // OWN-2026-024 S0.56: the project and the row saying who created it are stored together.
+            $project = \Illuminate\Support\Facades\DB::transaction(static function () use ($request, $projectData): Project {
+                // Tạo project từ template nếu có
+                if (isset($projectData['work_template_id'])) {
+                    $templateId = $projectData['work_template_id'];
+                    unset($projectData['work_template_id']);
+
+                    $project = Project::createFromTemplate($templateId, $projectData);
+                } else {
+                    $project = Project::create($projectData);
+                }
+                \App\Support\ProjectAudit::created((string) $request->user()?->getAuthIdentifier(), $project, 'v1.project.create');
+
+                return $project;
+            });
             
             $project->load(['rootComponents', 'tasks']);
 
@@ -210,7 +216,12 @@ class ProjectController extends Controller // Thêm extends Controller
             $project = Project::query()->where('tenant_id', $tenantId)->where(static fn ($query) => $query->whereIn('id', DashboardProjectScope::idsFor($request->user())))->findOrFail($projectId);
             $oldData = $project->toArray();
             
-            $project->update($request->validated());
+            // OWN-2026-024 S0.56: the change and the row saying who made it are stored together.
+            \Illuminate\Support\Facades\DB::transaction(function () use ($project, $request): void {
+                $before = $project->getAttributes();
+                $project->update($request->validated());
+                \App\Support\ProjectAudit::updated((string) $request->user()?->getAuthIdentifier(), $project, $before, 'v1.project.update');
+            });
             $project->load($this->componentLoads($request->user(), $tenantId) + $this->visibleTasks($request->user()));
 
             // Dispatch event nếu có thay đổi về progress hoặc cost

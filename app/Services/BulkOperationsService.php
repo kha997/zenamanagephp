@@ -432,7 +432,9 @@ class BulkOperationsService
                         $oldPm = $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id');
                         // One savepoint per row: if the PM audit cannot be written, the row's change is undone with it.
                         DB::transaction(function () use ($project, $data, $actor, $oldPm): void {
+                            $before = $project->getAttributes();
                             $project->update($data);
+                            \App\Support\ProjectAudit::updated((string) $actor->id, $project, $before, 'bulk.project.update');
                             \App\Support\ProjectPmAssignment::audit($actor, $project, $oldPm, $project->getAttribute('pm_id') === null ? null : (string) $project->getAttribute('pm_id'), 'bulk.project.update');
                         });
                         $results['updated_projects'][] = \App\Support\DashboardProjectScope::allowsFor($actor, (string) $project->id)
@@ -838,7 +840,13 @@ class BulkOperationsService
         $row['tenant_id'] = $tenantId;
         $row['created_by'] = (string) $actor->id;
 
-        return Project::create($row);
+        // OWN-2026-024 S0.56: one savepoint per row, so a project without its log row is not kept.
+        return DB::transaction(static function () use ($row, $actor): Project {
+            $project = Project::create($row);
+            \App\Support\ProjectAudit::created((string) $actor->id, $project, 'bulk.project.create');
+
+            return $project;
+        });
     }
 
     /**

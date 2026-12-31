@@ -1308,7 +1308,7 @@ Committed as `0cb0d2222`; pushed on 2026-12-30 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 49 — S0.51: quantities and costs in use are not deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30, to the question whether to fix these two; local only).**
+**Part 49 — S0.51: quantities and costs in use are not deleted (Owner "Đồng ý sửa", typed in this session on 2026-12-30, to the question whether to fix these two; pushed).**
 
 - **Bill of quantities:** the API deleted a bill, or one line of it, together with the lines of the certificates that used it, approved ones too. Both now refuse and say what uses it. A quantity named in a treasury expense ended in an error; it is refused with a reason too, on the contract page as well.
 - **Expense:** deleting one that a treasury payment refers to, from the contract page, ended in an error page. The page now says why it stays.
@@ -1316,13 +1316,38 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **No right is widened.** No migration. What nobody uses is deleted as before.
 
 Recorded for later, not changed (found by the reviewer, older than this change):
-- **`DELETE /api/v1/projects/{project}` really deletes the project, and with it its bills of quantities and the lines of approved certificates; its contracts stay without a project** (run by the reviewer). It refuses only when the project has tasks or components. `DELETE /api/zena/projects/{id}` only hides the project. Needs an Owner decision.
+- **`DELETE /api/v1/projects/{project}` really deletes the project, and with it its bills of quantities and the lines of approved certificates; its contracts stay without a project** (run by the reviewer). It refuses only when the project has tasks or components. `DELETE /api/zena/projects/{id}` only hides the project. Closed by Part 50.
 - The API can still add or change a line, or delete an unused one, after a certificate of the contract was approved; the contract page locks the bill then.
 - A cost named only in a treasury expense not approved yet can be deleted; approval is then refused, with a reason about the amount.
 
-Committed locally as `610a78c63`, not pushed. Full validation on 2026-12-30: Feature 3089 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 991 of 991, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing. Two people at once on two connections was not run; the tests hold the order of the locks.
+Committed as `610a78c63`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", `7cf3eb1d1..31a0bb3e3`). Full validation on 2026-12-30: Feature 3089 (35 skipped), Unit 960 (27 skipped, no failure), Integration 31, API 825, Recovery on MySQL 8.0.46 991 of 991, MySQL parity 9, Dusk 27 of 27, performance, route hygiene, PHPStan, SSOT lint, deptrac and composer validate passed; `composer audit` and `npm audit` report nothing. Two people at once on two connections was not run; the tests hold the order of the locks.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `1d063461d3fe72f511182e88f35f3c88b01d1760116c4482981daf19b815e650`). After the first, the tests were extended to a second bill and contract, and the wording to costs settled through an advance.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 50 — S0.52: deleting a project hides it at the old address too (Owner "Đồng ý sửa", typed in this session on 2026-12-31, to the question whether the old address may only hide a project; local only).** `DELETE /api/v1/projects/{project}` removed the row, and the database removed the bills of quantities and the lines of approved certificates with it. It now hides the project, by the same code as `DELETE /api/zena/projects/{id}`; its records stay.
+
+- **Four kinds of new record are refused on a hidden project** (found in review; the kinds still possible are listed below): four addresses checked only that the project's row exists, so a task (`/api/v1/tasks`, even by someone who may not add one to the live project), a bill of quantities, a material request or a material receipt could still be recorded on a hidden project, and a bill of quantities moved to it. They now refuse it like a missing project. This was already so for a project hidden at the other address.
+- **A contract made from a won opportunity** whose project is hidden goes to a new project, as it did when the row was removed, and not to the hidden one. The opportunity then points to the new project, so the client portal no longer shows the hidden project's records; restoring the hidden project later does not bring that link back.
+- **Unchanged:** who may delete, the old address's refusal of a project with tasks or components (`/api/zena` has no such refusal), and the answers. No migration.
+- **Two older tests** expected the row to be gone; they now expect it to be hidden (this decision).
+- **Consequence:** a hidden project keeps its code and, at `POST /api/v1/projects`, its name, so a new project cannot take them. This was already so at the other address.
+
+Recorded for later, not changed (older than this change):
+- The log of creating, changing and deleting projects (`App\Services\AuditService`) names columns that `interaction_logs` does not have, so nothing is written and only a warning reaches the server log. Who deleted a project is therefore not recorded, at either address. Other users of that service are likely affected (read, not run).
+- The console command `mock:clean` still removes projects for good, in every company, when the name or description contains words like "test" (also inside "Latest"). It needs access to the server's console; do not run it on real data.
+- What already exists under a hidden project can still be opened, changed and added to by its own address: contracts (instalments, certificates, expenses, BOQ lines), bills of quantities and material receipts; as before for contracts, new for the other two when the project was deleted at the old address. After a deletion at `/api/zena`, which does not refuse a project with tasks, a timer can also still be started on its tasks.
+- `POST /api/v1/notification-rules` and `/operator/knowledge` accept the id of a hidden project, and by reading also of another company's project: neither checks the company.
+- `POST /api/zena/crm/opportunities/{id}/convert` still answers "already converted" when the project is hidden; creating the contract works.
+- Uploading a document to a design item of a hidden project answers with error 500 and writes nothing.
+- `Src\CoreProject\Models\Project` has no soft deletes: two methods that no address reaches (`Web\ProjectController::destroy`, `Src\CoreProject\Services\ProjectService::deleteProject`) would still remove a project for good, and code that looks a project up through this model also finds hidden ones.
+
+Validation on 2026-12-31, all parts passed: Feature 3101 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 1003 of 1003, browser 27 of 27; PHPStan, SSOT and deptrac clean. Two people acting at once was not exercised.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in all three rounds (final hash list sha256 `8133aac3eae8708da38016af63c04b6cea48193f83c9fa4dbba2f47fceb8e71f`). The refusals on a hidden project and the change to contracts from opportunities come from its findings.
+
+Committed locally as `26bdcf574`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -688,7 +688,7 @@ epics:
         updated_at: 2026-12-31
         done_evidence: "26bdcf574; independent review approved; full validation (register Part 50)"
         owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-31; register Part 50)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 50)."
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 50)."
         acceptance_criteria:
           - "Both API addresses hide a deleted project and keep its contracts, bills of quantities and certificates."
           - "A task, bill of quantities, material request or material receipt is not recorded on a hidden project."
@@ -700,9 +700,19 @@ epics:
         updated_at: 2026-12-31
         done_evidence: "3724c26c7; independent review approved; build output unchanged (register Part 51)"
         owner_decision: "Owner typed \"Đồng ý nâng\" in the side session (2026-12-31; register Part 51)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 51)."
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 51)."
         acceptance_criteria:
           - "npm audit reports no advisory and the built interface is unchanged."
+      - id: S0.54
+        title: "A knowledge article and a notification rule take only a project of the user's company (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "9d3cf7df5; independent review approved; full validation (register Part 52)"
+        owner_decision: "Owner typed \"Ranh giới công ty\" in the coordinating session, relayed (2026-12-31; register Part 52)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 52)."
+        acceptance_criteria:
+          - "The id of another company's project, or of a hidden one, is refused exactly like a missing one when creating or editing an article and when creating a rule."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

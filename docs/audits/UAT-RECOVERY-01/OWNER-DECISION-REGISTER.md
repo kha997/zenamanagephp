@@ -1326,7 +1326,7 @@ Committed as `610a78c63`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 50 — S0.52: deleting a project hides it at the old address too (Owner "Đồng ý sửa", typed in this session on 2026-12-31, to the question whether the old address may only hide a project; local only).** `DELETE /api/v1/projects/{project}` removed the row, and the database removed the bills of quantities and the lines of approved certificates with it. It now hides the project, by the same code as `DELETE /api/zena/projects/{id}`; its records stay.
+**Part 50 — S0.52: deleting a project hides it at the old address too (Owner "Đồng ý sửa", typed in this session on 2026-12-31, to the question whether the old address may only hide a project; pushed).** `DELETE /api/v1/projects/{project}` removed the row, and the database removed the bills of quantities and the lines of approved certificates with it. It now hides the project, by the same code as `DELETE /api/zena/projects/{id}`; its records stay.
 
 - **Four kinds of new record are refused on a hidden project** (found in review; the kinds still possible are listed below): four addresses checked only that the project's row exists, so a task (`/api/v1/tasks`, even by someone who may not add one to the live project), a bill of quantities, a material request or a material receipt could still be recorded on a hidden project, and a bill of quantities moved to it. They now refuse it like a missing project. This was already so for a project hidden at the other address.
 - **A contract made from a won opportunity** whose project is hidden goes to a new project, as it did when the row was removed, and not to the hidden one. The opportunity then points to the new project, so the client portal no longer shows the hidden project's records; restoring the hidden project later does not bring that link back.
@@ -1338,7 +1338,7 @@ Recorded for later, not changed (older than this change):
 - The log of creating, changing and deleting projects (`App\Services\AuditService`) names columns that `interaction_logs` does not have, so nothing is written and only a warning reaches the server log. Who deleted a project is therefore not recorded, at either address. Other users of that service are likely affected (read, not run).
 - The console command `mock:clean` still removes projects for good, in every company, when the name or description contains words like "test" (also inside "Latest"). It needs access to the server's console; do not run it on real data.
 - What already exists under a hidden project can still be opened, changed and added to by its own address: contracts (instalments, certificates, expenses, BOQ lines), bills of quantities and material receipts; as before for contracts, new for the other two when the project was deleted at the old address. After a deletion at `/api/zena`, which does not refuse a project with tasks, a timer can also still be started on its tasks.
-- `POST /api/v1/notification-rules` and `/operator/knowledge` accept the id of a hidden project, and by reading also of another company's project: neither checks the company.
+- `POST /api/v1/notification-rules` and `/operator/knowledge` accept the id of a hidden project, and by reading also of another company's project: neither checks the company. Closed by Part 52.
 - `POST /api/zena/crm/opportunities/{id}/convert` still answers "already converted" when the project is hidden; creating the contract works.
 - Uploading a document to a design item of a hidden project answers with error 500 and writes nothing.
 - `Src\CoreProject\Models\Project` has no soft deletes: two methods that no address reaches (`Web\ProjectController::destroy`, `Src\CoreProject\Services\ProjectService::deleteProject`) would still remove a project for good, and code that looks a project up through this model also finds hidden ones.
@@ -1347,11 +1347,11 @@ Validation on 2026-12-31, all parts passed: Feature 3101 (35 skipped), Unit 960 
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in all three rounds (final hash list sha256 `8133aac3eae8708da38016af63c04b6cea48193f83c9fa4dbba2f47fceb8e71f`). The refusals on a hidden project and the change to contracts from opportunities come from its findings.
 
-Committed locally as `26bdcf574`, not pushed.
+Committed as `26bdcf574`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", `31a0bb3e3..09c6df3af`).
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 51 — S0.53: `ws` 8.23.1 → 8.23.4 (Owner "Đồng ý nâng", typed in this session on 2026-12-31; local only).** Clears four new advisories of high severity (denial of service): GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525. Only the `overrides` entry in `package.json` and one lock entry change.
+**Part 51 — S0.53: `ws` 8.23.1 → 8.23.4 (Owner "Đồng ý nâng", typed in this session on 2026-12-31; pushed).** Clears four new advisories of high severity (denial of service): GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525. Only the `overrides` entry in `package.json` and one lock entry change.
 
 - **Effect on the app:** none seen. `ws` comes in through laravel-echo and socket.io-client, whose browser build uses the browser's own WebSocket. The built interface is byte for byte the same before and after.
 - **Checked on 2026-12-31:** clean install, build, `npm audit` 0 findings, `composer audit` 0 findings. No PHP file changed and no PHP test reads the package files, so the full validation of Part 50 was not repeated.
@@ -1360,7 +1360,31 @@ Recorded for later, not changed (found by the reviewer, older than this change):
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` (`package.json` sha256 `67c900a05b4b5d67fbadcfb5206925117e89de31b38c3354cadbdab958d2af15`, `package-lock.json` `a78f670e51d6d760d6ec2dfe0954766efb1e9f31cc29a3df795084673efa1726`).
 
-Committed locally as `3724c26c7`, not pushed.
+Committed as `3724c26c7`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", `31a0bb3e3..09c6df3af`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 52 — S0.54: a knowledge article and a notification rule take only a project of the user's own company (Owner "Ranh giới công ty", 2026-12-31, typed in the coordinating session and relayed from there, not typed in this session; local only).** Closes a point of Part 50.
+
+- **What was confirmed by running it:** creating and editing an article (`/operator/knowledge`) and creating a rule (`POST /api/v1/notification-rules`) accepted the id of another company's project, or of a hidden one. A missing id gave a server error for an article.
+- **Impact:** the id could be attached, and the answer told whether an id exists. No page or answer that was tried showed anything of the other company's project, and a rule for it delivered no notification.
+- **Now:** such a project is refused exactly like one that does not exist. An article that already names a project of its own company keeps it when that project is hidden later, so its text can still be edited.
+- **Also at the rule address:** the optional `user_id` told whether a person of another company exists; it is now limited to the company. The value was and is ignored.
+- **The address that changes a rule** only matches digits while ids contain letters, so it reaches no stored rule. It has the same check now; the address itself was not repaired.
+- **No right is widened.** No migration, no change to stored data.
+
+Recorded for later, not changed. The reviewer called about 550 writing addresses with own, foreign, hidden and missing project ids; none that was reached attached another company's project or showed its name. Not reached, among others: treasury, payroll, CRM and time-entry records, spreadsheet imports, and creating a baseline (own project: error 500 on SQLite). Found:
+- `POST /app/documents` stores a document in a hidden project of the user's own company.
+- `POST /api/zena/notifications` accepts the user id of another company, stores the notification under the sender's company, and so tells whether that person exists. The person did not see it at the two addresses tried.
+- The four addresses that create a document through `SimpleDocumentController`, and `role-based/switch-project`, answer 404 for another company's project and 422 for a missing one: they tell whether it exists, and store nothing.
+- A few addresses answer differently for a hidden project of the own company than for a missing one, and store nothing: bulk creation and import of tasks, two that apply a template, and the design item description suggestion.
+- Both repaired addresses still accept a project of the own company that the user takes no part in (read).
+
+Validation on 2026-12-31, all parts passed: Feature 3117 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 1019 of 1019, browser 27 of 27; PHPStan, SSOT and deptrac clean; `composer audit` and `npm audit` 0 findings. The article form was not tried in a real browser.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `a006b19a74e469c5ad16de1833dd0690dfd9abd73e7e586c1d9732c1135b1723`).
+
+Committed locally as `9d3cf7df5`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

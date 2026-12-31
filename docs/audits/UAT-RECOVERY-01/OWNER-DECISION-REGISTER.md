@@ -1335,7 +1335,7 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **Consequence:** a hidden project keeps its code and, at `POST /api/v1/projects`, its name, so a new project cannot take them. This was already so at the other address.
 
 Recorded for later, not changed (older than this change):
-- The log of creating, changing and deleting projects (`App\Services\AuditService`) names columns that `interaction_logs` does not have, so nothing is written and only a warning reaches the server log. Who deleted a project is therefore not recorded, at either address. Other users of that service are likely affected (read, not run).
+- The log of creating, changing and deleting projects (`App\Services\AuditService`) names columns that `interaction_logs` does not have, so nothing is written and only a warning reaches the server log. Who deleted a project is therefore not recorded, at either address. Closed for projects by Part 54. Other users of that service are likely affected (read, not run).
 - The console command `mock:clean` still removes projects for good, in every company, when the name or description contains words like "test" (also inside "Latest"). It needs access to the server's console; do not run it on real data.
 - What already exists under a hidden project can still be opened, changed and added to by its own address: contracts (instalments, certificates, expenses, BOQ lines), bills of quantities and material receipts; as before for contracts, new for the other two when the project was deleted at the old address. After a deletion at `/api/zena`, which does not refuse a project with tasks, a timer can also still be started on its tasks.
 - `POST /api/v1/notification-rules` and `/operator/knowledge` accept the id of a hidden project, and by reading also of another company's project: neither checks the company. Closed by Part 52.
@@ -1388,7 +1388,7 @@ Committed as `9d3cf7df5`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 53 — S0.55: documents, notifications, work steps and assignments take only ids of the user's own company (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-31; local only).** Closes four points of Part 52.
+**Part 53 — S0.55: documents, notifications, work steps and assignments take only ids of the user's own company (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-31; pushed).** Closes four points of Part 52.
 
 - **Stored before, refused now:** a document in a hidden project (`POST /app/documents`); a notification for a person of another company (`POST /api/zena/notifications`); a work step given to such a person, and a step approval naming one as the requester (`/api/zena/work-instances/{id}/steps/{stepId}` and its `approve`). The last two were found while doing this package; the page for work steps already had the check.
 - **A hidden project** is also refused like a missing one when a template is applied (`/api/work-templates/{templateId}/apply`, `/api/templates/{id}/apply`) and when a design item description is suggested.
@@ -1409,7 +1409,32 @@ Validation on 2026-12-31: all parts passed: Feature 3129 (35 skipped), Unit 960 
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `70d0b0295c4c6e2c4837cc7c33567992bc959cbc144cd18af2ebc0dda3ccdee8`). The template, suggestion and list points come from its findings.
 
-Committed locally as `577270741`, not pushed.
+Committed as `577270741`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", `c0dc69a4d..75c95ffef`).
+
+CI of `75c95ffef`: 33 checks passed, 3 failed (Feature Tests, UAT Recovery suite on MySQL 8, test), 1 skipped (Test Coverage Report). One case failed in all three, reported by the coordinating session from the logs and reproduced here: `UatRecovery18zhS55OtherCompanyIdsTest`, creating a document at `/api/documents`. CI starts the application with `APP_DEBUG=true`; `routes/debug_api.php` then replaces that address by a stub, so the case tested the stub. The test was wrong, not the repair. Corrected with Part 54.
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 54 — S0.56: who created, changed or deleted a project is recorded (Owner "Đồng ý sửa", typed in this session on 2026-12-31; local only).** Closes one point of Part 50.
+
+- **Cause:** the project log named columns that its table does not have, so every write failed and left only a warning on the server.
+- **Now:** creating, changing and deleting a project each leave a row in `audit_logs`: who, when, from which address, and the old and new value of what changed. This covers the API, the project pages, the old `/projects` addresses, a project made from an opportunity or a contract, bulk creation, import and bulk change, a status change with its reason, and an approved change request that moves the budget or the end date.
+- **Change in behaviour:** the change and its row are stored together. If the row cannot be written, the change is refused; before, it was kept and the failure ignored. The change of a project manager already worked this way.
+- **Not recorded:** progress and cost that the system works out by itself. Changes made before this package cannot be recovered.
+- **No screen shows these rows yet.** Who may see them is an Owner decision.
+- **Test of S0.55 corrected:** it now registers the real addresses first and checks that it reaches them (see the CI note in Part 53). No case and no assertion was removed. The local full validation now runs most parts with `APP_DEBUG=true` like CI; the recovery tests on SQLite and one API run stay with it off, like production.
+- **No right is widened.** No migration, no change to stored data, no assertion of an existing test weakened.
+
+Recorded for later, not changed:
+- The same broken log service is still used for tasks (`TaskService` and the listeners `LogTaskAudit`, `UpdateProjectProgress`, `SendTaskNotification`; read, not run).
+- `POST /api/v1/projects` answers 500 when no project code is sent, and calls a function that does not exist when a template is named (the second read, not run).
+- Two approvals of change requests of one project at the same moment could record an outdated old budget (read, not run).
+
+Validation on 2026-12-31: all parts passed: Feature 3151 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 1053 of 1053, browser 27 of 27; PHPStan, SSOT and deptrac clean; `composer audit` and `npm audit` 0 findings. No page was tried by hand in a real browser.
+
+`INDEPENDENT_REVIEW` by a separate agent: changes requested twice, then `approved` in round 3 (hash list sha256 `b8d0735ebe6479e3719d97fbc2046a2ff6d387968948133ded32d01c51fe8688`). The old `/projects` addresses, `POST /api/v1/projects` and texts that look like numbers come from its findings.
+
+Committed locally as `c9229cd3c`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

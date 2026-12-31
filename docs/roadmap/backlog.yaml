@@ -720,9 +720,19 @@ epics:
         updated_at: 2026-12-31
         done_evidence: "577270741; independent review approved; full validation (register Part 53)"
         owner_decision: "Owner typed \"Làm tiếp việc còn mở\" (2026-12-31; register Part 53)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 53)."
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 53)."
         acceptance_criteria:
           - "The id of another company's project or person, or of a hidden project, is answered exactly like a missing one at the addresses named in register Part 53, and nothing is stored."
+      - id: S0.56
+        title: "Record who created, changed or deleted a project (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "c9229cd3c; independent review approved; full validation (register Part 54)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2026-12-31; register Part 54)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 54)."
+        acceptance_criteria:
+          - "Every way for a person to create, change or delete a project leaves a row with the person and the old and new values, in the same transaction as the change (register Part 54)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

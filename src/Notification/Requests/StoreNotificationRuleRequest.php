@@ -30,12 +30,13 @@ class StoreNotificationRuleRequest extends FormRequest
             'user_id' => [
                 'required',
                 'string',
-                'exists:users,id'
+                Rule::exists('users', 'id')->where('tenant_id', (string) ($this->user('api') ?? $this->user())?->tenant_id)
             ],
             'project_id' => [
                 'nullable',
                 'string',
-                'exists:projects,id'
+                // OWN-2026-024 S0.54: a project of another company, or a hidden one, is refused like one that does not exist.
+                Rule::exists('projects', 'id')->where('tenant_id', (string) ($this->user('api') ?? $this->user())?->tenant_id)->whereNull('deleted_at')
             ],
             'event_key' => [
                 'required',

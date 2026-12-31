@@ -103,7 +103,7 @@
             const typeInput = document.getElementById('type');
             const type = typeInput ? typeInput.value : '{{ $article->type ?? "sop" }}';
             document.getElementById('checklist-field').style.display = (type === 'checklist') ? '' : 'none';
-            document.getElementById('project-field').style.display = (type === 'lesson_learned') ? '' : 'none';
+            document.getElementById('project-field').style.display = (type === 'lesson_learned' || document.getElementById('project_id').value !== '') ? '' : 'none';
         }
 
         document.addEventListener('DOMContentLoaded', function () {

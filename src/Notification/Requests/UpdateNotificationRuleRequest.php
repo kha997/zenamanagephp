@@ -30,7 +30,8 @@ class UpdateNotificationRuleRequest extends FormRequest
                 'sometimes',
                 'nullable',
                 'integer',
-                'exists:projects,id'
+                // OWN-2026-024 S0.54: a project of another company, or a hidden one, is refused like one that does not exist.
+                Rule::exists('projects', 'id')->where('tenant_id', (string) $this->user()?->tenant_id)->whereNull('deleted_at')
             ],
             'event_key' => [
                 'sometimes',

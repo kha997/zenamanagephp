@@ -657,7 +657,7 @@ class TaskController extends BaseApiController
                 unset($updateData['dependencies']);
             }
 
-            $task->update($updateData);
+            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.update', static fn (): bool => $task->update($updateData));
 
             return $this->zenaSuccessResponse(
                 $task->load(['project', 'component', 'assignments.user']),
@@ -700,7 +700,7 @@ class TaskController extends BaseApiController
         }
 
         try {
-            $task->delete();
+            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.destroy', static fn (): ?bool => $task->delete());
 
             return $this->zenaSuccessResponse(null, 'Task deleted successfully');
         } catch (\Exception $e) {
@@ -748,7 +748,7 @@ class TaskController extends BaseApiController
         }
 
         try {
-            $task->update(['status' => $request->input('status')]);
+            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.status', static fn (): bool => $task->update(['status' => $request->input('status')]));
 
             return $this->zenaSuccessResponse(
                 $task->load(['project', 'component', 'assignments.user']),
@@ -1213,9 +1213,7 @@ class TaskController extends BaseApiController
                 return $this->error('Circular dependency detected', 400);
             }
 
-            if ($task->addDependency($dependencyId)) {
-                $task->update(['updated_by' => $user->id]);
-
+            if (\App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.dependency.add', static fn (): bool => $task->addDependency($dependencyId) && $task->update(['updated_by' => $user->id]))) {
                 return $this->zenaSuccessResponse(
                     $task->load($this->visibleDependencies()),
                     'Dependency added successfully'
@@ -1279,9 +1277,7 @@ class TaskController extends BaseApiController
                 return $this->error('Task not found', 404);
             }
 
-            if ($task->removeDependency($dependencyId)) {
-                $task->update(['updated_by' => $user->id]);
-
+            if (\App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.dependency.remove', static fn (): bool => $task->removeDependency($dependencyId) && $task->update(['updated_by' => $user->id]))) {
                 return $this->zenaSuccessResponse(
                     $task->load($this->visibleDependencies()),
                     'Dependency removed successfully'

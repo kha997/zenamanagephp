@@ -103,7 +103,7 @@ class TaskAssignmentController extends BaseApiController
         try {
             // OWN-2026-024 SPLIT-PERCENT: duplicate check, 100 % check and insert run under one task-row lock, so concurrent
             // requests serialise; the response is re-read from the database (what is returned is what was stored).
-            $assignmentId = TaskAssignmentShares::withTaskLock((string) $task->id, function () use ($request, $task, $taskId, $newPercentage, $user): string {
+            $assignmentId = \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.task-assignments.store', fn (): string => TaskAssignmentShares::withTaskLock((string) $task->id, function () use ($request, $task, $taskId, $newPercentage, $user): string {
                 if (TaskAssignmentShares::isAssigned($taskId, (string) $request->input('user_id'))) {
                     throw TaskAssignmentShareException::duplicate();
                 }
@@ -120,7 +120,7 @@ class TaskAssignmentController extends BaseApiController
                     'notes' => $request->input('notes'),
                     'status' => 'pending',
                 ])->getKey();
-            });
+            }));
 
             if ($request->input('role') === TaskAssignment::ROLE_ASSIGNEE) {
                 app(\App\Services\SiteWorkNotices::class)->taskAssigned((string) $task->id, (string) $request->input('user_id'), (string) $user->id);
@@ -206,12 +206,12 @@ class TaskAssignmentController extends BaseApiController
 
         try {
             // OWN-2026-024 SPLIT-PERCENT: the 100 % check (excluding this assignment) and the update run under the task lock.
-            TaskAssignmentShares::withTaskLock((string) $assignment->task_id, function () use ($assignment, $changes): void {
+            \App\Support\TaskAudit::change((string) $user->id, (string) $assignment->task_id, 'api.task-assignments.update', fn () => TaskAssignmentShares::withTaskLock((string) $assignment->task_id, function () use ($assignment, $changes): void {
                 if (array_key_exists('split_percent', $changes)) {
                     TaskAssignmentShares::assertFits((string) $assignment->task_id, (float) $changes['split_percent'], (string) $assignment->getKey());
                 }
                 $assignment->update($changes);
-            });
+            }));
 
             $fresh = TaskAssignment::query()->withoutGlobalScopes()->with(['task', 'user'])->findOrFail($assignment->getKey());
 
@@ -249,7 +249,7 @@ class TaskAssignmentController extends BaseApiController
         }
 
         try {
-            $assignment->delete();
+            \App\Support\TaskAudit::change((string) $user->id, (string) $assignment->task_id, 'api.task-assignments.destroy', static fn (): ?bool => $assignment->delete());
 
             return $this->successResponse(null, 'Assignment deleted successfully');
         } catch (\Exception $e) {

@@ -133,11 +133,11 @@ class ProjectTaskController extends Controller
         }
         
         try {
-            $updatedTask = $this->taskService->updateTask(
+            $updatedTask = \App\Support\TaskAudit::change((string) $request->user('api')->id, (string) $task->id, 'v1.project-tasks.update', fn () => $this->taskService->updateTask(
                 $task,
                 $request->validated(),
                 $request->user('api')->id  // Sửa từ $request->user()->id
-            );
+            ), 'project_tasks');
             
             return JSendResponse::success(
                 new ProjectTaskResource($updatedTask->load(['phase', 'template']))
@@ -177,11 +177,11 @@ class ProjectTaskController extends Controller
                 ? $request->boolean('is_visible')
                 : $task->is_hidden;
 
-            $this->taskService->toggleConditionalVisibility(
+            \App\Support\TaskAudit::change((string) $request->user('api')->id, (string) $task->id, 'v1.project-tasks.toggle', fn () => $this->taskService->toggleConditionalVisibility(
                 $task,
                 $isVisible,
                 $request->user('api')->id  // Sửa từ $request->user()->id
-            );
+            ), 'project_tasks');
 
             return JSendResponse::success([
                 'task' => new ProjectTaskResource($task->fresh()),
@@ -218,7 +218,7 @@ class ProjectTaskController extends Controller
         }
         
         try {
-            $task->updateProgress($request->get('progress_percent'));
+            \App\Support\TaskAudit::change((string) $request->user('api')->id, (string) $task->id, 'v1.project-tasks.progress', fn () => $task->updateProgress($request->get('progress_percent')), 'project_tasks');
             
             return $this->successResponse(
                 new ProjectTaskResource($task->fresh(['phase', 'template'])),

@@ -328,11 +328,11 @@ class TaskController extends Controller
         $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
 
         $wasBlocked = $task->getAttribute('blocked_at') !== null;
-        $task->forceFill([
+        \App\Support\TaskAudit::change((string) Auth::id(), (string) $task->id, 'web.tasks.block', static fn (): bool => $task->forceFill([
             'blocked_at' => now(),
             'blocker_note' => (string) $request->string('blocker_note'),
             'blocked_by' => (string) Auth::id(),
-        ])->save();
+        ])->save());
 
         if (!$wasBlocked) {
             app(\App\Services\SiteWorkNotices::class)->taskBlocked((string) $task->getKey(), (string) Auth::id());
@@ -351,7 +351,7 @@ class TaskController extends Controller
 
         $this->authorize('update', $task); // UAT-RECOVERY-04 (S4)
 
-        $task->forceFill(['blocked_at' => null, 'blocker_note' => null, 'blocked_by' => null])->save();
+        \App\Support\TaskAudit::change((string) Auth::id(), (string) $task->id, 'web.tasks.unblock', static fn (): bool => $task->forceFill(['blocked_at' => null, 'blocker_note' => null, 'blocked_by' => null])->save());
 
         return back()->with('success', 'Đã gỡ trạng thái vướng.');
     }

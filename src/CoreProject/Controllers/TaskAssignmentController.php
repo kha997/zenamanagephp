@@ -102,7 +102,7 @@ class TaskAssignmentController
             $actor = Auth::guard('api')->user() ?? Auth::user();
 
             try {
-                $assignmentId = TaskAssignmentShares::withTaskLock((string) $task->id, function () use ($assignmentData, $task, $taskId, $actor): string {
+                $assignmentId = \App\Support\TaskAudit::change((string) (Auth::guard('api')->user() ?? Auth::user())?->getAuthIdentifier(), (string) $task->id, 'v1.task-assignments.store', fn (): string => TaskAssignmentShares::withTaskLock((string) $task->id, function () use ($assignmentData, $task, $taskId, $actor): string {
                     if (TaskAssignmentShares::isAssigned($taskId, (string) $assignmentData['user_id'])) {
                         throw TaskAssignmentShareException::duplicate();
                     }
@@ -117,7 +117,7 @@ class TaskAssignmentController
                         'assigned_at' => now(),
                         'assigned_by' => $actor !== null ? (string) $actor->getAuthIdentifier() : null,
                     ])->getKey();
-                });
+                }));
             } catch (TaskAssignmentShareException $e) {
                 return JSendResponse::error(match ($e->reason) {
                     TaskAssignmentShareException::REASON_DUPLICATE => 'User đã được phân công cho task này.',
@@ -183,12 +183,12 @@ class TaskAssignmentController
 
             // OWN-2026-024 SPLIT-PERCENT: the 100 % check (excluding this assignment) and the update run under the task lock.
             try {
-                TaskAssignmentShares::withTaskLock($taskId, function () use ($assignment, $assignmentData, $taskId): void {
+                \App\Support\TaskAudit::change((string) (Auth::guard('api')->user() ?? Auth::user())?->getAuthIdentifier(), $taskId, 'v1.task-assignments.update', fn () => TaskAssignmentShares::withTaskLock($taskId, function () use ($assignment, $assignmentData, $taskId): void {
                     if (isset($assignmentData['split_percent'])) {
                         TaskAssignmentShares::assertFits($taskId, (float) $assignmentData['split_percent'], (string) $assignment->getKey());
                     }
                     $assignment->update($assignmentData);
-                });
+                }));
             } catch (TaskAssignmentShareException $e) {
                 return JSendResponse::error(
                     match ($e->reason) {
@@ -237,7 +237,7 @@ class TaskAssignmentController
                 return JSendResponse::error('Forbidden', 403);
             }
 
-            $assignment->delete();
+            \App\Support\TaskAudit::change((string) (Auth::guard('api')->user() ?? Auth::user())?->getAuthIdentifier(), (string) $assignment->task_id, 'v1.task-assignments.destroy', static fn (): ?bool => $assignment->delete());
 
             // Dispatch event
             if (class_exists(\Src\CoreProject\Events\TaskAssignmentDeleted::class)) {

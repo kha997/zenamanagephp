@@ -608,7 +608,7 @@ class BulkOperationsService
                         }
 
                         $oldData = $task->toArray();
-                        $task->update(['status' => $status]);
+                        \App\Support\TaskAudit::change((string) $actor->id, (string) $task->id, 'bulk.tasks.status', static fn (): bool => $task->update(['status' => $status]));
 
                         $results['updated_tasks'][] = $task->id;
                         $results['success']++;

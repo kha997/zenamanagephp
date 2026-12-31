@@ -240,7 +240,7 @@ class TaskController
             $data = $request->validated();
 
             // Sử dụng TaskService để update với validation dependencies
-            $updatedTask = $this->taskService->updateTask($taskModel->id, $data);
+            $updatedTask = \App\Support\TaskAudit::change((string) (Auth::guard('api')->user() ?? Auth::user())?->getAuthIdentifier(), (string) $taskModel->id, 'v1.tasks.update', fn (): Task => $this->taskService->updateTask($taskModel->id, $data));
 
             // Load relationships
             $updatedTask->load(['component', 'assignments.user', 'project']);
@@ -294,7 +294,7 @@ class TaskController
                 return JSendResponse::error('Không thể xóa task vì có tasks khác phụ thuộc vào nó.', 400);
             }
 
-            $task->delete();
+            \App\Support\TaskAudit::change((string) (Auth::guard('api')->user() ?? Auth::user())?->getAuthIdentifier(), (string) $task->id, 'v1.tasks.destroy', static fn (): ?bool => $task->delete());
 
             return JSendResponse::success([
                 'message' => 'Task đã được xóa thành công'

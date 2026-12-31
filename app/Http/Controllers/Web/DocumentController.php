@@ -122,7 +122,8 @@ class DocumentController extends Controller
                 return redirect()->back()->withInput()->withErrors(['error' => 'Tenant context missing']);
             }
 
-            $project = Project::query()->where('tenant_id', $tenantId)->whereKey((string) $request->input('project_id'))->first();
+            // OWN-2026-024 S0.55: this model has no soft deletes, so a hidden (deleted) project has to be left out here.
+            $project = Project::query()->where('tenant_id', $tenantId)->where('deleted_at', null)->whereKey((string) $request->input('project_id'))->first();
             if (!$project) {
                 return redirect()->back()->withInput()->withErrors(['project_id' => 'Project not found.']);
             }

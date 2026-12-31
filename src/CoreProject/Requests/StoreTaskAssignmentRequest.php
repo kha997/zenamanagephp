@@ -28,10 +28,10 @@ class StoreTaskAssignmentRequest extends BaseApiRequest
                 'required',
                 'string'
             ],
+            // OWN-2026-024 S0.55: a missing person is answered by the controller, like a person of another company.
             'user_id' => [
                 'required',
-                'string',
-                'exists:users,id'
+                'string'
             ],
             'split_percent' => [
                 'required',

@@ -67,7 +67,8 @@ class NotificationController extends ApiBaseController
         }
 
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required|exists:users,id',
+            // OWN-2026-024 S0.55: a person of another company is answered like one who does not exist.
+            'user_id' => ['required', 'string', Rule::exists('users', 'id')->where('tenant_id', (string) $request->user()?->tenant_id)],
             'type' => 'required|in:task_assigned,task_completed,rfi_submitted,rfi_answered,change_request_submitted,change_request_approved,document_uploaded,inspection_scheduled,safety_incident_reported',
             'title' => 'required|string|max:255',
             'message' => 'required|string',

@@ -265,7 +265,7 @@ class WorkTemplateController
             $actor = $request->user();
             $tenantId = (string) ($actor?->tenant_id ?? '');
             $request->validate([
-                'project_id' => ['required', 'string', Rule::exists('projects', 'id')->where(fn ($q) => $q->where('tenant_id', $tenantId))],
+                'project_id' => ['required', 'string', Rule::exists('projects', 'id')->where(fn ($q) => $q->where('tenant_id', $tenantId))->whereNull('deleted_at')], // S0.55: not a hidden project
             ]);
             $project = \Src\CoreProject\Models\Project::query()->where('tenant_id', $tenantId)->whereKey((string) $request->project_id)->firstOrFail();
             $denial = TaskCreationAuthority::denialReason($actor, $project, true)

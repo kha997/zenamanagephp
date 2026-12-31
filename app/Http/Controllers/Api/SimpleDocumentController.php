@@ -132,7 +132,8 @@ class SimpleDocumentController extends Controller
         $this->authorize('create', Document::class);
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
-            'project_id' => 'required|string|exists:projects,id',
+            // OWN-2026-024 S0.55: a project of another company, or a hidden one, is answered like one that does not exist.
+            'project_id' => ['required', 'string', Rule::exists('projects', 'id')->where('tenant_id', $this->resolveTenantId())->whereNull('deleted_at')],
             'document_type' => ['required', Rule::in(Document::VALID_DOCUMENT_TYPES)],
             'discipline' => 'nullable|string|max:100',
             'package' => 'nullable|string|max:100',

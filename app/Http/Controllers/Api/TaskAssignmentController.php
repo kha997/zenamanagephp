@@ -71,7 +71,7 @@ class TaskAssignmentController extends BaseApiController
             // OWN-2026-024 S0.16: the task comes from the address; a missing, hidden or other company's task is answered below
             // (404), as on every other route by id. Before, a missing task failed an exists rule here (422).
             'task_id' => 'required|string',
-            'user_id' => 'required|exists:users,id',
+            'user_id' => 'required|string', // OWN-2026-024 S0.55: a missing person is answered below, like one of another company
             'role' => 'required|in:assignee,reviewer,observer',
             'split_percent' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string',

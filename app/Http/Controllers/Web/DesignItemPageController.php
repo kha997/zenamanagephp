@@ -86,7 +86,7 @@ class DesignItemPageController extends Controller
             'project_id' => [
                 'required',
                 'string',
-                Rule::exists('projects', 'id')->where('tenant_id', $tenantId),
+                Rule::exists('projects', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'), // OWN-2026-024 S0.55
             ],
             'item_type' => ['required', Rule::in(DesignItem::VALID_TYPES)],
         ]);

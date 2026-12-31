@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Validator;
 
 class DashboardRoleBasedController extends Controller
 {
+    // OWN-2026-024 S0.55: project_id is checked for its form only; the answer must not tell whether a project outside the user's
+    // reach exists. The project scope decides what is shown; metrics ignore the id, and alerts are always the user's own.
     protected $roleBasedService;
 
     public function __construct(DashboardRoleBasedService $roleBasedService)
@@ -31,7 +33,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'refresh_cache' => 'sometimes|boolean',
             ]);
 
@@ -99,7 +101,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'category' => 'sometimes|string',
                 'include_data' => 'sometimes|boolean',
             ]);
@@ -176,7 +178,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'time_range' => 'sometimes|string|in:1d,7d,30d,90d,1y',
                 'include_trends' => 'sometimes|boolean',
             ]);
@@ -235,7 +237,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'severity' => 'sometimes|string|in:low,medium,high,critical',
                 'unread_only' => 'sometimes|boolean',
                 'limit' => 'sometimes|integer|min:1|max:100',
@@ -370,7 +372,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'required|string|exists:projects,id',
+                'project_id' => 'required|string|ulid',
             ]);
 
             if ($validator->fails()) {
@@ -461,7 +463,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'include_widgets' => 'sometimes|boolean',
                 'include_metrics' => 'sometimes|boolean',
                 'include_alerts' => 'sometimes|boolean',
@@ -568,7 +570,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'required|string|exists:projects,id',
+                'project_id' => 'required|string|ulid',
             ]);
 
             if ($validator->fails()) {

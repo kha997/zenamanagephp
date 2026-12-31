@@ -36,7 +36,7 @@ class ApplyTemplateRequest extends FormRequest
                 Rule::exists('projects', 'id')->where(function ($query) {
                     // Chỉ cho phép apply vào projects mà user có quyền
                     $query->where('tenant_id', $this->getTenantId());
-                })
+                })->whereNull('deleted_at') // OWN-2026-024 S0.55: not a hidden project
             ],
             
             // Apply options

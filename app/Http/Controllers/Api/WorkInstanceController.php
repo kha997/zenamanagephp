@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class WorkInstanceController extends BaseApiController
@@ -104,7 +105,8 @@ class WorkInstanceController extends BaseApiController
     {
         $validator = Validator::make($request->all(), [
             'status' => 'nullable|in:pending,in_progress,completed,blocked,approved,rejected',
-            'assignee_id' => 'nullable|exists:users,id',
+            // OWN-2026-024 S0.55: only a person of this company, as on the page.
+            'assignee_id' => ['nullable', 'string', Rule::exists('users', 'id')->where('tenant_id', $this->tenantId())],
             'deadline_at' => 'nullable|date',
             'field_values' => 'nullable|array',
         ]);
@@ -266,7 +268,7 @@ class WorkInstanceController extends BaseApiController
         $validator = Validator::make($request->all(), [
             'decision' => 'required|in:approved,rejected',
             'comment' => 'nullable|string',
-            'requested_by' => 'nullable|exists:users,id',
+            'requested_by' => ['nullable', 'string', Rule::exists('users', 'id')->where('tenant_id', $this->tenantId())], // OWN-2026-024 S0.55
         ]);
 
         if ($validator->fails()) {

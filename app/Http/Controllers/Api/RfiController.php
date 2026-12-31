@@ -477,7 +477,8 @@ class RfiController extends ApiBaseController
 
             $validator = Validator::make($request->all(), [
                 'escalation_reason' => 'required|string',
-                'escalated_to' => 'required|exists:users,id',
+                // OWN-2026-024 S0.55: a missing person is answered below, like a person of another company.
+                'escalated_to' => 'required|string',
             ]);
 
             if ($validator->fails()) {

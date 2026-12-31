@@ -1364,7 +1364,7 @@ Committed as `3724c26c7`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 52 — S0.54: a knowledge article and a notification rule take only a project of the user's own company (Owner "Ranh giới công ty", 2026-12-31, typed in the coordinating session and relayed from there, not typed in this session; local only).** Closes a point of Part 50.
+**Part 52 — S0.54: a knowledge article and a notification rule take only a project of the user's own company (Owner "Ranh giới công ty", 2026-12-31, typed in the coordinating session and relayed from there, not typed in this session; pushed).** Closes a point of Part 50.
 
 - **What was confirmed by running it:** creating and editing an article (`/operator/knowledge`) and creating a rule (`POST /api/v1/notification-rules`) accepted the id of another company's project, or of a hidden one. A missing id gave a server error for an article.
 - **Impact:** the id could be attached, and the answer told whether an id exists. No page or answer that was tried showed anything of the other company's project, and a rule for it delivered no notification.
@@ -1374,17 +1374,42 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **No right is widened.** No migration, no change to stored data.
 
 Recorded for later, not changed. The reviewer called about 550 writing addresses with own, foreign, hidden and missing project ids; none that was reached attached another company's project or showed its name. Not reached, among others: treasury, payroll, CRM and time-entry records, spreadsheet imports, and creating a baseline (own project: error 500 on SQLite). Found:
-- `POST /app/documents` stores a document in a hidden project of the user's own company.
-- `POST /api/zena/notifications` accepts the user id of another company, stores the notification under the sender's company, and so tells whether that person exists. The person did not see it at the two addresses tried.
-- The four addresses that create a document through `SimpleDocumentController`, and `role-based/switch-project`, answer 404 for another company's project and 422 for a missing one: they tell whether it exists, and store nothing.
-- A few addresses answer differently for a hidden project of the own company than for a missing one, and store nothing: bulk creation and import of tasks, two that apply a template, and the design item description suggestion.
+- `POST /app/documents` stores a document in a hidden project of the user's own company. Closed by Part 53.
+- `POST /api/zena/notifications` accepts the user id of another company, stores the notification under the sender's company, and so tells whether that person exists. The person did not see it at the two addresses tried. Closed by Part 53.
+- The four addresses that create a document through `SimpleDocumentController`, and `role-based/switch-project`, answer 404 for another company's project and 422 for a missing one: they tell whether it exists, and store nothing. Closed by Part 53.
+- A few addresses answer differently for a hidden project of the own company than for a missing one, and store nothing: bulk creation and import of tasks, two that apply a template, and the design item description suggestion. The last three are closed by Part 53.
 - Both repaired addresses still accept a project of the own company that the user takes no part in (read).
 
 Validation on 2026-12-31, all parts passed: Feature 3117 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 1019 of 1019, browser 27 of 27; PHPStan, SSOT and deptrac clean; `composer audit` and `npm audit` 0 findings. The article form was not tried in a real browser.
 
 `INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `a006b19a74e469c5ad16de1833dd0690dfd9abd73e7e586c1d9732c1135b1723`).
 
-Committed locally as `9d3cf7df5`, not pushed.
+Committed as `9d3cf7df5`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", `09c6df3af..c0dc69a4d`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 53 — S0.55: documents, notifications, work steps and assignments take only ids of the user's own company (Owner "Làm tiếp việc còn mở", typed in this session on 2026-12-31; local only).** Closes four points of Part 52.
+
+- **Stored before, refused now:** a document in a hidden project (`POST /app/documents`); a notification for a person of another company (`POST /api/zena/notifications`); a work step given to such a person, and a step approval naming one as the requester (`/api/zena/work-instances/{id}/steps/{stepId}` and its `approve`). The last two were found while doing this package; the page for work steps already had the check.
+- **A hidden project** is also refused like a missing one when a template is applied (`/api/work-templates/{templateId}/apply`, `/api/templates/{id}/apply`) and when a design item description is suggested.
+- **A list sent in place of a person** at the three addresses above that store one gave a server error; it is now refused with 422.
+- **Told whether an id exists, no longer:** the four addresses that create a document through `SimpleDocumentController`; the role-based dashboard addresses that take a project; escalating an RFI; the two addresses that assign a task. A project or person of another company is answered exactly like one that does not exist.
+- **Changed answers:** another company's or a hidden project when creating a document through the API is now 422 (was 404). On the dashboard, a well-formed id of a missing project now gets the answer of a project out of reach (it was 422); an id that is not well formed is still 422.
+- **No right is widened.** No migration, no change to stored data, no assertion of an existing test changed. Notifications, steps or approvals stored earlier with a person of another company were not looked for.
+
+Recorded for later, not changed:
+- Two tests of the `performance` group (`SystemIntegrationTest`: full system workflow, error recovery) fail with 403 when switching project. They fail the same way without this change. That file is not in the usual validation, because the group is excluded there.
+- Bulk creation and import of tasks still answer differently for a hidden project of the own company than for a missing one (Part 52).
+- A deleted user of the own company can still be named in a notification, a work step or an approval.
+- `POST /api/widgets` tells whether another company's dashboard exists (403 against 422).
+- A user's own alert that is tied to a project out of reach is still shown to that user.
+- Inside one company: switching to a project the user takes no part in answers 403, a missing one 404; the description suggestion accepts such a project.
+
+Validation on 2026-12-31: all parts passed: Feature 3129 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 1031 of 1031, browser 27 of 27; PHPStan, SSOT and deptrac clean; `composer audit` and `npm audit` 0 findings. No page was tried by hand in a real browser.
+
+`INDEPENDENT_REVIEW` by a separate agent: `approved` in both rounds (final hash list sha256 `70d0b0295c4c6e2c4837cc7c33567992bc959cbc144cd18af2ebc0dda3ccdee8`). The template, suggestion and list points come from its findings.
+
+Committed locally as `577270741`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

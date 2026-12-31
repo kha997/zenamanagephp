@@ -109,7 +109,7 @@ class StoreTaskRequest extends BaseApiRequest
             'project_id' => [
                 'required',
                 'string',
-                Rule::exists('projects', 'id')->where(fn ($q) => $q->where('tenant_id', ($this->user('api') ?? $this->user())?->tenant_id))
+                Rule::exists('projects', 'id')->where(fn ($q) => $q->where('tenant_id', ($this->user('api') ?? $this->user())?->tenant_id)->whereNull('deleted_at'))
             ],
             'tenant_id' => [
                 'prohibited'

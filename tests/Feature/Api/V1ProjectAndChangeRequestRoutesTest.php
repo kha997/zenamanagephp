@@ -75,7 +75,7 @@ class V1ProjectAndChangeRequestRoutesTest extends TestCase
 
         $this->apiDelete("/api/v1/projects/{$project->id}", $this->headers) // ssot-allow-hardcode (unnamed v1 compatibility route)
             ->assertOk();
-        $this->assertDatabaseMissing('projects', ['id' => $project->id]);
+        $this->assertSoftDeleted('projects', ['id' => $project->id]); // hidden, no longer removed: S0.52, Owner decision
     }
 
     public function test_never_working_v1_change_request_routes_are_retired(): void

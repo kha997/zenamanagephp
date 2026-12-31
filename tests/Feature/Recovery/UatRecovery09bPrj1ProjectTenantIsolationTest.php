@@ -139,7 +139,7 @@ class UatRecovery09bPrj1ProjectTenantIsolationTest extends TestCase
         $this->assertSame(403, $this->call_($this->memberA, 'DELETE', "/api/v1/projects/{$empty->id}")->getStatusCode());
         $res = $this->call_($this->managerA, 'DELETE', "/api/v1/projects/{$empty->id}");
         $this->assertSame(200, $res->getStatusCode(), $res->getContent());
-        $this->assertNull(DB::table('projects')->where('id', $empty->id)->first());
+        $this->assertSoftDeleted('projects', ['id' => $empty->id]); // hidden, no longer removed: S0.52, Owner decision
     }
 
     public function test_components_are_embedded_only_for_component_readers_and_only_inside_the_boundary(): void

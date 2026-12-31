@@ -5,6 +5,7 @@ namespace Src\CoreProject\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller; // Thêm import này
+use App\Services\ProjectService;
 use App\Support\ComponentTenantBoundary;
 use App\Support\DashboardProjectScope;
 use App\Support\VisibleTaskScope;
@@ -263,7 +264,10 @@ class ProjectController extends Controller // Thêm extends Controller
             }
 
             $oldData = $project->toArray();
-            $project->delete();
+            // OWN-2026-024 S0.52 (Owner decision): the project is only hidden, as at /api/zena. This model has no soft deletes: its
+            // delete() removes the row, and with it the bills of quantities and the lines of approved certificates.
+            $hidden = \App\Models\Project::query()->findOrFail($project->getKey());
+            app(ProjectService::class)->deleteProject($hidden, (string) request()->user()?->getAuthIdentifier());
 
             // Dispatch event (GAP-099: App model built from the same row)
             event(new \Src\CoreProject\Events\ProjectUpdated(

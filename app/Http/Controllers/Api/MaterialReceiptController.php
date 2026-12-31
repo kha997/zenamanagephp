@@ -120,7 +120,7 @@ class MaterialReceiptController extends BaseApiController
             'project_id' => [
                 'required',
                 'string',
-                Rule::exists('projects', 'id')->where('tenant_id', $tenantId),
+                Rule::exists('projects', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
             ],
             'vendor_id' => [
                 'nullable',

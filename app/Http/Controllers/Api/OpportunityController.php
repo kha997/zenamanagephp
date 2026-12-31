@@ -713,7 +713,8 @@ class OpportunityController extends BaseApiController
 
             $this->authorize('create', Contract::class);
 
-            $projectId = $locked->converted_project_id;
+            // OWN-2026-024 S0.52: a hidden (deleted) project takes no new contract; as before, a deleted one is replaced by a new project.
+            $projectId = $locked->convertedProject()->exists() ? $locked->converted_project_id : null;
             $project = null;
 
             if (!$projectId) {

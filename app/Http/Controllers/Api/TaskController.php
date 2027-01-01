@@ -14,6 +14,7 @@ use App\Models\TaskWatcher;
 use App\Services\ZenaAuditLogger;
 use App\Support\SiteTime;
 use App\Support\TaskCreationAuthority;
+use App\Support\TaskDependencyList;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -626,7 +627,7 @@ class TaskController extends BaseApiController
             'actual_hours' => 'nullable|numeric|min:0',
             'dependencies' => 'nullable|array',
             // OWN-2026-024 S0.21: a dependency the user may not see fails this rule exactly like a missing one.
-            'dependencies.*' => [\App\Support\VisibleTaskScope::existsRule($user)],
+            'dependencies.*' => ['bail', 'string', \App\Support\VisibleTaskScope::existsRule($user)],
         ]);
 
         if ($validator->fails()) {
@@ -638,26 +639,25 @@ class TaskController extends BaseApiController
                 'name', 'description', 'status', 'priority', 'start_date', 'end_date',
                 'progress_percent', 'estimated_hours', 'actual_hours', 'dependencies',
             ]);
-            $requestedDependencies = $updateData['dependencies'] ?? null;
-
-            // Check for circular dependency if updating dependencies
-            if (is_array($requestedDependencies)) {
-                foreach ($requestedDependencies as $depId) {
-                    if ($depId === $id) {
-                        return $this->error('Task cannot depend on itself', 400);
-                    }
-                    if ($this->wouldCreateCircularDependency($id, $depId, $task->project_id)) {
-                        return $this->error('Updating dependencies would create a circular dependency', 400);
-                    }
-                }
-            }
-
+            $waitsFor = null;
             if (array_key_exists('dependencies', $updateData)) {
-                $updateData['dependencies_json'] = $updateData['dependencies'];
+                $waitsFor = TaskDependencyList::stored($updateData['dependencies'] ?? []);
                 unset($updateData['dependencies']);
+                if (in_array((string) $task->id, $waitsFor, true)) {
+                    return $this->error('Task cannot depend on itself', 400);
+                }
+                if (TaskDependencyList::closesLoop($user, (string) $task->id, $waitsFor)) {
+                    return $this->error('Updating dependencies would create a circular dependency', 400);
+                }
+                $updateData['dependencies_json'] = $waitsFor;
             }
 
-            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.update', static fn (): bool => $task->update($updateData));
+            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.update', static function () use ($task, $updateData, $user, $waitsFor): void {
+                $task->update($updateData);
+                if ($waitsFor !== null) {
+                    TaskDependencyList::replaceLinks($user, $task, $waitsFor);
+                }
+            });
 
             return $this->zenaSuccessResponse(
                 $task->load(['project', 'component', 'assignments.user']),

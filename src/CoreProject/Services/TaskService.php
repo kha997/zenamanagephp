@@ -147,7 +147,7 @@ class TaskService
             
             // Cập nhật progress nếu có (sử dụng method có sẵn để trigger events)
             if (isset($data['progress_percent'])) {
-                $task->updateProgress($data['progress_percent']);
+                $task->updateProgress((float) $data['progress_percent']); // a form sends the number as text
             }
             
             // Cập nhật assignments nếu có

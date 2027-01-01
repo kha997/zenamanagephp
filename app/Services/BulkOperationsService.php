@@ -591,10 +591,8 @@ class BulkOperationsService
             DB::beginTransaction();
 
             foreach (array_chunk($taskIds, $this->batchSize) as $batch) {
-                $cacheKey = 'bulk:tasks:' . md5(implode(',', $batch));
-                $tasks = Cache::remember($cacheKey, 300, function () use ($batch) {
-                    return Task::whereIn('id', $batch)->get();
-                });
+                // OWN-2026-024 S0.58: read fresh; a copy kept for five minutes hid an earlier change of status or of the person.
+                $tasks = Task::whereIn('id', $batch)->get();
 
                 foreach ($tasks as $task) {
                     try {

@@ -1469,7 +1469,7 @@ Committed as `1b523626f`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 56 — S0.58: three faults that lost an edit of a task (Owner "Đồng ý sửa", typed in this session on 2026-12-31; local only).** Closes three points of Part 55.
+**Part 56 — S0.58: three faults that lost an edit of a task (Owner "Đồng ý sửa", typed in this session on 2026-12-31; pushed on 2027-01-01).** Closes three points of Part 55.
 
 - **Progress at `/api/v1/tasks/{id}`:** the edit answered 500 and stored nothing, because the internal event was built from a column that does not exist. The progress is now stored, with its log row, also when a form sends it as text. A cancelled task that stands at 100% stays cancelled; the old code would have marked it completed.
 - **The tasks a task waits for, at `/api/zena/tasks/{id}` and `/api/tasks/{id}`:** a list answered 500. It is now stored in both places the application reads it from. An empty list ends the waiting in both; before, it was removed in one only. A task that waits for itself, directly or through others, is refused.
@@ -1478,10 +1478,10 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **No right is widened.** No migration, no change to stored data, no existing test changed.
 
 Recorded for later, not changed:
-- Creating a task at `/api/zena/tasks` stores its links without the company, so the address that removes one link does not find them (read, not run). Editing the list at the general address repairs the links of that task.
-- The v1 edit stores the list in one place only (`dependencies_json`), and the address that adds or removes one link only in the other.
+- Creating a task at `/api/zena/tasks` stores its links without the company, so the address that removes one link does not find them (read, not run). Reproduced and closed by Part 57. Editing the list at the general address repairs the links of that task.
+- The v1 edit stores the list in one place only (`dependencies_json`), and the address that adds or removes one link only in the other. The second half is closed by Part 57.
 - The address that adds one link also refuses some that make no loop (read, not run).
-- `GET /api/zena/tasks/{id}`, and an edit that does not send the list, answer with the raw `dependencies_json`, which can contain the id (not the name) of a task the user may not see (reproduced by the reviewer; not caused by this package).
+- `GET /api/zena/tasks/{id}`, and an edit that does not send the list, answer with the raw `dependencies_json`, which can contain the id (not the name) of a task the user may not see (reproduced by the reviewer; not caused by this package). Closed by Part 57.
 - The progress of a template task (`…/tasks/{id}/progress`) probably fails when it is sent as text, for the same reason (read, not run).
 - Two edits at the same moment could together make a loop: the check runs before the lock (read, not run).
 - `updateProgress` of `App\Models\Task` has the same fault, but nothing calls it.
@@ -1492,7 +1492,34 @@ Validation on 2027-01-01: all parts passed: Feature 3211 (35 skipped), Unit 960 
 
 `INDEPENDENT_REVIEW` by a separate agent: changes requested once, then `approved` in round 2 (hash list sha256 `cdf532cf8836e8f476b6b3fc233000041c01e83500d2fc6870914d64d5b02da0`). The progress sent as text, the cancelled task at 100% and a stronger test for the hidden loop come from its findings.
 
-Committed locally as `55383226d`, not pushed.
+Committed as `55383226d`; pushed on 2027-01-01 (Owner "Đồng ý đẩy lên", `80c66c129..65047c226`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 57 — S0.59: the tasks a task waits for, two faults (Owner "Đồng ý sửa", typed in this session on 2027-01-01; local only).** Closes three points of Part 56.
+
+- **The id of a hidden task was given:** a task carries the ids of the tasks it waits for, and every answer with the task gave all of them. A test that calls every read address found 19 such addresses, lists of projects and assignments included. Only the id was given, never the name.
+- **Now:** whatever returns a task, the signed-in user gets only the ids of tasks that user may see. This is done at one place for both task models, so a new address is covered too. What is stored does not change.
+- **Saving a task back:** the list a user sends is stored together with the hidden tasks it waits for now, at both general edits. The user was not shown them, so sending the list back does not end that waiting.
+- **A link made together with its task could not be removed:** it was stored without the company. The same cause made adding it again answer 500 and hid loops through it. New links are stored with the company, and the links stored earlier are now found as well, without changing them.
+- **Adding or removing one link** now changes both places the application reads the list from. A link present in only one of them can be removed.
+- **No right is widened.** No migration, no change to stored data by itself, no existing test changed.
+
+Recorded for later, not changed:
+- The v1 edit still stores the list in one place only.
+- The same kind of answer gives the id of a hidden parent task (`parent_id`) to a person who is only assigned to the child task (reproduced by the reviewer).
+- The JSON task export writes the ids of hidden tasks of the same project to its file; no address serves that file today (found by the reviewer).
+- `getDependencyDepth` has no guard against a loop; nothing calls it.
+- `TodayPerformanceTest` fails when it runs alone and passes within the suite: the first page of a run makes two more queries, which look for tables. The same before this package.
+- The address that adds one link refuses some that make no loop, and its refusal can tell that a loop passes through a hidden task (read, not run).
+
+Tests: `UatRecovery18zlS59DependencyIdsTest`, 30 cases, on SQLite and MySQL; 29 fail on the old code. The last one checks that long lists need no more queries than before.
+
+Validation on 2027-01-01: all parts pass: Feature 3241 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 1143 of 1143, browser 27 of 27; PHPStan, SSOT lint and deptrac clean; `composer audit` and `npm audit` report 0. No page was tried by hand in a real browser, and two people changing one task at the same moment was not run.
+
+`INDEPENDENT_REVIEW` by a separate agent: round 1 asked for changes: a user who was no longer shown a hidden task and sent the list back removed that waiting without notice. Fixed, with a test at both addresses. Round 2 approved, bound to the file hashes with sha256 `92f4bff9…`.
+
+Committed locally as `78bbfdac3`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

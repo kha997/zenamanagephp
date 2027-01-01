@@ -1438,7 +1438,7 @@ Committed as `c9229cd3c`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 55 — S0.57: who changed or deleted a task is recorded (Owner "Đồng ý sửa", typed in this session on 2026-12-31; local only).** Closes one point of Part 54.
+**Part 55 — S0.57: who changed or deleted a task is recorded (Owner "Đồng ý sửa", typed in this session on 2026-12-31; pushed on 2026-12-31).** Closes one point of Part 54.
 
 - **Before:** creating a task and choosing its person on the task page were recorded. Every other change, and deletion, was not.
 - **Now:** each change or deletion made by a person leaves a row in `audit_logs`: who, when, from which address, and the old and new value of what changed. This covers the API (`/api/zena`, `/api/tasks`, `/api/v1`), the task pages (edit, block, unblock), the schedule page, the bulk status change, the people a task is given to with their share, the tasks it waits for, and the tasks of a project made from a template (edit, progress).
@@ -1449,10 +1449,10 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **No right is widened.** No migration, no change to stored data, no existing test changed.
 
 Recorded for later, not changed (old faults, present before this package):
-- `PUT /api/v1/tasks/{id}` with `progress_percent` answers 500 and stores nothing.
-- `PUT /api/zena/tasks/{id}` with a non-empty `dependencies` list answers 500: it calls a function that does not exist (found by the reviewer).
+- `PUT /api/v1/tasks/{id}` with `progress_percent` answers 500 and stores nothing. Closed by Part 56.
+- `PUT /api/zena/tasks/{id}` with a non-empty `dependencies` list answers 500: it calls a function that does not exist (found by the reviewer). Closed by Part 56.
 - Switching a template task on or off (`toggle-conditional`) always answers 500. Its log is written in the code but no test can reach it.
-- The bulk status change reads tasks from a copy kept for five minutes, so setting back an earlier status may do nothing although success is reported (read, not run).
+- The bulk status change reads tasks from a copy kept for five minutes, so setting back an earlier status may do nothing although success is reported (read, not run). Reproduced and closed by Part 56.
 - `POST /api/work-templates` answers 500, and `POST /api/work-templates/{id}/apply` could not create a task in our probes.
 - The code that updates existing tasks from a template (`partial_sync`) has no caller; it has no log.
 - `LogTaskAudit` and the old log calls in `TaskService` are dead code.
@@ -1465,7 +1465,34 @@ Validation on 2026-12-31: all parts passed: Feature 3200 (35 skipped), Unit 960 
 
 `INDEPENDENT_REVIEW` by a separate agent: changes requested once (deleting a task another one waits for did not record the lost link), then `approved` in round 2 (hash list sha256 `1bd91d05971aab3160ce7db0ffaba68c389ec0135b974d6a07d227fdb2cf7e8e`).
 
-Committed locally as `1b523626f`, not pushed.
+Committed as `1b523626f`; pushed on 2026-12-31 (Owner "Đồng ý đẩy lên", `9e091467c..80c66c129`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 56 — S0.58: three faults that lost an edit of a task (Owner "Đồng ý sửa", typed in this session on 2026-12-31; local only).** Closes three points of Part 55.
+
+- **Progress at `/api/v1/tasks/{id}`:** the edit answered 500 and stored nothing, because the internal event was built from a column that does not exist. The progress is now stored, with its log row, also when a form sends it as text. A cancelled task that stands at 100% stays cancelled; the old code would have marked it completed.
+- **The tasks a task waits for, at `/api/zena/tasks/{id}` and `/api/tasks/{id}`:** a list answered 500. It is now stored in both places the application reads it from. An empty list ends the waiting in both; before, it was removed in one only. A task that waits for itself, directly or through others, is refused.
+- **Hidden tasks:** a link to a task the user may not see stays and is not named. A loop that passes through such a task is not reported, as decided for the v1 edit in S0.39.
+- **Bulk status change:** it worked on a copy of the tasks kept for five minutes. A change back to an earlier status then did nothing although success was reported, and the check of who may change the task used the earlier person. It now reads what is stored.
+- **No right is widened.** No migration, no change to stored data, no existing test changed.
+
+Recorded for later, not changed:
+- Creating a task at `/api/zena/tasks` stores its links without the company, so the address that removes one link does not find them (read, not run). Editing the list at the general address repairs the links of that task.
+- The v1 edit stores the list in one place only (`dependencies_json`), and the address that adds or removes one link only in the other.
+- The address that adds one link also refuses some that make no loop (read, not run).
+- `GET /api/zena/tasks/{id}`, and an edit that does not send the list, answer with the raw `dependencies_json`, which can contain the id (not the name) of a task the user may not see (reproduced by the reviewer; not caused by this package).
+- The progress of a template task (`…/tasks/{id}/progress`) probably fails when it is sent as text, for the same reason (read, not run).
+- Two edits at the same moment could together make a loop: the check runs before the lock (read, not run).
+- `updateProgress` of `App\Models\Task` has the same fault, but nothing calls it.
+
+Tests: `UatRecovery18zkS58TaskEditTest`, 11 cases, on SQLite and MySQL; each fails on the old code.
+
+Validation on 2027-01-01: all parts passed: Feature 3211 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 8.0.46 1113 of 1113, browser 27 of 27; PHPStan, SSOT and deptrac clean; `composer audit` and `npm audit` 0 findings. No page was tried by hand in a real browser, and two people changing one task at the same moment was not run.
+
+`INDEPENDENT_REVIEW` by a separate agent: changes requested once, then `approved` in round 2 (hash list sha256 `cdf532cf8836e8f476b6b3fc233000041c01e83500d2fc6870914d64d5b02da0`). The progress sent as text, the cancelled task at 100% and a stronger test for the hidden loop come from its findings.
+
+Committed locally as `55383226d`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\NamesOnlySeenDependencies;
 use App\Services\TaskDependencyService;
 use App\Support\SiteTime;
 use App\Traits\TenantScope;
@@ -49,6 +50,7 @@ class Task extends Model
     use HasUlids;
     use HasFactory;
     use TenantScope;
+    use NamesOnlySeenDependencies;
 
     protected $table = 'tasks';
 
@@ -322,16 +324,16 @@ class Task extends Model
 
     public function addDependency(string $dependencyId): bool
     {
-        $service = app(TaskDependencyService::class);
+        $added = app(TaskDependencyService::class)->addDependency($this->id, $dependencyId, $this->tenant_id)['success'];
 
-        return $service->addDependency($this->id, $dependencyId, $this->tenant_id)['success'];
+        return $added && $this->refresh()->exists; // the service changed the stored list
     }
 
     public function removeDependency(string $dependencyId): bool
     {
-        $service = app(TaskDependencyService::class);
+        $removed = app(TaskDependencyService::class)->removeDependency($this->id, $dependencyId, $this->tenant_id)['success'];
 
-        return $service->removeDependency($this->id, $dependencyId, $this->tenant_id)['success'];
+        return $removed && $this->refresh()->exists; // the service changed the stored list
     }
 
     /**
@@ -371,8 +373,7 @@ class Task extends Model
 
             $visited[$currentTaskId] = true;
 
-            $dependents = TaskDependency::where('dependency_id', $currentTaskId)
-                ->where('tenant_id', $this->tenant_id)
+            $dependents = TaskDependency::ofCompany((string) $this->tenant_id)->where('dependency_id', $currentTaskId)
                 ->pluck('task_id')
                 ->toArray();
 

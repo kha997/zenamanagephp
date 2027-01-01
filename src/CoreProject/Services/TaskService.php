@@ -139,7 +139,8 @@ class TaskService
                 // OWN-2026-024 S0.39: the column is `dependencies_json`; under the request's name the list was dropped without a word.
                 $attributes = $updateFields;
                 if (array_key_exists('dependencies', $attributes)) {
-                    $attributes['dependencies_json'] = $attributes['dependencies'];
+                    // S0.59: with those the user may not see; the user was never shown them.
+                    $attributes['dependencies_json'] = \App\Support\TaskDependencyList::withUnseen(Auth::guard('api')->user() ?? Auth::user(), (string) $task->id, $attributes['dependencies'] ?? []);
                     unset($attributes['dependencies']);
                 }
                 $task->update($attributes);

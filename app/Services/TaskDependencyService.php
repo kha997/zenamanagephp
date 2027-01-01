@@ -39,6 +39,8 @@ class TaskDependencyService
             return ['success' => false, 'message' => 'Dependent task not found'];
         }
 
+        $dependsOnTaskId = (string) $dependsOnTask->id; // as it is stored
+
         // Prevent self-dependency
         if ($taskId === $dependsOnTaskId) {
             return ['success' => false, 'message' => 'Task cannot depend on itself'];
@@ -50,9 +52,8 @@ class TaskDependencyService
         }
 
         // Check if dependency already exists
-        $existingDependency = TaskDependency::where('task_id', $taskId)
+        $existingDependency = TaskDependency::ofCompany($tenantId)->where('task_id', $taskId)
             ->where('dependency_id', $dependsOnTaskId)
-            ->where('tenant_id', $tenantId)
             ->first();
 
         if ($existingDependency) {
@@ -72,6 +73,11 @@ class TaskDependencyService
             'dependency_id' => $dependsOnTaskId,
             'tenant_id' => $tenantId,
         ]);
+        // OWN-2026-024 S0.59: the list is read from two places; both are kept the same.
+        $listed = $task->dependencies_json ?? [];
+        if (!in_array($dependsOnTaskId, $listed, true)) {
+            $task->update(['dependencies_json' => [...array_values($listed), $dependsOnTaskId]]);
+        }
 
         return ['success' => true, 'message' => 'Dependency added successfully'];
     }
@@ -81,16 +87,24 @@ class TaskDependencyService
      */
     public function removeDependency(string $taskId, string $dependsOnTaskId, string $tenantId): array
     {
-        $dependency = TaskDependency::where('task_id', $taskId)
+        $task = Task::query()->where('tenant_id', $tenantId)->find($taskId);
+        if (!$task) {
+            return ['success' => false, 'message' => 'Dependency not found'];
+        }
+        $dependency = TaskDependency::ofCompany($tenantId)->where('task_id', $taskId)
             ->where('dependency_id', $dependsOnTaskId)
-            ->where('tenant_id', $tenantId)
             ->first();
 
-        if (!$dependency) {
+        // OWN-2026-024 S0.59: the v1 edit stores the list only in the task, so a link in either place can be removed.
+        // MySQL finds a task by its id in either case.
+        $listed = $task->dependencies_json ?? [];
+        $left = array_values(array_filter($listed, static fn (mixed $id): bool => strcasecmp((string) $id, $dependsOnTaskId) !== 0));
+        if (!$dependency && count($left) === count($listed)) {
             return ['success' => false, 'message' => 'Dependency not found'];
         }
 
-        $dependency->delete();
+        $dependency?->delete();
+        $task->update(['dependencies_json' => $left]);
 
         return ['success' => true, 'message' => 'Dependency removed successfully'];
     }
@@ -100,8 +114,7 @@ class TaskDependencyService
      */
     public function getDependencies(string $taskId, string $tenantId): Collection
     {
-        $dependencyIds = TaskDependency::where('task_id', $taskId)
-            ->where('tenant_id', $tenantId)
+        $dependencyIds = TaskDependency::ofCompany($tenantId)->where('task_id', $taskId)
             ->pluck('dependency_id');
 
         return Task::whereIn('id', $dependencyIds)
@@ -114,8 +127,7 @@ class TaskDependencyService
      */
     public function getDependents(string $taskId, string $tenantId): Collection
     {
-        $dependentIds = TaskDependency::where('dependency_id', $taskId)
-            ->where('tenant_id', $tenantId)
+        $dependentIds = TaskDependency::ofCompany($tenantId)->where('dependency_id', $taskId)
             ->pluck('task_id');
 
         return Task::whereIn('id', $dependentIds)
@@ -199,8 +211,7 @@ class TaskDependencyService
             $inDegree[$task->id] = 0;
         }
 
-        $dependencies = TaskDependency::whereIn('task_id', $tasks->pluck('id'))
-            ->where('tenant_id', $tenantId)
+        $dependencies = TaskDependency::ofCompany($tenantId)->whereIn('task_id', $tasks->pluck('id'))
             ->get();
 
         foreach ($dependencies as $dependency) {
@@ -283,8 +294,7 @@ class TaskDependencyService
             $visited[$currentTaskId] = true;
 
             // Get all tasks that depend on current task
-            $dependents = TaskDependency::where('dependency_id', $currentTaskId)
-                ->where('tenant_id', $tenantId)
+            $dependents = TaskDependency::ofCompany($tenantId)->where('dependency_id', $currentTaskId)
                 ->pluck('task_id')
                 ->toArray();
 

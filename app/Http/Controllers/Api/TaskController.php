@@ -439,7 +439,7 @@ class TaskController extends BaseApiController
 
             // Add dependencies if provided
             if ($request->filled('dependencies')) {
-                $task->dependencies()->sync($request->input('dependencies'));
+                $task->dependencies()->syncWithPivotValues($request->input('dependencies'), ['tenant_id' => (string) $task->tenant_id]);
             }
 
             // O-17 Gate 6: the creation audit row is part of the same transaction (was best-effort after commit).
@@ -649,14 +649,14 @@ class TaskController extends BaseApiController
                 if (TaskDependencyList::closesLoop($user, (string) $task->id, $waitsFor)) {
                     return $this->error('Updating dependencies would create a circular dependency', 400);
                 }
-                $updateData['dependencies_json'] = $waitsFor;
             }
 
             \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.update', static function () use ($task, $updateData, $user, $waitsFor): void {
-                $task->update($updateData);
                 if ($waitsFor !== null) {
-                    TaskDependencyList::replaceLinks($user, $task, $waitsFor);
+                    $updateData['dependencies_json'] = TaskDependencyList::withUnseen($user, (string) $task->id, $waitsFor);
+                    $task->dependencies()->syncWithPivotValues($updateData['dependencies_json'], ['tenant_id' => (string) $task->tenant_id]);
                 }
+                $task->update($updateData);
             });
 
             return $this->zenaSuccessResponse(

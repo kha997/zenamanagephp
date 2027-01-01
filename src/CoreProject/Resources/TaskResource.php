@@ -47,7 +47,8 @@ class TaskResource extends BaseApiResource
             'status_label' => $this->getStatusLabel(),
             'priority' => $this->priority,
             'priority_label' => $this->getPriorityLabel(),
-            'dependencies' => $this->dependencies_json ?? [],
+            // OWN-2026-024 S0.59: only the tasks the user may see.
+            'dependencies' => \App\Support\TaskDependencyList::seenBy(\Illuminate\Support\Facades\Auth::guard('api')->user() ?? \Illuminate\Support\Facades\Auth::user(), $this->dependencies_json ?? []),
             'conditional_tag' => $this->conditional_tag,
             'is_hidden' => $this->is_hidden,
             'estimated_hours' => $this->formatDecimal($this->estimated_hours),

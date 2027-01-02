@@ -1523,7 +1523,7 @@ Committed as `78bbfdac3`; pushed on 2027-01-01 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 58 — S0.60: the parent of a task (Owner "Đồng ý sửa", typed in this session after the push of Part 57; local only).** Closes one point of Part 57.
+**Part 58 — S0.60: the parent of a task (Owner "Đồng ý sửa", typed in this session after the push of Part 57; pushed on 2027-01-02).** Closes one point of Part 57.
 
 - **The id of a hidden parent was given:** every answer with a task gave the id of its parent task, also to a person who may not see the parent. The test that calls every read address found 13 such addresses. Only the id was given, never the name.
 - **Now:** a parent the signed-in user may not see reads as none, at the same one place as Part 57. A parent the user may see stays.
@@ -1531,7 +1531,7 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **No right is widened.** No migration, no change to stored data, no existing test changed.
 
 Recorded for later, not changed:
-- `POST /api/zena/tasks` accepts a valid parent, answers 201 and does not store it (reproduced by the reviewer; the same before this package). No address was found that stores a parent, so only tasks that got one another way have it. If a parent can be stored one day, an edit must keep a hidden one, as Part 57 does for the tasks a task waits for.
+- `POST /api/zena/tasks` accepts a valid parent, answers 201 and does not store it (reproduced by the reviewer; the same before this package). No address was found that stores a parent, so only tasks that got one another way have it. If a parent can be stored one day, an edit must keep a hidden one, as Part 57 does for the tasks a task waits for. Closed by Part 59.
 - The older log rows of bulk edits and of the v1 edit are made from the answer form of a task, so they miss hidden tasks. The task log (`TaskAudit`) reads the stored row and is complete.
 
 Tests: `UatRecovery18zmS60ParentIdTest`, 16 cases, on SQLite and MySQL; each fails without the change.
@@ -1540,7 +1540,31 @@ Validation on 2027-01-01: all parts pass: Feature 3257 (35 skipped), Unit 960 (2
 
 `INDEPENDENT_REVIEW` by a separate agent: approved in the first round, bound to the file hashes with sha256 `4b5216db…`; its notes are recorded above.
 
-Committed locally as `01cee5be1`, not pushed.
+Committed as `01cee5be1`; pushed on 2027-01-02 (Owner "Đồng ý đẩy lên", `8ff6cd10b..3316610c4`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 59 — S0.61: a task created below another (Owner "Đồng ý sửa", typed in this session on 2027-01-02; local only).** Closes one point of Part 58.
+
+- **The parent was dropped:** creating a task checked the parent, the order and the spent hours that were sent, answered 201 and stored none of them. They are stored now. The answer shows what is stored.
+- **A number the database cannot hold** is refused with a reason (order above 2147483647, spent hours above 999999.99).
+- **An edit still cannot change a parent.** So a parent that a person is not shown (Part 58) cannot be lost by sending the task back.
+- **Deleting a parent keeps the tasks below it.** The database is set to delete them too, without a word. That did no harm while no parent was stored. Now they are first taken out of the deleted task and stay, without a parent. The log of the deletion names them.
+- **No right is widened.** No migration, no change to stored data by itself, no existing test changed. Tasks created earlier with a parent do not get it back: it was not stored anywhere.
+
+Recorded for later, not changed (found by the reviewer):
+- The console command `mock:clean`, started by hand only, deletes tasks by name without their model, so the tasks below such a task are still deleted with it and its count does not name them (reproduced). It must not be run on real data.
+- An edit can make a task wait for its own parent; creation refuses that (reproduced).
+- Creating a task with `is_hidden`, `visibility` or `client_approved` sent as null answers 500. The same before this package (reproduced).
+- The JSON and Excel task export writes the id of a hidden parent of the same project, as Part 57 records for the tasks a task waits for. No address serves the file today (read).
+
+Tests: `UatRecovery18znS61TaskParentTest`, 10 cases, on SQLite and MySQL; 7 fail on the old code, the other 3 check that an edit leaves the parent as it is.
+
+Validation on 2027-01-02: all parts pass: Feature 3267 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 1169 of 1169, browser 27 of 27; PHPStan, SSOT lint and deptrac clean; `composer audit` and `npm audit` report 0. No page was tried by hand in a real browser.
+
+`INDEPENDENT_REVIEW` by a separate agent: approved in the first round, bound to the file hashes with sha256 `0ad91d76…`; its notes are recorded above.
+
+Committed locally as `a6d58764b`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -770,9 +770,19 @@ epics:
         updated_at: 2027-01-01
         done_evidence: "01cee5be1; independent review approved; full validation (register Part 58)"
         owner_decision: "Owner typed \"Đồng ý sửa\" (2027-01-01; register Part 58)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 58)."
+        start_gate: "Pushed 2027-01-02 with the owner's OK (register Part 58)."
         acceptance_criteria:
           - "No answer gives the id of a parent task the user may not see, and the stored parent never changes (register Part 58)."
+      - id: S0.61
+        title: "Bug: the parent of a new task is accepted and not stored (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2027-01-02
+        done_evidence: "a6d58764b; independent review approved; full validation (register Part 59)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2027-01-02; register Part 59)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 59)."
+        acceptance_criteria:
+          - "A new task keeps the parent that was sent, and deleting a parent never deletes the tasks below it (register Part 59)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

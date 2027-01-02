@@ -425,9 +425,9 @@ class TaskController extends BaseApiController
                 'dependencies_json' => $dependencies,
                 'watchers' => $request->input('watchers', []),
                 'tags' => $request->input('tags', []),
-                'is_hidden' => $request->input('is_hidden', false),
-                'visibility' => $request->input('visibility', 'team'),
-                'client_approved' => $request->input('client_approved', false),
+                'is_hidden' => $request->input('is_hidden') ?? false, // S0.62: sent empty is as not sent
+                'visibility' => $request->input('visibility') ?? 'team',
+                'client_approved' => $request->input('client_approved') ?? false,
                 'ncr_id' => $request->input('ncr_id'),
                 'created_by' => $user->id,
                 'updated_by' => $user->id,
@@ -650,6 +650,10 @@ class TaskController extends BaseApiController
                 unset($updateData['dependencies']);
                 if (in_array((string) $task->id, $waitsFor, true)) {
                     return $this->error('Task cannot depend on itself', 400);
+                }
+                // OWN-2026-024 S0.62: as at creation. A hidden parent is not told: its id already failed like a missing one.
+                if (in_array((string) $task->getAttribute('parent_id'), $waitsFor, true)) {
+                    return $this->error('Task cannot depend on its parent task', 400);
                 }
                 if (TaskDependencyList::closesLoop($user, (string) $task->id, $waitsFor)) {
                     return $this->error('Updating dependencies would create a circular dependency', 400);
@@ -1211,6 +1215,10 @@ class TaskController extends BaseApiController
             // Check for self-dependency
             if ($dependencyId === $id) {
                 return $this->error('Task cannot depend on itself', 400);
+            }
+            // OWN-2026-024 S0.62: as at creation.
+            if ((string) $dependencyTask->id === (string) $task->getAttribute('parent_id')) {
+                return $this->error('Task cannot depend on its parent task', 400);
             }
 
             // Check for circular dependency

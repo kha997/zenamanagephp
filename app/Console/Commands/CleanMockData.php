@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Src\CoreProject\Models\Project;
 use Src\CoreProject\Models\Task;
 
@@ -54,17 +55,33 @@ class CleanMockData extends Command
             $this->info("Found {$taskCount} test tasks and {$projectCount} test projects to delete.");
 
             if ($taskCount > 0 || $projectCount > 0) {
-                $this->info('🗑️  Deleting test tasks...');
-                Task::where('name', 'LIKE', '%Test%')
-                    ->orWhere('name', 'LIKE', '%Mock%')
-                    ->orWhere('description', 'LIKE', '%test%')
-                    ->delete();
+                DB::transaction(function (): void {
+                    // OWN-2026-024 S0.62: the database deletes the tasks below a deleted one too. Those that are not test data stay,
+                    // without a parent.
+                    $going = Task::query()->where('name', 'LIKE', '%Test%')
+                        ->orWhere('name', 'LIKE', '%Mock%')
+                        ->orWhere('description', 'LIKE', '%test%')
+                        ->orWhereIn('project_id', Project::query()->where('name', 'LIKE', '%Test%')
+                            ->orWhere('name', 'LIKE', '%Mock%')
+                            ->orWhere('description', 'LIKE', '%test%')
+                            ->select('id'))
+                        ->pluck('id');
+                    foreach ($going->chunk(500) as $parents) {
+                        DB::table('tasks')->whereIn('parent_id', $parents->all())->update(['parent_id' => null]);
+                    }
 
-                $this->info('🗑️  Deleting test projects...');
-                Project::where('name', 'LIKE', '%Test%')
-                    ->orWhere('name', 'LIKE', '%Mock%')
-                    ->orWhere('description', 'LIKE', '%test%')
-                    ->delete();
+                    $this->info('🗑️  Deleting test tasks...');
+                    Task::where('name', 'LIKE', '%Test%')
+                        ->orWhere('name', 'LIKE', '%Mock%')
+                        ->orWhere('description', 'LIKE', '%test%')
+                        ->delete();
+
+                    $this->info('🗑️  Deleting test projects...');
+                    Project::where('name', 'LIKE', '%Test%')
+                        ->orWhere('name', 'LIKE', '%Mock%')
+                        ->orWhere('description', 'LIKE', '%test%')
+                        ->delete();
+                });
 
                 $this->info('✅ Mock data cleanup completed successfully!');
                 $this->info('📊 Database is now clean and ready for production.');

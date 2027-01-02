@@ -108,6 +108,10 @@ class UpdateTaskRequest extends BaseApiRequest
                         if ($dependentTask && $dependentTask->project_id !== $task->project_id) {
                             $fail('Task phụ thuộc phải thuộc cùng dự án.');
                         }
+                        // OWN-2026-024 S0.62: as at creation.
+                        if ($dependentTask && (string) $dependentTask->id === (string) $task->parent_id) {
+                            $fail('Task không thể phụ thuộc vào task cha của nó.');
+                        }
                     }
                 }
             ],

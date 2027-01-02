@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Log;
  */
 class Task extends Model
 {
-    use HasFactory, HasUlids, HasTimestamps, HasOwnership, HasAuditLog, \App\Models\Concerns\NamesOnlySeenTasks;
+    use HasFactory, HasUlids, HasTimestamps, HasOwnership, HasAuditLog, \App\Models\Concerns\NamesOnlySeenTasks, \App\Models\Concerns\KeepsSubtasks;
     
     protected $table = 'tasks';
     

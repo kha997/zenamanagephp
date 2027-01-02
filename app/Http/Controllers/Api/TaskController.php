@@ -358,9 +358,9 @@ class TaskController extends BaseApiController
                 'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
                 'estimated_hours' => ['nullable', 'numeric', 'min:0'],
                 'actual_hours' => ['nullable', 'numeric', 'min:0'],
-                'spent_hours' => ['nullable', 'numeric', 'min:0'],
+                'spent_hours' => ['nullable', 'numeric', 'min:0', 'max:999999.99'], // what the column holds
                 'parent_id' => ['nullable', 'string', $taskOfProject],
-                'order' => ['nullable', 'integer', 'min:0'],
+                'order' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
                 'dependencies' => ['nullable', 'array'],
                 'dependencies.*' => ['string', $taskOfProject],
                 'watchers' => ['nullable', 'array'],
@@ -390,11 +390,13 @@ class TaskController extends BaseApiController
                 }
             }
 
+            $parentId = TaskDependencyList::stored(array_filter([$request->input('parent_id')]))[0] ?? null;
+
             // Check for circular dependency
             $dependencies = $request->input('dependencies', []);
             if (!empty($dependencies)) {
                 foreach ($dependencies as $depId) {
-                    if ($depId === $request->input('parent_id')) {
+                    if ($parentId !== null && strcasecmp($depId, $parentId) === 0) {
                         return $this->error('Task cannot depend on its parent task', 400);
                     }
                 }
@@ -402,7 +404,9 @@ class TaskController extends BaseApiController
 
             DB::beginTransaction();
 
-            $task = Task::create([
+            // OWN-2026-024 S0.61: create() dropped the parent, the order, the spent hours and updated_by without a word. They are no
+            // mass-assignable attributes, so that no edit can change a parent the user may not see; here each value is checked above.
+            $task = (new Task())->forceFill([
                 'tenant_id' => $user->tenant_id,
                 'project_id' => $request->input('project_id'),
                 'name' => $request->input('name'),
@@ -416,8 +420,8 @@ class TaskController extends BaseApiController
                 'estimated_hours' => $request->input('estimated_hours'),
                 'actual_hours' => $request->input('actual_hours'),
                 'spent_hours' => $request->input('spent_hours'),
-                'parent_id' => $request->input('parent_id'),
-                'order' => $request->input('order', 0),
+                'parent_id' => $parentId,
+                'order' => (int) $request->input('order', 0),
                 'dependencies_json' => $dependencies,
                 'watchers' => $request->input('watchers', []),
                 'tags' => $request->input('tags', []),
@@ -428,6 +432,7 @@ class TaskController extends BaseApiController
                 'created_by' => $user->id,
                 'updated_by' => $user->id,
             ]);
+            $task->save();
 
             // Add watchers if provided
             if ($request->filled('watchers')) {

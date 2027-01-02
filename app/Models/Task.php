@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\KeepsSubtasks;
 use App\Models\Concerns\NamesOnlySeenTasks;
 use App\Services\TaskDependencyService;
 use App\Support\SiteTime;
@@ -51,6 +52,7 @@ class Task extends Model
     use HasFactory;
     use TenantScope;
     use NamesOnlySeenTasks;
+    use KeepsSubtasks;
 
     protected $table = 'tasks';
 

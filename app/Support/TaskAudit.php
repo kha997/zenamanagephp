@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
  * OWN-2026-024 S0.57: who changed or deleted a task, with the old and new values, in audit_logs. Creation has its own row
  * (TaskCreationAuthority), and so has giving a task to one person on the task page (TaskAssigneeController).
  *
- * The task is read from the database before and after the change, with the people it is given to, the tasks it waits for and
- * the tasks that wait for it, so the row says what was really stored however many saves the change took. The change and its row
- * are stored together or not at all.
+ * The task is read from the database before and after the change, with the people it is given to, the tasks it waits for, the
+ * tasks that wait for it and its subtasks, so the row says what was really stored however many saves the change took. The change
+ * and its row are stored together or not at all.
  */
 final class TaskAudit
 {
@@ -63,6 +63,9 @@ final class TaskAudit
         $task['waits_for'] = DB::table('task_dependencies')->where('task_id', $taskId)->orderBy('dependency_id')->pluck('dependency_id')->all();
         // Deleting this task also ends their waiting (the database removes the link), so its row names them.
         $task['needed_by'] = DB::table('task_dependencies')->where('dependency_id', $taskId)->orderBy('task_id')->pluck('task_id')->all();
+
+        // S0.61: deleting this task also takes these out of it (KeepsSubtasks).
+        $task['subtasks'] = DB::table('tasks')->where('parent_id', $taskId)->orderBy('id')->pluck('id')->all();
 
         return $task;
     }

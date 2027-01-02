@@ -1544,7 +1544,7 @@ Committed as `01cee5be1`; pushed on 2027-01-02 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 59 — S0.61: a task created below another (Owner "Đồng ý sửa", typed in this session on 2027-01-02; local only).** Closes one point of Part 58.
+**Part 59 — S0.61: a task created below another (Owner "Đồng ý sửa", typed in this session on 2027-01-02; pushed on 2027-01-02).** Closes one point of Part 58.
 
 - **The parent was dropped:** creating a task checked the parent, the order and the spent hours that were sent, answered 201 and stored none of them. They are stored now. The answer shows what is stored.
 - **A number the database cannot hold** is refused with a reason (order above 2147483647, spent hours above 999999.99).
@@ -1553,9 +1553,9 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 - **No right is widened.** No migration, no change to stored data by itself, no existing test changed. Tasks created earlier with a parent do not get it back: it was not stored anywhere.
 
 Recorded for later, not changed (found by the reviewer):
-- The console command `mock:clean`, started by hand only, deletes tasks by name without their model, so the tasks below such a task are still deleted with it and its count does not name them (reproduced). It must not be run on real data.
-- An edit can make a task wait for its own parent; creation refuses that (reproduced).
-- Creating a task with `is_hidden`, `visibility` or `client_approved` sent as null answers 500. The same before this package (reproduced).
+- The console command `mock:clean`, started by hand only, deletes tasks by name without their model, so the tasks below such a task are still deleted with it and its count does not name them (reproduced). It must not be run on real data. The subtasks are kept since Part 60; the rest stands.
+- An edit can make a task wait for its own parent; creation refuses that (reproduced). Closed by Part 60.
+- Creating a task with `is_hidden`, `visibility` or `client_approved` sent as null answers 500. The same before this package (reproduced). Closed by Part 60.
 - The JSON and Excel task export writes the id of a hidden parent of the same project, as Part 57 records for the tasks a task waits for. No address serves the file today (read).
 
 Tests: `UatRecovery18znS61TaskParentTest`, 10 cases, on SQLite and MySQL; 7 fail on the old code, the other 3 check that an edit leaves the parent as it is.
@@ -1564,7 +1564,27 @@ Validation on 2027-01-02: all parts pass: Feature 3267 (35 skipped), Unit 960 (2
 
 `INDEPENDENT_REVIEW` by a separate agent: approved in the first round, bound to the file hashes with sha256 `0ad91d76…`; its notes are recorded above.
 
-Committed locally as `a6d58764b`, not pushed.
+Committed as `a6d58764b`; pushed on 2027-01-02 (Owner "Đồng ý đẩy lên", `3316610c4..b244d291f`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 60 — S0.62: three rules around a task and its parent (Owner "Đồng ý sửa", typed in this session after the push of Part 59; local only).** Closes three points of Part 59.
+
+- **A task cannot wait for its own parent.** Creation refused that already; now the three edit addresses and the address that adds one link refuse it too. A parent the person may not see is not told: its id fails like one that does not exist. A task that already waits for its parent can be edited and the link removed, but a list sent with the parent in it is refused as a whole.
+- **An optional field sent empty** (`is_hidden`, `visibility`, `client_approved`) at creation is as not sent. It answered 500.
+- **`mock:clean` keeps real tasks below a test task.** They stay, without a parent, and the command does all its work or none. What counts as test data is unchanged: it still goes by words in names, in every company, so it must still not be run on real data.
+- **No right is widened.** No migration, no change to stored data by itself, no existing test changed.
+
+Recorded for later, not changed (found by the reviewer):
+- `mock:clean` prints an error when it fails but still ends with exit code 0, and it does not say how many tasks it took out of their parent.
+
+Tests: `UatRecovery18zoS62SubtaskRulesTest`, 11 cases, on SQLite and MySQL; 7 fail on the old code, the other 4 check that a hidden parent is not told.
+
+Validation on 2027-01-02: all parts pass: Feature 3278 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 1180 of 1180, browser 27 of 27; PHPStan, SSOT lint and deptrac clean; `composer audit` and `npm audit` report 0. No page was tried by hand in a real browser.
+
+`INDEPENDENT_REVIEW` by a separate agent: approved in the first round, bound to the file hashes with sha256 `907122a6…`; its notes are recorded above.
+
+Committed locally as `65a77476c`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

@@ -760,9 +760,19 @@ epics:
         updated_at: 2027-01-01
         done_evidence: "78bbfdac3; independent review approved; full validation (register Part 57)"
         owner_decision: "Owner typed \"Đồng ý sửa\" (2027-01-01; register Part 57)"
-        start_gate: "Committed locally; no push without the owner's OK (register Part 57)."
+        start_gate: "Pushed 2027-01-01 with the owner's OK (register Part 57)."
         acceptance_criteria:
           - "No answer names a task the user may not see among the tasks a task waits for, and every such link can be removed one by one (register Part 57)."
+      - id: S0.60
+        title: "Bug: answers give the id of a hidden parent task (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2027-01-01
+        done_evidence: "01cee5be1; independent review approved; full validation (register Part 58)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2027-01-01; register Part 58)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 58)."
+        acceptance_criteria:
+          - "No answer gives the id of a parent task the user may not see, and the stored parent never changes (register Part 58)."
       - id: S0.11
         title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
         priority: P3

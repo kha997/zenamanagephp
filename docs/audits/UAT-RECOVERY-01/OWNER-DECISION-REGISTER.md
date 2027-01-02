@@ -1496,7 +1496,7 @@ Committed as `55383226d`; pushed on 2027-01-01 (Owner "Đồng ý đẩy lên", 
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
-**Part 57 — S0.59: the tasks a task waits for, two faults (Owner "Đồng ý sửa", typed in this session on 2027-01-01; local only).** Closes three points of Part 56.
+**Part 57 — S0.59: the tasks a task waits for, two faults (Owner "Đồng ý sửa", typed in this session on 2027-01-01; pushed on 2027-01-01).** Closes three points of Part 56.
 
 - **The id of a hidden task was given:** a task carries the ids of the tasks it waits for, and every answer with the task gave all of them. A test that calls every read address found 19 such addresses, lists of projects and assignments included. Only the id was given, never the name.
 - **Now:** whatever returns a task, the signed-in user gets only the ids of tasks that user may see. This is done at one place for both task models, so a new address is covered too. What is stored does not change.
@@ -1507,7 +1507,7 @@ Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 
 Recorded for later, not changed:
 - The v1 edit still stores the list in one place only.
-- The same kind of answer gives the id of a hidden parent task (`parent_id`) to a person who is only assigned to the child task (reproduced by the reviewer).
+- The same kind of answer gives the id of a hidden parent task (`parent_id`) to a person who is only assigned to the child task (reproduced by the reviewer). Closed by Part 58.
 - The JSON task export writes the ids of hidden tasks of the same project to its file; no address serves that file today (found by the reviewer).
 - `getDependencyDepth` has no guard against a loop; nothing calls it.
 - `TodayPerformanceTest` fails when it runs alone and passes within the suite: the first page of a run makes two more queries, which look for tables. The same before this package.
@@ -1519,7 +1519,28 @@ Validation on 2027-01-01: all parts pass: Feature 3241 (35 skipped), Unit 960 (2
 
 `INDEPENDENT_REVIEW` by a separate agent: round 1 asked for changes: a user who was no longer shown a hidden task and sent the list back removed that waiting without notice. Fixed, with a test at both addresses. Round 2 approved, bound to the file hashes with sha256 `92f4bff9…`.
 
-Committed locally as `78bbfdac3`, not pushed.
+Committed as `78bbfdac3`; pushed on 2027-01-01 (Owner "Đồng ý đẩy lên", `65047c226..8ff6cd10b`).
+
+Repository change only; PR #422 stays Draft and MERGE_NO_GO.
+
+**Part 58 — S0.60: the parent of a task (Owner "Đồng ý sửa", typed in this session after the push of Part 57; local only).** Closes one point of Part 57.
+
+- **The id of a hidden parent was given:** every answer with a task gave the id of its parent task, also to a person who may not see the parent. The test that calls every read address found 13 such addresses. Only the id was given, never the name.
+- **Now:** a parent the signed-in user may not see reads as none, at the same one place as Part 57. A parent the user may see stays.
+- **Nothing is lost:** neither task model accepts a parent from a request, so a task sent back as it was shown stays in its parent.
+- **No right is widened.** No migration, no change to stored data, no existing test changed.
+
+Recorded for later, not changed:
+- `POST /api/zena/tasks` accepts a valid parent, answers 201 and does not store it (reproduced by the reviewer; the same before this package). No address was found that stores a parent, so only tasks that got one another way have it. If a parent can be stored one day, an edit must keep a hidden one, as Part 57 does for the tasks a task waits for.
+- The older log rows of bulk edits and of the v1 edit are made from the answer form of a task, so they miss hidden tasks. The task log (`TaskAudit`) reads the stored row and is complete.
+
+Tests: `UatRecovery18zmS60ParentIdTest`, 16 cases, on SQLite and MySQL; each fails without the change.
+
+Validation on 2027-01-01: all parts pass: Feature 3257 (35 skipped), Unit 960 (27 skipped), Integration 31, API 825, Recovery on MySQL 1159 of 1159, browser 27 of 27; PHPStan, SSOT lint and deptrac clean; `composer audit` and `npm audit` report 0. No page was tried by hand in a real browser.
+
+`INDEPENDENT_REVIEW` by a separate agent: approved in the first round, bound to the file hashes with sha256 `4b5216db…`; its notes are recorded above.
+
+Committed locally as `01cee5be1`, not pushed.
 
 Repository change only; PR #422 stays Draft and MERGE_NO_GO.
 

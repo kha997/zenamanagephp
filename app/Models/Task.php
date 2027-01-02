@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Models\Concerns\NamesOnlySeenDependencies;
+use App\Models\Concerns\NamesOnlySeenTasks;
 use App\Services\TaskDependencyService;
 use App\Support\SiteTime;
 use App\Traits\TenantScope;
@@ -50,7 +50,7 @@ class Task extends Model
     use HasUlids;
     use HasFactory;
     use TenantScope;
-    use NamesOnlySeenDependencies;
+    use NamesOnlySeenTasks;
 
     protected $table = 'tasks';
 

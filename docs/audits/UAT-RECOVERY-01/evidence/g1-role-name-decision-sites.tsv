@@ -1,0 +1,38 @@
+file	line	reachability	code
+app/Http/Middleware/AdminOnlyMiddleware.php	32	mw-unused	if (!$user->isSuperAdmin()) {
+app/Http/Middleware/SessionAuthMiddleware.php	38	mw-unused	if (!$user->hasRole($userData['role'])) {
+app/Http/Middleware/TenantAbilityMiddleware.php	27	mw-unused	if ($user->isSuperAdmin()) {
+app/Http/Middleware/RoleBasedAccessControlMiddleware.php	69	mw:rbac	if ($this->isProjectManagerDashboardRoute($normalizedPath) && $user->hasRole('project_manager')) {
+app/Http/Middleware/RoleBasedAccessControlMiddleware.php	193	mw:rbac	if ($user->isSuperAdmin() || $user->hasRole('admin') || $user->role === 'admin') {
+app/Http/Middleware/RoleBasedAccessControlMiddleware.php	198	mw:rbac	if ($user->hasRole('project_manager')) {
+app/Http/Middleware/RoleBasedAccessControlMiddleware.php	202	mw:rbac	if ($user->role === 'pm') {
+app/Http/Middleware/RoleBasedAccessControlMiddleware.php	206	mw:rbac	if ($user->hasRole('team_member')) {
+app/Http/Middleware/RoleBasedAccessControlMiddleware.php	273	mw:rbac	if (!$user->hasAnyRole($allowedRoles)) {
+app/Http/Middleware/TenantScopeMiddleware.php	27	mw-unused	if ($user->isSuperAdmin()) {
+app/Http/Middleware/RolePermission.php	32	mw-unused	if (!in_array($user->role, $roles)) {
+app/Http/Middleware/AdminOnly.php	32	mw-unused	if (!$user->isSuperAdmin()) {
+app/Http/Controllers/LegacyRedirectController.php	21	unrouted	if ($user->isSuperAdmin()) {
+app/Http/Controllers/LegacyRedirectController.php	90	unrouted	if ($user->isSuperAdmin()) {
+app/Http/Controllers/LegacyRedirectController.php	108	unrouted	if ($user->isSuperAdmin()) {
+app/Http/Controllers/LegacyRedirectController.php	162	unrouted	if ($user->isSuperAdmin()) {
+app/Http/Controllers/LegacyRedirectController.php	228	unrouted	if ($user->isSuperAdmin()) {
+app/Http/Controllers/AuthController.php	90	routed	if (!$user->hasRole($demoUsers[$credentials['email']]['role'])) {
+app/Http/Controllers/SupportTicketController.php	276	unrouted	if (Auth::user()->hasRole(['support_agent', 'admin']) && !$request->boolean('is_internal')) {
+app/Http/Controllers/Api/ProjectController.php	112	routed	if (!$user->hasRole(['SuperAdmin', 'Admin']) &&
+app/Http/Controllers/Api/LegacyRouteMonitoringController.php	157	routed	if (!$user || !$user->hasRole('admin')) {
+app/Http/Controllers/Api/LegacyRouteMonitoringController.php	296	routed	if (!$user || !$user->hasRole('admin')) {
+app/Http/Controllers/Api/LegacyRouteMonitoringController.php	429	routed	if (!$user || !$user->hasRole('admin')) {
+app/Http/Controllers/Api/LegacyRouteMonitoringController.php	658	routed	if (!$user || !$user->hasRole('admin')) {
+app/Http/Controllers/Api/ProjectManagerController.php	160	routed	if (!$user || !$user->hasRole('project_manager')) {
+app/Http/Controllers/Api/ProjectManagerController.php	379	routed	if (!$user || !$user->hasRole('project_manager')) {
+app/Http/Controllers/Api/SupportTicketController.php	116	routed	$isStaffManager = $user && $user->hasAnyRole(['super_admin', 'admin']);
+app/Http/Controllers/Api/DashboardRoleBasedController.php	608	routed	if (!$hasAccess && in_array($user->role, $allowedRoles, true)) {
+app/Http/Controllers/Api/AuthenticationController.php	230	routed	if ($user->isSuperAdmin()) {
+app/Http/Controllers/Api/AuthenticationController.php	235	routed	if ($user->hasRole('project_manager')) {
+app/Http/Controllers/Api/AuthenticationController.php	239	routed	if ($user->hasRole('team_member')) {
+app/Http/Controllers/Api/AuthenticationController.php	253	routed	if ($user->isSuperAdmin()) {
+app/Http/Controllers/Api/AuthenticationController.php	262	routed	if ($user->hasRole('project_manager')) {
+app/Http/Controllers/Api/AuthenticationController.php	271	routed	if ($user->hasRole('team_member')) {
+app/Http/Controllers/Api/V1/App/DashboardController.php	337	unrouted	if ($user->hasRole('project_manager')) {
+app/Http/Controllers/Api/V1/App/DashboardController.php	351	unrouted	if ($user->hasRole('designer')) {
+app/Http/Controllers/Api/V1/App/DashboardController.php	535	unrouted	if ($user->hasRole('project_manager')) {

@@ -19,6 +19,7 @@ use App\Services\Treasury\TreasuryBalanceService;
 use App\Services\Treasury\TreasuryPostingService;
 use App\Services\Treasury\TreasuryReconciliationService;
 use App\Services\Treasury\TreasuryRuleViolation;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -174,10 +175,10 @@ class TreasuryReconciliationServiceTest extends TestCase
         $this->expectRule(fn () => $this->reconcile($this->bank, [$entry], type: 'phone_call'), 'reconciliation_type');
         $this->expectRule(fn () => $this->reconcile($this->bank, [$entry], type: 'bank_statement', reference: '  '), 'external_reference');
         $this->expectRule(fn () => $this->reconcile($this->bank, [$entry], type: 'voucher', reference: null), 'external_reference');
-        $this->expectRule(fn () => $this->reconcile($this->bank, [$entry], date: now()->addDay()->toDateString()), 'reconciled_at');
+        $this->expectRule(fn () => $this->reconcile($this->bank, [$entry], date: SiteTime::today()->addDay()->toDateString()), 'reconciled_at');
         $this->expectRule(fn () => $this->reconcile($this->bank, []), 'ledger_entry_ids');
 
-        $rec = $this->reconcile($this->bank, [$entry], type: 'cash_count', reference: null, date: now()->toDateString());
+        $rec = $this->reconcile($this->bank, [$entry], type: 'cash_count', reference: null, date: SiteTime::today()->toDateString());
         $this->assertNull($rec->external_reference);
     }
 
@@ -296,7 +297,7 @@ class TreasuryReconciliationServiceTest extends TestCase
         return [
             'reconciliation_type' => $type,
             'external_reference' => $reference,
-            'reconciled_at' => $date ?? now()->subDay()->toDateString(),
+            'reconciled_at' => $date ?? SiteTime::today()->subDay()->toDateString(),
             'ledger_entry_ids' => $entryIds,
         ];
     }

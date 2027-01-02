@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\SiteTime;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -322,8 +323,8 @@ class DashboardDataAggregationService
 
         $overdueCount = DB::table('projects')
             ->whereIn('id', $projectIds)
-            ->where('end_date', '<', now())
-            ->where('status', '!=', 'completed')
+            ->where('end_date', '<', SiteTime::today()->toDateString())
+            ->whereNotIn('status', ['completed', 'cancelled'])
             ->count();
 
         if ($overdueCount > 0) {
@@ -332,8 +333,8 @@ class DashboardDataAggregationService
 
         $nearDeadlineCount = DB::table('projects')
             ->whereIn('id', $projectIds)
-            ->where('end_date', '<=', now()->addDays(7))
-            ->where('status', '!=', 'completed')
+            ->whereDate('end_date', '<=', SiteTime::today()->addDays(7)->toDateString())
+            ->whereNotIn('status', ['completed', 'cancelled'])
             ->count();
 
         return $nearDeadlineCount > 0 ? 'at_risk' : 'on_track';

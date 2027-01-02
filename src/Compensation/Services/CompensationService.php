@@ -66,9 +66,17 @@ class CompensationService
             
             $syncedCount = 0;
             $skippedCount = 0;
+            $unrecordedCount = 0;
             
             foreach ($tasks as $task) {
                 foreach ($task->assignments as $assignment) {
+                    // OWN-2026-024 M4: an unrecorded share is unknown, not 0 % — never derive a compensation percentage from
+                    // it; it is skipped and reported until reconciled (`task-assignments:shares`).
+                    if ($assignment->split_percent === null) {
+                        $unrecordedCount++;
+                        continue;
+                    }
+
                     // Kiểm tra xem đã có TaskCompensation chưa
                     $existingCompensation = TaskCompensation::where('task_id', $task->id)
                                                           ->where('assignment_id', $assignment->id)
@@ -96,12 +104,14 @@ class CompensationService
             Log::info('Task assignments synced', [
                 'project_id' => $projectId,
                 'synced_count' => $syncedCount,
-                'skipped_count' => $skippedCount
+                'skipped_count' => $skippedCount,
+                'unrecorded_share_count' => $unrecordedCount,
             ]);
             
             return [
                 'synced_count' => $syncedCount,
                 'skipped_count' => $skippedCount,
+                'unrecorded_share_count' => $unrecordedCount,
                 'total_tasks' => $tasks->count()
             ];
         });

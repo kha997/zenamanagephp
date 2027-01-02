@@ -44,6 +44,24 @@
                 </div>
 
                 <div class="operator-field">
+                    <label for="task_id">Công việc (không bắt buộc)</label>
+                    <select id="task_id" name="task_id" class="operator-select">
+                        <option value="">Không gắn công việc</option>
+                        @foreach ($projects as $project)
+                            @php($projectTasks = $tasks->where('project_id', (string) $project->id))
+                            @if ($projectTasks->isNotEmpty())
+                                <optgroup label="{{ $project->name }}">
+                                    @foreach ($projectTasks as $projectTask)
+                                        <option value="{{ $projectTask->id }}" @selected(old('task_id', $taskId) === (string) $projectTask->id)>{{ $projectTask->title ?? $projectTask->name }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">Công việc phải thuộc dự án đã chọn. Ai xem được công việc sẽ thấy tài liệu này.</p>
+                </div>
+
+                <div class="operator-field">
                     <label for="document_type">Loại tài liệu <span class="text-rose-600">*</span></label>
                     <select id="document_type" name="document_type" class="operator-select" required>
                         @foreach (['drawing' => 'Bản vẽ', 'specification' => 'Chỉ dẫn kỹ thuật', 'report' => 'Báo cáo', 'contract' => 'Hợp đồng', 'other' => 'Khác'] as $value => $label)

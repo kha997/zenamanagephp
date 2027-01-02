@@ -35,10 +35,11 @@ class OperatorRfiUiTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['rfi.view', 'rfi.create', 'rfi.respond', 'rfi.close']
+            ['rfi.view', 'rfi.create', 'rfi.respond', 'rfi.close', 'project.view'] // OWN-2026-024 S0.42 fixture: the user is the project's PM and sees it
         );
 
         $this->project = Project::factory()->create([
+            'pm_id' => (string) $this->user->id,
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'RFI UI Project',
             'code' => 'PRJ-RFI-001',

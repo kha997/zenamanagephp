@@ -9,6 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Rfi;
 use App\Models\User;
+use App\Support\DashboardProjectScope;
+use App\Support\VisibleRecordScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +31,7 @@ class RfiPageController extends Controller
                 'project:id,tenant_id,name,code',
                 'assignedTo:id,name',
             ]);
+        VisibleRecordScope::listRfis($query, Auth::user());
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -56,6 +59,7 @@ class RfiPageController extends Controller
         return view('rfis.create', [
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
             'assignees' => User::query()
@@ -106,15 +110,16 @@ class RfiPageController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
-        $rfi = Rfi::query()
+        $query = Rfi::query()
             ->where('tenant_id', $tenantId)
             ->with([
                 'project:id,tenant_id,name,code',
                 'assignedTo:id,name',
                 'createdBy:id,name',
                 'respondedBy:id,name',
-            ])
-            ->findOrFail($id);
+            ]);
+        VisibleRecordScope::listRfis($query, Auth::user());
+        $rfi = $query->findOrFail($id);
 
         return view('rfis.show', ['rfi' => $rfi]);
     }

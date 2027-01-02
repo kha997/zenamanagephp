@@ -19,7 +19,7 @@
                     <td class="text-sm text-slate-600">{{ $member->email }}</td>
                     <td class="text-sm text-slate-600">{{ $member->role ?? '—' }}</td>
                     <td><x-ui.status-badge :status="$member->is_active ? 'active' : 'inactive'" /></td>
-                    <td class="text-sm text-slate-600">{{ optional($member->created_at)->format('d/m/Y') }}</td>
+                    <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($member->created_at, 'd/m/Y') }}</td>
                 </tr>
             @endforeach
         </x-ui.data-table>

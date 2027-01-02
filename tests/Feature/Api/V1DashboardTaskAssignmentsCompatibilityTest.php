@@ -20,6 +20,7 @@ use Tests\TestCase;
 class V1DashboardTaskAssignmentsCompatibilityTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Traits\TenantUserFactoryTrait; // S4b/O-13 fixture: canonical permission for the acting PM
 
     private Tenant $tenant;
 
@@ -41,7 +42,10 @@ class V1DashboardTaskAssignmentsCompatibilityTest extends TestCase
         $this->withoutMiddleware();
 
         $this->tenant = Tenant::factory()->create();
-        $this->user = User::factory()->create(['tenant_id' => $this->tenant->id]);
+        // S4b/O-13 fixture: the acting user is the project PM and holds task.assign (assignment is a PM-only operation).
+        // OWN-2026-024 S0.27 fixture: project.view, which the production PM holds, so the PM sees its project's tasks.
+        $this->user = $this->createTenantUser($this->tenant, [], null, ['task.assign', 'project.view']);
+        $this->actingAs($this->user, 'api');
         $this->otherUser = User::factory()->create(['tenant_id' => $this->tenant->id]);
         $this->project = Project::query()->create([
             'tenant_id' => $this->tenant->id,
@@ -49,6 +53,7 @@ class V1DashboardTaskAssignmentsCompatibilityTest extends TestCase
             'name' => 'Dashboard Compatibility Project',
             'status' => 'active',
         ]);
+        DB::table('projects')->where('id', $this->project->id)->update(['pm_id' => $this->user->id]); // S4b/O-13 fixture: acting user is the project PM
         $this->task = Task::query()->create([
             'project_id' => $this->project->id,
             'tenant_id' => $this->tenant->id,
@@ -218,6 +223,9 @@ class V1DashboardTaskAssignmentsCompatibilityTest extends TestCase
             'task_id' => $taskId,
             'user_id' => $userId,
             'role' => $role,
+            // OWN-2026-024 M4: rows record a share (NULL = unrecorded legacy state, which blocks allocation on the task).
+            // 0 % keeps room for the store under test, which uses the documented 100 % default.
+            'split_percent' => 0.0,
             'status' => $status,
             'assignment_type' => 'user',
             'assigned_at' => now(),

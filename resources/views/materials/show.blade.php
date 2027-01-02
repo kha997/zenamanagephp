@@ -18,7 +18,7 @@
             <x-ui.field-value label="Nhóm" :value="$material->category" />
             <x-ui.field-value label="Đơn vị" :value="$material->unit" />
             <x-ui.field-value label="Trạng thái" :value="$material->is_active ? 'Hoạt động' : 'Ngưng'" />
-            <x-ui.field-value label="Ngày tạo" :value="optional($material->created_at)->format('d/m/Y H:i')" />
+            <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($material->created_at, 'd/m/Y H:i')" />
         </div>
         @if ($material->description)
             <div class="mt-4 whitespace-pre-line text-sm text-slate-700">{{ $material->description }}</div>

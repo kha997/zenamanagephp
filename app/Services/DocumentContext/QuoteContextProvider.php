@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\DocumentContext;
 
 use App\Models\Quote;
+use App\Support\SiteTime;
 use App\Support\VietnameseMoneyWords;
 use Illuminate\Database\Eloquent\Model;
 
@@ -69,7 +70,7 @@ class QuoteContextProvider implements DocumentContextProvider
             'total' => number_format((float) $quote->total, 2, '.', ','),
             'total_words' => VietnameseMoneyWords::toWords((float) $quote->total),
             'payment_terms' => (string) ($quote->payment_terms ?? ''),
-            'today' => now()->format('d/m/Y'),
+            'today' => SiteTime::format(now(), 'd/m/Y'),
             'lines_table_html' => $this->renderLinesTable($quote->lines),
         ];
     }
@@ -94,7 +95,7 @@ class QuoteContextProvider implements DocumentContextProvider
             'total' => '26,730,000.00',
             'total_words' => 'Hai mươi sáu triệu bảy trăm ba mươi nghìn đồng',
             'payment_terms' => '50% tạm ứng, 50% khi bàn giao',
-            'today' => now()->format('d/m/Y'),
+            'today' => SiteTime::format(now(), 'd/m/Y'),
             'lines_table_html' => $this->sampleLinesTable(),
         ];
     }

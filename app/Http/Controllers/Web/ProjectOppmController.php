@@ -12,13 +12,14 @@ use App\Services\Payroll\ProjectPnlService;
 use App\Services\ProjectOppm\OppmOverlayService;
 use App\Services\ProjectOppm\OppmSnapshotService;
 use App\Services\ProjectOppm\ProjectOppmReadService;
+use App\Support\DashboardProjectScope;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
  * GAP-104 (Gate 2 V-1, R-1): one-page OPPM for a single project. The route carries rbac:project.view; the project is
- * loaded inside the user's tenant (404 otherwise); the Treasury block shows only with treasury.view-project.
+ * loaded only for who may see it (DashboardProjectScope, OWN-2026-024 S0.29; 404 otherwise); the Treasury block shows only with treasury.view-project.
  * GAP-110 (A-1, E-1, K-1): editors (OppmOverlayService::canEdit) see the overlay / decision / close forms; a closed
  * snapshot renders through the same body from its stored payload, read-only. GAP-113 V-1: the live page adds the
  * closed-month labour cost total for payroll.manage holders and the project's PM; snapshots do not carry it. GAP-114
@@ -83,6 +84,7 @@ class ProjectOppmController extends Controller
         $project = Project::query()
             ->with(['manager', 'client'])
             ->where('tenant_id', (string) $this->user()->tenant_id)
+            ->where(fn ($query) => $query->whereIn('id', DashboardProjectScope::ids($this->user())))
             ->findOrFail($projectId);
 
         return $project;

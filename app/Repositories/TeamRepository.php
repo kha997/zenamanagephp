@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
@@ -482,8 +483,8 @@ class TeamRepository
         foreach ($team->projects as $project) {
             $totalTasks += $project->tasks->count();
             $completedTasks += $project->tasks->where('status', 'completed')->count();
-            $overdueTasks += $project->tasks->where('due_date', '<', now())
-                                          ->where('status', '!=', 'completed')
+            $overdueTasks += $project->tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))
+                                          ->whereNotIn('status', ['completed', 'cancelled'])
                                           ->count();
         }
 

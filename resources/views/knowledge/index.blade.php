@@ -49,7 +49,7 @@
                                 <span class="rounded bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">Nháp</span>
                             @endif
                         </td>
-                        <td class="text-sm text-slate-600">{{ $article->updated_at->format('d/m/Y') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($article->updated_at, 'd/m/Y') }}</td>
                     </tr>
                 @endforeach
             </x-ui.data-table>

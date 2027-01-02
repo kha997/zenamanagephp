@@ -1,0 +1,61 @@
+OWN-2026-024 High findings — runtime probe on the UNREPAIRED tree, 2026-12-01 (SQLite, synthetic companies A and B).
+Columns: actor / method / URI => HTTP status, LEAK-B = a company-B marker in the response, WROTE = a row changed. Bodies omitted.
+
+ILOG LEGACY GET /api/v1/interaction-logs?project_id={id} => 200 LEAK-B
+ILOG OWNER GET /api/v1/interaction-logs?project_id={id} => 200 LEAK-B
+ILOG PM GET /api/v1/interaction-logs?project_id={id} => 403
+ILOG LEGACY GET /api/v1/interaction-logs/{id} => 404
+ILOG LEGACY POST /api/v1/interaction-logs => 201 LEAK-B WROTE
+ILOG LEGACY PUT /api/v1/interaction-logs/{id} => 200 LEAK-B WROTE
+ILOG LEGACY PATCH /api/v1/interaction-logs/{id}/approve => 500
+ILOG LEGACY GET /api/projects/{id}/interaction-logs => 500
+ILOG LEGACY DELETE /api/v1/interaction-logs/{id} => 200 WROTE
+ILOG LEGACY own POST /api/v1/interaction-logs => 201 WROTE
+WTPT PM GET /api/v1/work-template/projects/{id}/tasks => 200 LEAK-B
+WTPT PM GET /api/v1/work-template/projects/{id}/tasks/conditional => 200 LEAK-B
+WTPT PM GET /api/v1/work-template/projects/{id}/tasks/{id} => 200 LEAK-B
+WTPT PM PUT /api/v1/work-template/projects/{id}/tasks/{id} => 200 LEAK-B WROTE
+WTPT PM PUT /api/v1/work-template/projects/{id}/tasks/{id}/progress => 200 LEAK-B WROTE
+WTPT PM POST /api/v1/work-template/projects/{id}/tasks/{id}/toggle-conditional => 500
+WTPT PM search GET /api/v1/work-template/search/tasks => 500
+WTS PM stats GET /api/v1/work-template/system/statistics => 500
+WTS PM meta GET /api/v1/work-template/templates/meta/statistics => 500
+CWT PM GET /api/v1/work-templates => 500
+CWT PM GET /api/v1/work-templates/{id} => 500
+CWT PM PATCH /api/v1/work-templates/{id} => 500 WROTE
+CWT PM uniq POST /api/v1/work-templates => 422
+CWT LEGACY GET /api/work-templates => 500
+CWT LEGACY POST /api/work-templates/{id}/duplicate => 500 LEAK-B
+CWT PM apply-preview POST /api/work-templates/{id}/apply => 403
+CWT LEGACY DELETE /api/work-templates/{id} => 500 WROTE
+CR PM foreign POST /api/v1/change-requests => 403
+CR PM own POST /api/v1/change-requests => 403
+DASH project_manager POST /api/v1/dashboard/role-based/switch-project => 500
+DASH project_manager GET /api/v1/dashboard/role-based/project-context?project_id={id} => 200
+DASH project_manager GET /api/v1/dashboard/role-based?project_id={id} => 403
+DASH project_manager GET /api/v1/dashboard/role-based/projects => 200
+DASH project_manager summary GET /api/v1/dashboard/role-based/summary?project_id={id} => 200
+DASH project_manager metrics GET /api/v1/dashboard/role-based/metrics?project_id={id} => 200
+DASH project_manager foreign GET /api/v1/dashboard/role-based/project-context?project_id={id} => 200
+DASH system_admin POST /api/v1/dashboard/role-based/switch-project => 403
+DASH system_admin GET /api/v1/dashboard/role-based/project-context?project_id={id} => 403
+DASH system_admin GET /api/v1/dashboard/role-based?project_id={id} => 403
+DASH system_admin GET /api/v1/dashboard/role-based/projects => 403
+DASH system_admin summary GET /api/v1/dashboard/role-based/summary?project_id={id} => 403
+DASH system_admin metrics GET /api/v1/dashboard/role-based/metrics?project_id={id} => 403
+DASH system_admin foreign GET /api/v1/dashboard/role-based/project-context?project_id={id} => 403
+DASH client_rep POST /api/v1/dashboard/role-based/switch-project => 403
+DASH client_rep GET /api/v1/dashboard/role-based/project-context?project_id={id} => 403
+DASH client_rep GET /api/v1/dashboard/role-based?project_id={id} => 403
+DASH client_rep GET /api/v1/dashboard/role-based/projects => 403
+DASH client_rep summary GET /api/v1/dashboard/role-based/summary?project_id={id} => 403
+DASH client_rep metrics GET /api/v1/dashboard/role-based/metrics?project_id={id} => 403
+DASH client_rep foreign GET /api/v1/dashboard/role-based/project-context?project_id={id} => 403
+BLK owner POST /api/auth/bulk/users/create => 200 WROTE
+BLK planted tenant=B role=super_admin oidc=victim-subject
+BLK owner POST /api/auth/bulk/users/update => 200 LEAK-B WROTE
+BLK owner GET /api/auth/bulk/export/users?format=csv => 500
+BLK owner POST /api/auth/bulk/projects/update => 200
+BLK owner POST /api/auth/bulk/projects/create => 200 WROTE
+BLK owner POST /api/auth/bulk/assign-users-to-projects => 200
+BLK owner POST /api/auth/bulk/users/delete => 200 WROTE

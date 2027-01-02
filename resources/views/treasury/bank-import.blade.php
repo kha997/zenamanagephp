@@ -61,7 +61,7 @@
                 <x-ui.data-table :headers="['Ngày import', 'Sao kê', 'File', 'Số dòng']">
                     @foreach ($imports as $row)
                         <tr data-testid="treasury-bank-import-row">
-                            <td class="text-sm">{{ $row->created_at->format('d/m/Y H:i') }}</td>
+                            <td class="text-sm">{{ \App\Support\SiteTime::format($row->created_at, 'd/m/Y H:i') }}</td>
                             <td class="text-sm"><a class="operator-link" href="{{ route('operator.treasury.projects.bank-imports.show', [$project->id, $row->id]) }}">{{ $row->statement_reference }}</a></td>
                             <td class="text-sm text-slate-600">{{ $row->original_name }}</td>
                             <td class="text-sm">{{ $row->line_count }}</td>

@@ -18,6 +18,7 @@ use App\Models\Treasury\TreasuryPaymentRoute as Route;
 use App\Models\Treasury\TreasuryPaymentRouteLeg as Leg;
 use App\Models\Treasury\TreasuryWallet;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -225,7 +226,7 @@ class TreasuryReportService
      */
     public function report(Project $project, string $key, ?Carbon $today = null): array
     {
-        $today = ($today ?? Carbon::now())->copy()->startOfDay();
+        $today = ($today ?? SiteTime::today())->copy()->startOfDay();
         [$headers, $rows] = match ($key) {
             'cashflow' => $this->cashflow($project),
             'wallets' => $this->wallets($project, $today),
@@ -429,7 +430,7 @@ class TreasuryReportService
             $rows[] = [
                 $wallet['name'], TreasurySetupService::WALLET_TYPES[$wallet['wallet_type']] ?? $wallet['wallet_type'], (string) ($wallet['custodian_name'] ?? ''),
                 $wallet['balance'], $wallet['reconciled'], $wallet['unreconciled'], $wallet['outstanding_advances'],
-                $wallet['last_activity_at'] === null ? '' : Carbon::parse($wallet['last_activity_at'])->toDateString(),
+                (string) SiteTime::format($wallet['last_activity_at'], 'Y-m-d'),
             ];
         }
 
@@ -575,7 +576,7 @@ class TreasuryReportService
             $settlementId = (string) data_get($event, 'context.settlement_id');
             $amount = $settlementId !== '' ? (string) Settlement::query()->whereKey($settlementId)->value('amount') : (string) data_get($doc, 'amount');
             $rows[] = [
-                Carbon::parse((string) data_get($event, 'created_at'))->toDateString(),
+                (string) SiteTime::format(data_get($event, 'created_at'), 'Y-m-d'),
                 match ((string) data_get($event, 'event')) {
                     TreasuryAdvanceService::EVENT_APPROVED => 'Tạm ứng',
                     TreasuryAdvanceService::EVENT_SETTLED => 'Quyết toán tạm ứng',

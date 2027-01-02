@@ -208,7 +208,8 @@ class AuthTest extends TestCase
         ]);
 
         Password::shouldReceive('sendResetLink')
-                ->with(['email' => 'john@example.com'])
+                ->once()
+                ->with(['email' => 'john@example.com', 'is_active' => true])
                 ->andReturn(Password::RESET_LINK_SENT);
 
         $response = $this->postJson('/api/auth/password/reset', [
@@ -223,7 +224,8 @@ class AuthTest extends TestCase
     }
 
     /**
-     * Test password reset with invalid email.
+     * Test password reset with an address that has no account: the same answer as for one that has (OWN-2026-024 S0.25;
+     * this test used to require "No account found with this email address.", which told strangers who has an account).
      */
     public function test_password_reset_invalid_email(): void
     {
@@ -231,10 +233,12 @@ class AuthTest extends TestCase
             'email' => 'nonexistent@example.com',
         ]);
 
-        $response->assertStatus(422)
-                ->assertJsonPath('error.code', 'E422.VALIDATION')
-                ->assertJsonPath('error.message', 'No account found with this email address.')
-                ->assertJsonPath('error.details.validation.email.0', 'No account found with this email address.');
+        $response->assertStatus(200)
+                ->assertExactJson([
+                    'message' => 'Password reset link has been sent to your email.',
+                    'status' => 'success',
+                ]);
+        $this->assertDatabaseCount('password_reset_tokens', 0);
     }
 
     private function grantPermissionToUser(User $user, string $permissionCode): void

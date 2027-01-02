@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\SiteTime;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -108,7 +109,7 @@ class ProjectMilestone extends Model
         // GAP-117 O-1: live — pending (or a legacy stored "overdue") with the target day before today.
         return $query->whereIn('status', [self::STATUS_PENDING, self::STATUS_OVERDUE])
             ->whereNotNull('target_date')
-            ->whereDate('target_date', '<', now()->toDateString());
+            ->whereDate('target_date', '<', SiteTime::today()->toDateString());
     }
 
     public function scopeByProject($query, string $projectId)
@@ -147,7 +148,7 @@ class ProjectMilestone extends Model
 
         $this->update([
             'status' => self::STATUS_COMPLETED,
-            'completed_date' => now()->toDateString(),
+            'completed_date' => SiteTime::today()->toDateString(),
         ]);
 
         // Audit logging disabled for testing
@@ -183,7 +184,7 @@ class ProjectMilestone extends Model
         // GAP-117 O-1: pending (or a legacy stored "overdue") and the target day is before today.
         return $this->target_date !== null
             && in_array($this->status, [self::STATUS_PENDING, self::STATUS_OVERDUE], true)
-            && $this->target_date->copy()->startOfDay()->lt(now()->startOfDay());
+            && $this->target_date->copy()->startOfDay()->lt(SiteTime::today());
     }
 
     /**
@@ -195,7 +196,7 @@ class ProjectMilestone extends Model
             return null;
         }
 
-        return now()->diffInDays($this->target_date, false);
+        return SiteTime::wallClock()->diffInDays($this->target_date, false);
     }
 
     /**
@@ -217,7 +218,7 @@ class ProjectMilestone extends Model
         }
 
         $totalDays = $projectStart->diffInDays($this->target_date);
-        $elapsedDays = $projectStart->diffInDays(now());
+        $elapsedDays = $projectStart->diffInDays(SiteTime::wallClock());
 
         if ($totalDays <= 0) {
             return 100.0;

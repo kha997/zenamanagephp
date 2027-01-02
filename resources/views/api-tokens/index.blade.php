@@ -45,8 +45,8 @@
                 @foreach ($tokens as $token)
                     <tr>
                         <td class="font-semibold text-slate-900">{{ $token->name }}</td>
-                        <td class="text-sm text-slate-600">{{ optional($token->last_used_at)->format('d/m/Y H:i') ?? 'Chưa dùng' }}</td>
-                        <td class="text-sm text-slate-600">{{ optional($token->created_at)->format('d/m/Y H:i') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($token->last_used_at, 'd/m/Y H:i') ?? 'Chưa dùng' }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($token->created_at, 'd/m/Y H:i') }}</td>
                         <td>
                             <form method="POST" action="{{ route('operator.api-tokens.destroy', $token->id) }}"
                                   onsubmit="return confirm('Thu hồi token này? Các tích hợp đang dùng sẽ mất truy cập.');">

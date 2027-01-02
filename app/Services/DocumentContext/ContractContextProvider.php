@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\DocumentContext;
 
 use App\Models\Contract;
+use App\Support\SiteTime;
 use App\Support\VietnameseMoneyWords;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -79,7 +80,7 @@ class ContractContextProvider implements DocumentContextProvider
             'project_name' => (string) ($project->name ?? ''),
             'project_code' => (string) ($project->code ?? ''),
             'tenant_name' => (string) (optional(Auth::user())->tenant->name ?? ''),
-            'today' => now()->format('d/m/Y'),
+            'today' => SiteTime::format(now(), 'd/m/Y'),
             'boq_table_html' => $this->renderBoqTable($boqLineItems),
         ];
     }
@@ -103,7 +104,7 @@ class ContractContextProvider implements DocumentContextProvider
             'project_name' => 'Golden Palace',
             'project_code' => 'GP-2024',
             'tenant_name' => 'Công ty Xây dựng Zena',
-            'today' => now()->format('d/m/Y'),
+            'today' => SiteTime::format(now(), 'd/m/Y'),
             'boq_table_html' => $this->sampleBoqTable(),
         ];
     }

@@ -2381,20 +2381,21 @@ function projectsPage() {
 
             // Date range filter
             if (this.filters.dateRange) {
-                const now = new Date();
+                // The day at the site, some days from now.
+                const siteDay = days => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
                 filtered = filtered.filter(project => {
                     if (!project.due_date) return false;
-                    const dueDate = new Date(project.due_date);
+                    const dueDate = String(project.due_date).slice(0, 10);
                     
                     switch (this.filters.dateRange) {
                         case 'due_7':
-                            return dueDate <= new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                            return dueDate <= siteDay(7);
                         case 'due_30':
-                            return dueDate <= new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+                            return dueDate <= siteDay(30);
                         case 'due_90':
-                            return dueDate <= new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+                            return dueDate <= siteDay(90);
                         case 'overdue':
-                            return dueDate < now;
+                            return this.isOverdue(project.due_date);
                         default:
                             return true;
                     }
@@ -2857,7 +2858,7 @@ function projectsPage() {
 
         isOverdue(dueDate) {
             if (!dueDate) return false;
-            return new Date(dueDate) < new Date();
+            return String(dueDate).slice(0, 10) < new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); // from the day after, at the site
         },
 
         getProjectPriority(project) {

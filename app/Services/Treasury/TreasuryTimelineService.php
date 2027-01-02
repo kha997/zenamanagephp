@@ -13,6 +13,7 @@ use App\Models\Treasury\TreasuryFinancialParty;
 use App\Models\Treasury\TreasuryPaymentRoute as Route;
 use App\Models\Treasury\TreasuryPaymentRouteLeg as Leg;
 use App\Models\Treasury\TreasuryWallet;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 
 /**
@@ -90,7 +91,8 @@ class TreasuryTimelineService
 
         $advances = Advance::query()->where('tenant_id', (string) $project->tenant_id)->where('project_id', (string) $project->id)->get()->keyBy('id');
         $settlements = Settlement::query()->whereIn('advance_id', $advances->keys()->all())->where('settlement_type', Settlement::SETTLEMENT_TYPE_APPROVED_EXPENSE)
-            ->where('created_at', '>=', $start)->where('created_at', '<=', $end)->get();
+            ->where('created_at', '>=', $start->copy()->shiftTimezone(SiteTime::ZONE)->utc())
+            ->where('created_at', '<=', $end->copy()->shiftTimezone(SiteTime::ZONE)->utc())->get(); // the month at the site
         foreach ($settlements as $settlement) {
             $advance = $advances[(string) data_get($settlement, 'advance_id')] ?? null;
             $apply = data_get($settlement, 'direction') === Settlement::DIRECTION_APPLY;
@@ -98,7 +100,7 @@ class TreasuryTimelineService
                 . ($apply ? ' bằng chi phí' : '');
             $at = Carbon::parse((string) data_get($settlement, 'created_at'));
             $events[] = $this->event(
-                $at->copy()->startOfDay(),
+                Carbon::parse((string) SiteTime::format($at, 'Y-m-d')),
                 $at->toIso8601String(),
                 'settlement',
                 $sentence,

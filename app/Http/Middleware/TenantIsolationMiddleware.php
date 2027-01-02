@@ -51,7 +51,9 @@ class TenantIsolationMiddleware
             );
         }
 
-        if ($headerTenantId !== '' && $userTenantId !== '' && $headerTenantId !== $userTenantId) {
+        // OWN-2026-024 BLK-2 closure (TNT-HDR-1): the header may only confirm the user's own company. A user without a company
+        // used to be placed in whatever company the header named (and then read that company's projects and exports).
+        if ($headerTenantId !== '' && $headerTenantId !== $userTenantId) {
             $context = [
                 'route' => $request->route()?->getName(),
                 'header_tenant' => $headerTenantId,

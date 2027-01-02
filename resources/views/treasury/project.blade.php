@@ -556,7 +556,7 @@
                                     <summary class="operator-button operator-button-inline">Đảo</summary>
                                     <form method="POST" action="{{ route('operator.treasury.projects.documents.reverse', [$project->id, $doc->id]) }}" class="mt-2 space-y-2">
                                         @csrf
-                                        <input type="date" name="transaction_date" class="operator-input" value="{{ now()->toDateString() }}" required>
+                                        <input type="date" name="transaction_date" class="operator-input" value="{{ \App\Support\SiteTime::today()->toDateString() }}" required>
                                         <input type="text" name="description" class="operator-input" placeholder="Lý do đảo" required>
                                         <button type="submit" class="operator-button operator-button-primary">Xác nhận đảo</button>
                                     </form>

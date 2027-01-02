@@ -11,6 +11,8 @@ use App\Models\Notification;
 use App\Models\Project;
 use App\Models\Submittal;
 use App\Models\SubmittalRevision;
+use App\Models\User;
+use App\Support\DashboardProjectScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -127,11 +129,12 @@ class SubmittalLifecycleService
         $fresh = $submittal->fresh();
 
         if ($isResubmit) {
-            $this->notifyLastRejector($fresh);
+            $this->notifyLastRejector($fresh, $context['actor_user_id'] ?? null);
         } else {
             $this->notify(
                 $fresh,
-                fn () => Project::query()->whereKey($fresh->project_id)->value('pm_id'),
+                // OWN-2026-024 S0.43: the project's PM as before, and whoever can decide; the PM role may not approve.
+                fn () => [Project::query()->whereKey($fresh->project_id)->value('pm_id'), ...$this->deciderIds($fresh, 'submittal.approve')],
                 'submittal_submitted',
                 'Submittal chờ duyệt: ',
                 $context['actor_user_id'] ?? null
@@ -244,7 +247,7 @@ class SubmittalLifecycleService
 
         $this->notify(
             $fresh,
-            fn () => $fresh->submitted_by,
+            fn () => [$fresh->submitted_by],
             $decision === 'approved' ? 'submittal_approved' : 'submittal_rejected',
             $decision === 'approved' ? 'Submittal đã được duyệt: ' : 'Submittal bị từ chối: ',
             $context['actor_user_id'] ?? null
@@ -298,52 +301,111 @@ class SubmittalLifecycleService
         return $submittal->fresh();
     }
 
-    private function notifyLastRejector(Submittal $submittal): void
+    private function notifyLastRejector(Submittal $submittal, ?string $actorUserId): void
     {
         $this->notify(
             $submittal,
-            fn () => SubmittalRevision::query()
-                ->where('submittal_id', $submittal->id)
-                ->where('decision', 'rejected')
-                ->orderByDesc('revision_no')
-                ->value('decided_by'),
+            function () use ($submittal, $actorUserId): array {
+                $rejector = SubmittalRevision::query()
+                    ->where('submittal_id', $submittal->id)
+                    ->where('decision', 'rejected')
+                    ->orderByDesc('revision_no')
+                    ->value('decided_by');
+
+                // Whoever rejected it last, also when that person sends it again; if that person can no longer reject,
+                // everybody who can approve except the sender.
+                $rejectors = array_map(strtolower(...), $this->deciderIds($submittal, 'submittal.reject'));
+
+                return in_array(strtolower((string) $rejector), $rejectors, true)
+                    ? [$rejector]
+                    : self::without($this->deciderIds($submittal, 'submittal.approve'), $actorUserId);
+            },
             'submittal_resubmitted',
             'Submittal đã được nộp lại: '
         );
     }
 
     /**
-     * Runs after the workflow transaction has committed: resolving the recipient and creating the
-     * notification are both best-effort, a failure is logged and never fails the transition.
+     * The people who can take this decision (submittal.approve or submittal.reject) on the submittal: active, of the company,
+     * holding the permission and seeing the project (the rules of SubmittalPolicy and VisibleRecordScope).
      *
-     * @param callable(): mixed $resolveRecipient
+     * @return list<string>
+     */
+    private function deciderIds(Submittal $submittal, string $permission): array
+    {
+        return User::query()
+            ->where('tenant_id', (string) $submittal->tenant_id)
+            ->where('is_active', true)
+            ->whereHas('roles.permissions', static fn ($query) => $query->where('name', $permission))
+            ->get()
+            ->filter(static fn (User $user): bool => $user->hasPermission($permission)
+                && DashboardProjectScope::allows($user, (string) $submittal->project_id))
+            ->map(static fn (User $user): string => (string) $user->id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The ids without $excluded and without empty ones, each person once; ids are compared as MySQL does, whatever their case.
+     *
+     * @param array<int, mixed> $ids
+     * @return list<string>
+     */
+    private static function without(array $ids, mixed $excluded): array
+    {
+        $kept = [];
+        foreach ($ids as $id) {
+            $kept[strtolower((string) $id)] ??= (string) $id;
+        }
+        unset($kept[''], $kept[strtolower((string) $excluded)]);
+
+        return array_values($kept);
+    }
+
+    /**
+     * Runs after the workflow transaction has committed: resolving the recipients and creating the notices are both
+     * best-effort, a failure is logged and never fails the transition, nor keeps the other people from being told. Each
+     * person gets one notice, and $actorUserId, when given, gets none.
+     *
+     * @param callable(): array<int, mixed> $resolveRecipients
      */
     private function notify(
         Submittal $submittal,
-        callable $resolveRecipient,
+        callable $resolveRecipients,
         string $type,
         string $titlePrefix,
         ?string $actorUserId = null
     ): void {
         try {
-            $recipientId = $resolveRecipient();
-            if (!$recipientId || (string) $recipientId === (string) $actorUserId) {
-                return;
-            }
-
-            Notification::query()->create([
-                'tenant_id' => (string) $submittal->tenant_id,
-                'user_id' => (string) $recipientId,
-                'type' => $type,
-                'title' => $titlePrefix . $submittal->submittal_number,
-                'body' => $submittal->title,
-                'project_id' => $submittal->project_id,
-            ]);
+            $recipientIds = self::without($resolveRecipients(), $actorUserId);
         } catch (\Throwable $e) {
-            Log::error('submittal.notification_failed', [
-                'submittal_id' => $submittal->id,
-                'error' => $e->getMessage(),
-            ]);
+            $this->logNoticeFailure($submittal, $e);
+
+            return;
         }
+
+        foreach ($recipientIds as $recipientId) {
+            try {
+                Notification::query()->create([
+                    'tenant_id' => (string) $submittal->tenant_id,
+                    'user_id' => $recipientId,
+                    'type' => $type,
+                    'title' => $titlePrefix . $submittal->submittal_number,
+                    'body' => $submittal->title,
+                    'link_url' => ($recipient = User::query()->find($recipientId)) instanceof User ? SiteWorkNotices::linkFor($recipient, $submittal) : null,
+                    'project_id' => $submittal->project_id,
+                ]);
+            } catch (\Throwable $e) {
+                $this->logNoticeFailure($submittal, $e);
+            }
+        }
+    }
+
+    private function logNoticeFailure(Submittal $submittal, \Throwable $e): void
+    {
+        Log::error('submittal.notification_failed', [
+            'submittal_id' => $submittal->id,
+            'error' => $e->getMessage(),
+        ]);
     }
 }

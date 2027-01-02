@@ -43,7 +43,7 @@ class OperatorMobileLayoutTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow('2026-11-10 09:00:00');
+        Carbon::setTestNow(Carbon::parse('2026-11-10 09:00:00', 'Asia/Ho_Chi_Minh')->utc()); // the clock at the site (S0.35)
         $this->tenant = Tenant::factory()->create();
         $this->worker = $this->createTenantUser($this->tenant, ['name' => 'Nguyễn Văn Kỹ Sư'], ['mobile_worker'], ['task.view']);
         $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Quận 7']);

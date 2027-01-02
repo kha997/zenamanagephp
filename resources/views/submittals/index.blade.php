@@ -8,7 +8,9 @@
         title="Submittals"
         description="Trình, xét duyệt hồ sơ shop drawing, mẫu vật liệu, tài liệu sản phẩm."
     >
-        <x-ui.button-link :href="route('operator.submittals.create')">Tạo submittal</x-ui.button-link>
+        @if (auth()->user()?->hasPermission('submittal.create'))
+            <x-ui.button-link :href="route('operator.submittals.create')">Tạo submittal</x-ui.button-link>
+        @endif
     </x-ui.page-header>
 
     <x-ui.card>
@@ -39,7 +41,9 @@
                 title="Chưa có submittal"
                 description="Tạo submittal đầu tiên để bắt đầu luồng trình duyệt hồ sơ."
             >
-                <x-ui.button-link :href="route('operator.submittals.create')">Tạo submittal</x-ui.button-link>
+                @if (auth()->user()?->hasPermission('submittal.create'))
+                    <x-ui.button-link :href="route('operator.submittals.create')">Tạo submittal</x-ui.button-link>
+                @endif
             </x-ui.empty-state>
         @else
             <x-ui.data-table :headers="['Số hồ sơ', 'Tiêu đề', 'Dự án', 'Loại', 'Trạng thái', 'Hạn duyệt', 'Thao tác']">

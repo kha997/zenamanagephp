@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -22,6 +23,7 @@ use Tests\Traits\TenantUserFactoryTrait;
  */
 class ProjectMilestonePageTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -47,6 +49,7 @@ class ProjectMilestonePageTest extends TestCase
             'tenant_id' => (string) $this->tenant->id, 'name' => 'Nhà phố Quận 7', 'status' => 'active',
             'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'pm_id' => (string) $this->pm->id,
         ]);
+        $this->joinProject($this->project, $this->viewer, $this->editor);
     }
 
     protected function tearDown(): void

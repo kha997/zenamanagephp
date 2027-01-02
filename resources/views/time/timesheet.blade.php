@@ -167,7 +167,7 @@
                     @foreach ($categories as $key => $label)<option value="{{ $key }}" @selected(old('category') === $key)>{{ $label }}</option>@endforeach
                 </select>
             </label>
-            <label class="text-sm">Ngày <input type="date" name="work_date" required class="operator-input mt-1" value="{{ old('work_date', now()->toDateString()) }}"></label>
+            <label class="text-sm">Ngày <input type="date" name="work_date" required class="operator-input mt-1" value="{{ old('work_date', \App\Support\SiteTime::wallClock()->toDateString()) }}"></label>
             <label class="text-sm">Từ <input type="time" name="start_time" class="operator-input mt-1" value="{{ old('start_time') }}"></label>
             <label class="text-sm">Đến <input type="time" name="end_time" class="operator-input mt-1" value="{{ old('end_time') }}"></label>
             <label class="text-sm">hoặc số phút <input type="number" name="minutes" min="1" max="1440" class="operator-input mt-1" value="{{ old('minutes') }}"></label>

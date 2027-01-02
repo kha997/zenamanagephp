@@ -52,7 +52,10 @@ traced batches below have been removed. See
 `docs/change-proposals/2026-07-13-dead-project-model-files-removal.md`
 (status: EXECUTED) for the full list and evidence.
 
-## `Src\CoreProject\Models\Project` (compatibility/debt — 54 files, NOT to be migrated without a future slice)
+## `Src\CoreProject\Models\Project` (compatibility/debt — 53 files, NOT to be migrated without a future slice)
+
+> 2026-11-30 (OWN-2026-024 CMP-1): `src/CoreProject/Services/ComponentService.php` no longer references this class (project
+> ownership is checked through `App\Support\ComponentTenantBoundary`), so it was removed from this list and from the allowlist.
 
 Reachability verdicts below are limited to files investigated during the
 2026-07-12 brainstorm/spec/plan cycle. **Every file marked "Not yet traced"
@@ -71,7 +74,6 @@ design spec's revision note).
 - `src/CoreProject/Services/ConditionalTagService.php` — used directly by the live `WorkTemplateController`, and constructor-injected into `WorkTemplateApplicationService`
 - `src/CoreProject/Services/TaskService.php` — constructor-injected into `WorkTemplateApplicationService` (same-namespace type-hint)
 - `src/CoreProject/Services/BaselineService.php` — constructor-injected into `BaselineController`, itself routed both via `src/CoreProject/routes/api.php` and directly in `routes/api.php`
-- `src/CoreProject/Services/ComponentService.php` — instantiated inline (`new ComponentService()`) inside the live `ComponentController`
 - `src/CoreProject/Listeners/ProjectCalculationListener.php` — registered in `src/Foundation/Providers/EventBusServiceProvider.php` (listed in `config/app.php`), maps `Src\CoreProject\Events\ComponentProgressUpdated`/`ComponentCostUpdated` → this listener; both events are dispatched by the live `App\Models\Component`
 
 ### Traced, confirmed DEAD as of 2026-07-12 (still not touched in this slice — future slice must re-verify before acting, since reachability can change)

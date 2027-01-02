@@ -31,7 +31,7 @@
                 <x-ui.card title="Lần nộp #{{ $submittal->current_revision_no }} bị từ chối">
                     <div class="space-y-3">
                         <x-ui.field-value label="Người từ chối" :value="$submittal->rejectedBy?->name" />
-                        <x-ui.field-value label="Thời gian" :value="optional($submittal->rejected_at)->format('d/m/Y H:i')" />
+                        <x-ui.field-value label="Thời gian" :value="\App\Support\SiteTime::format($submittal->rejected_at, 'd/m/Y H:i')" />
                         <div class="whitespace-pre-line text-slate-800">{{ $submittal->rejection_reason }}</div>
                         @if ($submittal->rejection_comments)
                             <div class="whitespace-pre-line text-sm text-slate-600">{{ $submittal->rejection_comments }}</div>
@@ -124,7 +124,7 @@
                 @endif
             @endcan
 
-            @if (in_array($submittal->status, ['submitted', 'pending_review'], true))
+            @if (in_array($submittal->status, ['submitted', 'pending_review'], true) && auth()->user()?->canAny(['approve', 'reject'], $submittal))
                 <x-ui.card title="Xét duyệt">
                     @if ($errors->any())
                         <div class="operator-error-list">
@@ -174,11 +174,11 @@
                     <x-ui.field-value label="Nhà sản xuất" :value="$submittal->manufacturer" />
                     <x-ui.field-value label="Người trình" :value="$submittal->submittedBy?->name" />
                     <x-ui.field-value label="Hạn duyệt" :value="optional($submittal->due_date)->format('d/m/Y')" />
-                    <x-ui.field-value label="Ngày tạo" :value="optional($submittal->created_at)->format('d/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($submittal->created_at, 'd/m/Y H:i')" />
                 </div>
             </x-ui.card>
 
-            @if (in_array($submittal->status, ['draft', 'revising', 'rejected'], true))
+            @if (in_array($submittal->status, ['draft', 'revising', 'rejected'], true) && auth()->user()?->can('submit', $submittal))
             <x-ui.card title="Thao tác">
                 @can('submit', $submittal)
                     @if ($submittal->status === 'draft')

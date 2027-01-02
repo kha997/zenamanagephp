@@ -16,6 +16,7 @@ use Src\RBAC\Models\Permission;
 use Src\RBAC\Models\Role;
 use Src\RBAC\Services\RBACManager;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 
 /**
  * GAP-042 — RBAC production-fidelity acceptance matrix.
@@ -30,6 +31,7 @@ use Tests\TestCase;
  */
 class GAP042RbacProductionFidelityTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
 
     protected Tenant $tenantA;
@@ -476,6 +478,7 @@ class GAP042RbacProductionFidelityTest extends TestCase
         ]);
 
         // GET list
+        $this->joinProject($project, $this->userA);
         $this->app->make(AuthManager::class)->forgetGuards();
         $listResponse = $this->withHeaders($h)
             ->getJson("/api/v1/rbac/assignments/projects/{$project->id}/users");

@@ -10,7 +10,11 @@ use App\Models\Ncr;
 use App\Models\Notification;
 use App\Models\Task;
 use App\Models\TaskAssignment;
+use App\Models\TaskWatcher;
 use App\Services\ZenaAuditLogger;
+use App\Support\SiteTime;
+use App\Support\TaskCreationAuthority;
+use App\Support\TaskDependencyList;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -65,6 +69,18 @@ class TaskController extends BaseApiController
         return $query->first();
     }
 
+    /**
+     * OWN-2026-024 S0.27: the dependencies of a task as an eager load, without the ones the user may not see.
+     *
+     * @return array<string, \Closure>
+     */
+    private function visibleDependencies(): array
+    {
+        return ['dependencies' => static function (\Illuminate\Database\Eloquent\Relations\Relation $dependencies): void {
+            \App\Support\VisibleTaskScope::constrain($dependencies->getQuery(), 'tasks.id', Auth::user());
+        }];
+    }
+
     private function isInspectionNcrCapaTask(Task $task): bool
     {
         return in_array(self::CAPA_CONTEXT_TAG, (array) $task->tags, true);
@@ -83,7 +99,7 @@ class TaskController extends BaseApiController
     {
         $title = (string) ($task->title ?? $task->name ?? 'Overdue CAPA task');
         $dueDate = $task->end_date?->toDateString();
-        $linkUrl = route('api.zena.tasks.show', ['id' => (string) $task->id], false);
+        $linkUrl = route('app.tasks.show', ['task' => (string) $task->id], false);
 
         return Notification::create([
             'tenant_id' => (string) $task->tenant_id,
@@ -145,16 +161,7 @@ class TaskController extends BaseApiController
     private function emitTaskCreatedPipeline(Request $request, Task $task, string $actorUserId): void
     {
         try {
-            $this->auditLogger->log(
-                $request,
-                'zena.task.created',
-                'task',
-                (string) $task->id,
-                201,
-                $task->project_id ? (string) $task->project_id : null,
-                (string) $task->tenant_id,
-            );
-
+            // The `zena.task.created` audit row is written inside the creating transaction (TaskCreationAuthority::audit).
             $assigneeId = $task->assigned_to ? (string) $task->assigned_to : null;
             if ($assigneeId !== null) {
                 Notification::create([
@@ -162,12 +169,11 @@ class TaskController extends BaseApiController
                     'user_id' => $assigneeId,
                     'type' => 'task_assigned',
                     'priority' => Notification::PRIORITY_NORMAL,
-                    'title' => 'New task assigned to you',
-                    'body' => sprintf('You have been assigned task "%s".', (string) ($task->title ?? $task->name)),
+                    'title' => mb_substr('Bạn được giao việc: ' . ($task->title ?? $task->name), 0, 255),
                     'channel' => Notification::CHANNEL_INAPP,
                     'event_key' => 'zena.task.created',
                     'project_id' => $task->project_id ? (string) $task->project_id : null,
-                    'link_url' => route('api.zena.tasks.show', ['id' => (string) $task->id], false),
+                    'link_url' => route('app.tasks.show', ['task' => (string) $task->id], false),
                     'data' => [
                         'task_id' => (string) $task->id,
                         'assigned_by' => $actorUserId,
@@ -205,11 +211,21 @@ class TaskController extends BaseApiController
     public function index(Request $request, ?string $projectId = null): JsonResponse
     {
         try {
+            /** @var \App\Models\User|null $user */
             $user = Auth::user();
 
             if (!$user) {
                 return $this->error('Unauthorized', 401);
             }
+
+            $request->validate([
+                'assignee_id' => ['nullable', 'string'],
+                'watcher_id' => ['nullable', 'string'],
+                'search' => ['nullable', 'string', 'max:255'],
+                'overdue' => ['nullable', 'in:0,1,true,false'],
+                'due_soon' => ['nullable', 'in:0,1,true,false'],
+                'due_soon_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            ]);
 
             $query = Task::with([
                 'project:id,name,status',
@@ -222,6 +238,10 @@ class TaskController extends BaseApiController
             if ($user->tenant_id) {
                 $query->forTenant($user->tenant_id);
             }
+
+            // OWN-2026-024 S0.20: only the tasks the task page lists (VisibleTaskScope, S0.5 "Chọn W1"/"Chọn T1"); the Owner
+            // its whole company. Filters below only narrow these.
+            \App\Support\VisibleTaskScope::constrain($query, 'tasks.id', $user);
 
             // Apply filters
             $effectiveProjectId = $projectId ?: $request->input('project_id');
@@ -245,12 +265,12 @@ class TaskController extends BaseApiController
                 $query->byWatcher($request->input('watcher_id'));
             }
 
-            if ($request->filled('overdue')) {
+            if ($request->boolean('overdue')) {
                 $query->overdue();
             }
 
-            if ($request->filled('due_soon')) {
-                $query->dueSoon($request->input('due_soon_days', 3));
+            if ($request->boolean('due_soon')) {
+                $query->dueSoon((int) ($request->input('due_soon_days') ?? 3));
             }
 
             if ($request->filled('search')) {
@@ -263,6 +283,8 @@ class TaskController extends BaseApiController
                 ->paginate($perPage);
 
             return $this->zenaSuccessResponse($tasks, 'Tasks retrieved successfully');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $this->failResponse($e->errors(), 'Validation failed', 422);
         } catch (\Exception $e) {
             Log::error('Task index error: ' . $e->getMessage());
 
@@ -276,31 +298,73 @@ class TaskController extends BaseApiController
     public function store(Request $request): JsonResponse
     {
         try {
+            /** @var \App\Models\User|null $user */
             $user = Auth::user();
 
             if (!$user) {
                 return $this->error('Unauthorized', 401);
             }
 
+            // UAT-RECOVERY-04c: creation requires the canonical task.create permission on EVERY route that reaches this action
+            // (api/zena, app, v1 already gate on it; the parameterless-gate route api/tasks did not).
+            if (!$user->hasPermission('task.create')) {
+                return $this->error('Forbidden', 403);
+            }
+
             $request->validate([
-                'project_id' => ['required', 'string', 'exists:projects,id'],
+                // UAT-RECOVERY-04c: the project must belong to the caller's own tenant (was a global `exists`, which let a task be
+                // attached to — and revealed the existence of — another tenant's project).
+                'project_id' => ['required', 'string', \Illuminate\Validation\Rule::exists('projects', 'id')->where(fn ($q) => $q->where('tenant_id', $user->tenant_id))],
+            ]);
+
+            // O-17 Option B: decided BEFORE any other field is validated, so an actor without authority over this project
+            // learns nothing about the ids it references.
+            $project = \App\Models\Project::query()
+                ->where('tenant_id', (string) $user->tenant_id)
+                ->whereKey((string) $request->input('project_id'))
+                ->first();
+            if ($project === null) { // e.g. soft-deleted between the exists rule and this lookup; no transaction is open yet
+                return $this->failResponse(['project_id' => ['The selected project id is invalid.']], 'Validation failed', 422);
+            }
+            $denial = TaskCreationAuthority::denialReason($user, $project)
+                ?? TaskCreationAuthority::assignmentDenialReason($user, TaskCreationAuthority::namesAssignees($request->input('assignee_id')));
+            if ($denial !== null) {
+                TaskCreationAuthority::logDenial($user, $project, $denial, 'api.tasks.store');
+
+                return $this->error('Forbidden', 403);
+            }
+
+            $eligibleUser = function (string $attribute, mixed $value, \Closure $fail) use ($project): void {
+                if (!TaskCreationAuthority::eligibleAssignee($project, $value)) {
+                    $fail("The {$attribute} must be the project manager or an active participant of this project.");
+                }
+            };
+            $taskOfProject = function (string $attribute, mixed $value, \Closure $fail) use ($project): void {
+                if (!TaskCreationAuthority::taskOfProject($project, $value)) {
+                    $fail("The {$attribute} must be a task of the same project.");
+                }
+            };
+
+            $request->validate([
+                'project_id' => ['required', 'string'],
                 'name' => ['required', 'string', 'max:255'],
                 'title' => ['nullable', 'string', 'max:255'],
                 'description' => ['nullable', 'string', 'max:2000'],
                 'status' => ['sometimes', Rule::in(Task::VALID_STATUSES)],
                 'priority' => ['sometimes', Rule::in(Task::VALID_PRIORITIES)],
-                'assignee_id' => ['nullable', 'string', 'exists:users,id'],
+                // O-17d / Gate 5: references are tenant- AND project-checked (were global `exists`).
+                'assignee_id' => ['nullable', 'string', $eligibleUser],
                 'start_date' => ['nullable', 'date'],
                 'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
                 'estimated_hours' => ['nullable', 'numeric', 'min:0'],
                 'actual_hours' => ['nullable', 'numeric', 'min:0'],
-                'spent_hours' => ['nullable', 'numeric', 'min:0'],
-                'parent_id' => ['nullable', 'string', 'exists:tasks,id'],
-                'order' => ['nullable', 'integer', 'min:0'],
+                'spent_hours' => ['nullable', 'numeric', 'min:0', 'max:999999.99'], // what the column holds
+                'parent_id' => ['nullable', 'string', $taskOfProject],
+                'order' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
                 'dependencies' => ['nullable', 'array'],
-                'dependencies.*' => ['string', 'exists:tasks,id'],
+                'dependencies.*' => ['string', $taskOfProject],
                 'watchers' => ['nullable', 'array'],
-                'watchers.*' => ['string', 'exists:users,id'],
+                'watchers.*' => ['string', $eligibleUser],
                 'tags' => ['nullable', 'array'],
                 'tags.*' => ['string', 'max:50'],
                 'is_hidden' => ['nullable', 'boolean'],
@@ -326,11 +390,13 @@ class TaskController extends BaseApiController
                 }
             }
 
+            $parentId = TaskDependencyList::stored(array_filter([$request->input('parent_id')]))[0] ?? null;
+
             // Check for circular dependency
             $dependencies = $request->input('dependencies', []);
             if (!empty($dependencies)) {
                 foreach ($dependencies as $depId) {
-                    if ($depId === $request->input('parent_id')) {
+                    if ($parentId !== null && strcasecmp($depId, $parentId) === 0) {
                         return $this->error('Task cannot depend on its parent task', 400);
                     }
                 }
@@ -338,7 +404,9 @@ class TaskController extends BaseApiController
 
             DB::beginTransaction();
 
-            $task = Task::create([
+            // OWN-2026-024 S0.61: create() dropped the parent, the order, the spent hours and updated_by without a word. They are no
+            // mass-assignable attributes, so that no edit can change a parent the user may not see; here each value is checked above.
+            $task = (new Task())->forceFill([
                 'tenant_id' => $user->tenant_id,
                 'project_id' => $request->input('project_id'),
                 'name' => $request->input('name'),
@@ -352,28 +420,35 @@ class TaskController extends BaseApiController
                 'estimated_hours' => $request->input('estimated_hours'),
                 'actual_hours' => $request->input('actual_hours'),
                 'spent_hours' => $request->input('spent_hours'),
-                'parent_id' => $request->input('parent_id'),
-                'order' => $request->input('order', 0),
+                'parent_id' => $parentId,
+                'order' => (int) $request->input('order', 0),
                 'dependencies_json' => $dependencies,
                 'watchers' => $request->input('watchers', []),
                 'tags' => $request->input('tags', []),
-                'is_hidden' => $request->input('is_hidden', false),
-                'visibility' => $request->input('visibility', 'team'),
-                'client_approved' => $request->input('client_approved', false),
+                'is_hidden' => $request->input('is_hidden') ?? false, // S0.62: sent empty is as not sent
+                'visibility' => $request->input('visibility') ?? 'team',
+                'client_approved' => $request->input('client_approved') ?? false,
                 'ncr_id' => $request->input('ncr_id'),
                 'created_by' => $user->id,
                 'updated_by' => $user->id,
             ]);
+            $task->save();
 
             // Add watchers if provided
             if ($request->filled('watchers')) {
-                $task->watchers()->sync($request->input('watchers'));
+                // Rows are written through the model: the relation would leave out the id the table requires.
+                foreach (array_unique($request->input('watchers')) as $watcherId) {
+                    TaskWatcher::query()->create(['task_id' => (string) $task->id, 'user_id' => $watcherId]);
+                }
             }
 
             // Add dependencies if provided
             if ($request->filled('dependencies')) {
-                $task->dependencies()->sync($request->input('dependencies'));
+                $task->dependencies()->syncWithPivotValues($request->input('dependencies'), ['tenant_id' => (string) $task->tenant_id]);
             }
+
+            // O-17 Gate 6: the creation audit row is part of the same transaction (was best-effort after commit).
+            TaskCreationAuthority::audit($user, $task, 'api.tasks.store');
 
             DB::commit();
 
@@ -410,12 +485,13 @@ class TaskController extends BaseApiController
             return $this->error('Tenant context missing', 400);
         }
 
-        $task = Task::with(['project', 'component', 'assignments.user', 'dependencies'])
+        $task = Task::with(['project', 'component', 'assignments.user', ...$this->visibleDependencies()])
             ->where('tenant_id', $tenantId)
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.20: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
@@ -437,7 +513,8 @@ class TaskController extends BaseApiController
 
         $task = $this->taskForTenant($request, $id, ['assignee:id,name,email']);
 
-        if (!$task) {
+        // OWN-2026-024 S0.21: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
@@ -455,7 +532,7 @@ class TaskController extends BaseApiController
             ]);
         }
 
-        if ($task->end_date === null || !$task->end_date->isPast()) {
+        if (!SiteTime::isPastDue($task->end_date)) {
             return $this->error('Task is not overdue for escalation', 422, [
                 'task_id' => (string) $task->id,
                 'overdue_basis' => 'end_date',
@@ -515,6 +592,7 @@ class TaskController extends BaseApiController
      */
     public function update(Request $request, string $id): JsonResponse
     {
+        /** @var \App\Models\User|null $user */
         $user = Auth::user();
 
         if (!$user) {
@@ -531,8 +609,14 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.21: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
+        }
+
+        // UAT-RECOVERY-04 (S4): object-level authorization (assignee / project PM / full task authority).
+        if (!$user->can('update', $task)) {
+            return $this->error('Forbidden', 403);
         }
 
         $validator = Validator::make($request->all(), [
@@ -547,7 +631,8 @@ class TaskController extends BaseApiController
             'estimated_hours' => 'nullable|numeric|min:0',
             'actual_hours' => 'nullable|numeric|min:0',
             'dependencies' => 'nullable|array',
-            'dependencies.*' => 'exists:tasks,id',
+            // OWN-2026-024 S0.21: a dependency the user may not see fails this rule exactly like a missing one.
+            'dependencies.*' => ['bail', 'string', \App\Support\VisibleTaskScope::existsRule($user)],
         ]);
 
         if ($validator->fails()) {
@@ -559,26 +644,29 @@ class TaskController extends BaseApiController
                 'name', 'description', 'status', 'priority', 'start_date', 'end_date',
                 'progress_percent', 'estimated_hours', 'actual_hours', 'dependencies',
             ]);
-            $requestedDependencies = $updateData['dependencies'] ?? null;
-
-            // Check for circular dependency if updating dependencies
-            if (is_array($requestedDependencies)) {
-                foreach ($requestedDependencies as $depId) {
-                    if ($depId === $id) {
-                        return $this->error('Task cannot depend on itself', 400);
-                    }
-                    if ($this->wouldCreateCircularDependency($id, $depId, $task->project_id)) {
-                        return $this->error('Updating dependencies would create a circular dependency', 400);
-                    }
+            $waitsFor = null;
+            if (array_key_exists('dependencies', $updateData)) {
+                $waitsFor = TaskDependencyList::stored($updateData['dependencies'] ?? []);
+                unset($updateData['dependencies']);
+                if (in_array((string) $task->id, $waitsFor, true)) {
+                    return $this->error('Task cannot depend on itself', 400);
+                }
+                // OWN-2026-024 S0.62: as at creation. A hidden parent is not told: its id already failed like a missing one.
+                if (in_array((string) $task->getAttribute('parent_id'), $waitsFor, true)) {
+                    return $this->error('Task cannot depend on its parent task', 400);
+                }
+                if (TaskDependencyList::closesLoop($user, (string) $task->id, $waitsFor)) {
+                    return $this->error('Updating dependencies would create a circular dependency', 400);
                 }
             }
 
-            if (array_key_exists('dependencies', $updateData)) {
-                $updateData['dependencies_json'] = $updateData['dependencies'];
-                unset($updateData['dependencies']);
-            }
-
-            $task->update($updateData);
+            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.update', static function () use ($task, $updateData, $user, $waitsFor): void {
+                if ($waitsFor !== null) {
+                    $updateData['dependencies_json'] = TaskDependencyList::withUnseen($user, (string) $task->id, $waitsFor);
+                    $task->dependencies()->syncWithPivotValues($updateData['dependencies_json'], ['tenant_id' => (string) $task->tenant_id]);
+                }
+                $task->update($updateData);
+            });
 
             return $this->zenaSuccessResponse(
                 $task->load(['project', 'component', 'assignments.user']),
@@ -594,6 +682,7 @@ class TaskController extends BaseApiController
      */
     public function destroy(Request $request, string $id): JsonResponse
     {
+        /** @var \App\Models\User|null $user */
         $user = Auth::user();
 
         if (!$user) {
@@ -610,12 +699,17 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.12: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
+        if (!$user->can('delete', $task)) {
+            return $this->error('Forbidden', 403);
+        }
+
         try {
-            $task->delete();
+            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.destroy', static fn (): ?bool => $task->delete());
 
             return $this->zenaSuccessResponse(null, 'Task deleted successfully');
         } catch (\Exception $e) {
@@ -628,6 +722,7 @@ class TaskController extends BaseApiController
      */
     public function updateStatus(Request $request, string $id): JsonResponse
     {
+        /** @var \App\Models\User|null $user */
         $user = Auth::user();
 
         if (!$user) {
@@ -652,12 +747,17 @@ class TaskController extends BaseApiController
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.21: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
+        if (!$user->can('update', $task)) {
+            return $this->error('Forbidden', 403);
+        }
+
         try {
-            $task->update(['status' => $request->input('status')]);
+            \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.status', static fn (): bool => $task->update(['status' => $request->input('status')]));
 
             return $this->zenaSuccessResponse(
                 $task->load(['project', 'component', 'assignments.user']),
@@ -684,12 +784,13 @@ class TaskController extends BaseApiController
             return $this->error('Tenant context missing', 400);
         }
 
-        $task = Task::with(['dependencies'])
+        $task = Task::with($this->visibleDependencies())
             ->where('tenant_id', $tenantId)
             ->whereKey($id)
             ->first();
 
-        if (!$task) {
+        // OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->error('Task not found', 404);
         }
 
@@ -702,6 +803,7 @@ class TaskController extends BaseApiController
     public function assignUser(Request $request, string $id): JsonResponse
     {
         try {
+            /** @var \App\Models\User|null $user */
             $user = Auth::user();
 
             if (!$user) {
@@ -727,6 +829,11 @@ class TaskController extends BaseApiController
 
             if (!$task) {
                 return $this->error('Task not found', 404);
+            }
+
+            // UAT-RECOVERY-04b (O-13): same object-level boundary as every other task mutation.
+            if (!$user->can('assign', $task)) {
+                return $this->error('Forbidden', 403);
             }
 
             // Check if user is already assigned
@@ -1011,6 +1118,7 @@ class TaskController extends BaseApiController
     public function statistics(Request $request): JsonResponse
     {
         try {
+            /** @var \App\Models\User|null $user */
             $user = Auth::user();
 
             if (!$user) {
@@ -1063,6 +1171,7 @@ class TaskController extends BaseApiController
     public function addDependency(Request $request, string $id): JsonResponse
     {
         try {
+            /** @var \App\Models\User|null $user */
             $user = Auth::user();
 
             if (!$user) {
@@ -1074,16 +1183,24 @@ class TaskController extends BaseApiController
                 return $this->error('Tenant context missing', 400);
             }
 
-            $request->validate([
-                'dependency_id' => ['required', 'string', 'exists:tasks,id'],
-            ]);
-
             $task = Task::query()
                 ->where('tenant_id', $tenantId)
                 ->whereKey($id)
                 ->first();
-            if (!$task) {
+            // OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            // Checked before the body, so another company's task stays 404 whatever the body names.
+            if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
                 return $this->error('Task not found', 404);
+            }
+
+            $request->validate([
+                // OWN-2026-024 S0.16: a dependency the user may not see fails this rule exactly like a missing one.
+                'dependency_id' => ['required', 'string', \App\Support\VisibleTaskScope::existsRule($user)],
+            ]);
+
+            // UAT-RECOVERY-04b (O-13): same object-level boundary as every other task mutation.
+            if (!$user->can('update', $task)) {
+                return $this->error('Forbidden', 403);
             }
             $dependencyId = $request->input('dependency_id');
 
@@ -1099,17 +1216,19 @@ class TaskController extends BaseApiController
             if ($dependencyId === $id) {
                 return $this->error('Task cannot depend on itself', 400);
             }
+            // OWN-2026-024 S0.62: as at creation.
+            if ((string) $dependencyTask->id === (string) $task->getAttribute('parent_id')) {
+                return $this->error('Task cannot depend on its parent task', 400);
+            }
 
             // Check for circular dependency
             if ($task->hasCircularDependency($dependencyId)) {
                 return $this->error('Circular dependency detected', 400);
             }
 
-            if ($task->addDependency($dependencyId)) {
-                $task->update(['updated_by' => $user->id]);
-
+            if (\App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.dependency.add', static fn (): bool => $task->addDependency($dependencyId) && $task->update(['updated_by' => $user->id]))) {
                 return $this->zenaSuccessResponse(
-                    $task->load(['dependencies']),
+                    $task->load($this->visibleDependencies()),
                     'Dependency added successfully'
                 );
             } else {
@@ -1130,6 +1249,7 @@ class TaskController extends BaseApiController
     public function removeDependency(Request $request, string $id): JsonResponse
     {
         try {
+            /** @var \App\Models\User|null $user */
             $user = Auth::user();
 
             if (!$user) {
@@ -1141,16 +1261,24 @@ class TaskController extends BaseApiController
                 return $this->error('Tenant context missing', 400);
             }
 
-            $request->validate([
-                'dependency_id' => ['required', 'string', 'exists:tasks,id'],
-            ]);
-
             $task = Task::query()
                 ->where('tenant_id', $tenantId)
                 ->whereKey($id)
                 ->first();
-            if (!$task) {
+            // OWN-2026-024 S0.13: a task the user may not see is answered exactly like a missing one (VisibleTaskScope).
+            // S0.27: checked before the body, as in addDependency.
+            if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
                 return $this->error('Task not found', 404);
+            }
+
+            $request->validate([
+                // OWN-2026-024 S0.27: a dependency the user may not see fails this rule exactly like a missing one.
+                'dependency_id' => ['required', 'string', \App\Support\VisibleTaskScope::existsRule($user)],
+            ]);
+
+            // UAT-RECOVERY-04b (O-13): same object-level boundary as every other task mutation.
+            if (!$user->can('update', $task)) {
+                return $this->error('Forbidden', 403);
             }
             $dependencyId = $request->input('dependency_id') ?? $request->route('dependencyId');
 
@@ -1162,11 +1290,9 @@ class TaskController extends BaseApiController
                 return $this->error('Task not found', 404);
             }
 
-            if ($task->removeDependency($dependencyId)) {
-                $task->update(['updated_by' => $user->id]);
-
+            if (\App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.tasks.dependency.remove', static fn (): bool => $task->removeDependency($dependencyId) && $task->update(['updated_by' => $user->id]))) {
                 return $this->zenaSuccessResponse(
-                    $task->load(['dependencies']),
+                    $task->load($this->visibleDependencies()),
                     'Dependency removed successfully'
                 );
             } else {

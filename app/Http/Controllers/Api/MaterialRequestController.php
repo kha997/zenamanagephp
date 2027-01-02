@@ -179,7 +179,7 @@ class MaterialRequestController extends BaseApiController
             'project_id' => [
                 'required',
                 'string',
-                Rule::exists('projects', 'id')->where('tenant_id', $tenantId),
+                Rule::exists('projects', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
             ],
             'description' => ['required', 'string'],
             'estimated_cost' => ['nullable', 'numeric'],

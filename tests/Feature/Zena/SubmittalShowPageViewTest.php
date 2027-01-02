@@ -36,9 +36,10 @@ class SubmittalShowPageViewTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['submittal.view', 'submittal.edit', 'submittal.submit']
+            ['submittal.view', 'submittal.edit', 'submittal.submit', 'project.view'] // OWN-2026-024 S0.42 fixture: the user is the project's PM and sees it
         );
         $this->project = Project::factory()->create([
+            'pm_id' => (string) $this->user->id,
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Show View Test Project',
             'code' => 'PRJ-SV-001',
@@ -130,16 +131,22 @@ class SubmittalShowPageViewTest extends TestCase
 
     public function test_viewer_without_edit_or_submit_permission_sees_no_action_buttons(): void
     {
-        $viewer = $this->createTenantUser($this->tenant, [], ['submittal_viewer'], ['submittal.view']);
+        $viewer = $this->createTenantUser($this->tenant, [], ['submittal_viewer'], ['submittal.view', 'project.view']);
+        // OWN-2026-024 S0.42 fixture: the viewer takes part in the project, so the pages open.
+        \App\Models\UserRoleProject::query()->create([
+            'project_id' => (string) $this->project->id, 'user_id' => (string) $viewer->id, 'role_id' => (string) $viewer->roles()->firstOrFail()->id,
+        ]);
         $submittal = $this->makeSubmittal(['status' => 'draft']);
         $rejected = $this->makeSubmittal(['status' => 'rejected', 'rejection_reason' => 'x']);
         $headers = ['X-Tenant-ID' => (string) $this->tenant->id];
 
         $draftResponse = $this->actingAs($viewer)->get(route('operator.submittals.show', $submittal->id), $headers);
+        $draftResponse->assertOk();
         $draftResponse->assertDontSee('Sửa nội dung');
         $draftResponse->assertDontSee('Gửi duyệt');
 
         $rejectedResponse = $this->actingAs($viewer)->get(route('operator.submittals.show', $rejected->id), $headers);
+        $rejectedResponse->assertOk();
         $rejectedResponse->assertDontSee('Mở lại để sửa');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Src\Common\Services;
 
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Log;
@@ -31,7 +32,7 @@ class ValidationService
         $defaultRules = [
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
-            'start_date' => 'required|date|after_or_equal:today',
+            'start_date' => 'required|date|after_or_equal:' . SiteTime::today()->toDateString(),
             'end_date' => 'required|date|after:start_date',
             'budget_planned' => 'nullable|numeric|min:0',
             'budget_actual' => 'nullable|numeric|min:0',
@@ -159,7 +160,7 @@ class ValidationService
             'impact_level' => 'required|in:low,medium,high',
             'requested_by' => 'required|string|max:255',
             'assigned_to' => 'nullable|string|max:255',
-            'due_date' => 'nullable|date|after:today',
+            'due_date' => 'nullable|date|after:' . SiteTime::today()->toDateString(),
             'estimated_cost' => 'nullable|numeric|min:0',
             'estimated_days' => 'nullable|integer|min:0',
             'impact_analysis' => 'nullable|array',
@@ -259,7 +260,7 @@ class ValidationService
     public function validateTaskTimeline(array $data): array
     {
         $rules = [
-            'start_date' => 'required|date|after_or_equal:today',
+            'start_date' => 'required|date|after_or_equal:' . SiteTime::today()->toDateString(),
             'end_date' => 'required|date|after:start_date',
             'estimated_hours' => 'required|numeric|min:1|max:480', // Max 60 days * 8 hours
         ];

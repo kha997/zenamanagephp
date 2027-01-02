@@ -50,6 +50,42 @@ class TemplateController extends Controller
     }
 
     /**
+     * OWN-2026-024 TPL-1: the company and the grant of the authenticated user decide every action; a template of another
+     * company (or of none) is answered exactly like a missing one. Returns the refusal, or null when the actor may proceed.
+     */
+    private function refusal(Request $request, string $ability): ?JsonResponse
+    {
+        $actor = $request->user('api') ?? $request->user();
+        if (!$actor instanceof \App\Models\User) {
+            return JSendResponse::error('Unauthorized', 401);
+        }
+        if ($this->companyOf($request) === null || !$actor->hasPermission($ability)) {
+            return JSendResponse::error('Bạn không có quyền thực hiện thao tác này.', 403);
+        }
+
+        return null;
+    }
+
+    /** The authenticated user's own company; null when the user has none or the request context names another one. */
+    private function companyOf(Request $request): ?string
+    {
+        $actor = $request->user('api') ?? $request->user();
+        $company = trim((string) ($actor?->tenant_id ?? ''));
+        $context = trim((string) ($request->attributes->get('tenant_id') ?? ''));
+        if ($company === '' || ($context !== '' && $context !== $company)) {
+            return null;
+        }
+
+        return $company;
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Builder<Template> templates of the actor's company only */
+    private function ownTemplates(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
+        return Template::query()->where('tenant_id', (string) $this->companyOf($request));
+    }
+
+    /**
      * Lấy danh sách templates với pagination và filtering
      * 
      * @param Request $request
@@ -57,7 +93,10 @@ class TemplateController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Template::query()->with(['latestVersion']);
+        if ($refused = $this->refusal($request, 'template.view')) {
+            return $refused;
+        }
+        $query = $this->ownTemplates($request)->with(['latestVersion']);
         
         // Filter theo category nếu có
         if ($request->has('category')) {
@@ -96,10 +135,14 @@ class TemplateController extends Controller
      */
     public function store(CreateTemplateRequest $request): JsonResponse
     {
+        if ($refused = $this->refusal($request, 'template.create')) {
+            return $refused;
+        }
         try {
             $template = $this->templateService->createTemplate(
                 $request->validated(),
-                $request->user('api')->id  // Sửa từ $request->user()->id
+                $request->user('api')->id,  // Sửa từ $request->user()->id
+                (string) $this->companyOf($request)
             );
             
             return JSendResponse::success([
@@ -119,9 +162,12 @@ class TemplateController extends Controller
      * @param string $id
      * @return JsonResponse
      */
-    public function show(string $id): JsonResponse
+    public function show(Request $request, string $id): JsonResponse
     {
-        $template = Template::with(['versions', 'latestVersion'])->find($id);
+        if ($refused = $this->refusal($request, 'template.view')) {
+            return $refused;
+        }
+        $template = $this->ownTemplates($request)->with(['versions', 'latestVersion'])->find($id);
         
         if (!$template) {
             return JSendResponse::error('Template không tồn tại', 404);
@@ -141,7 +187,10 @@ class TemplateController extends Controller
      */
     public function update(UpdateTemplateRequest $request, string $id): JsonResponse
     {
-        $template = Template::find($id);
+        if ($refused = $this->refusal($request, 'template.edit')) {
+            return $refused;
+        }
+        $template = $this->ownTemplates($request)->find($id);
         
         if (!$template) {
             return JSendResponse::error('Template không tồn tại', 404);
@@ -174,12 +223,12 @@ class TemplateController extends Controller
      */
     public function destroy(Request $request, string $id): JsonResponse
     {
-        $userId = $this->getUserId($request);
-        if (!$userId) {
-            return JSendResponse::error('Unauthorized', 401);
+        if ($refused = $this->refusal($request, 'template.delete')) {
+            return $refused;
         }
+        $userId = (string) ($request->user('api') ?? $request->user())->id;
 
-        $template = Template::find($id);
+        $template = $this->ownTemplates($request)->find($id);
         
         if (!$template) {
             return JSendResponse::error('Template không tồn tại', 404);
@@ -214,7 +263,25 @@ class TemplateController extends Controller
      */
     public function apply(ApplyTemplateRequest $request, string $id): JsonResponse
     {
-        $template = Template::with(['latestVersion'])->find($id);
+        if ($refused = $this->refusal($request, 'template.apply')) {
+            return $refused;
+        }
+        // O-17 (latent path, parameterless `rbac` gate only): same task-creation authority as every other creation route.
+        $actor = $request->user('api') ?? $request->user();
+        $project = \App\Models\Project::query()
+            ->where('tenant_id', (string) ($actor?->tenant_id ?? ''))
+            ->whereKey((string) $request->get('project_id'))
+            ->first();
+        $denial = $project === null
+            ? \App\Support\TaskCreationAuthority::DENY_TENANT
+            : \App\Support\TaskCreationAuthority::denialReason($actor, $project, true);
+        if ($denial !== null) {
+            \App\Support\TaskCreationAuthority::logDenial($actor, $project, $denial, 'api.templates.apply');
+
+            return JSendResponse::error('Bạn không có quyền thực hiện thao tác này.', 403);
+        }
+
+        $template = $this->ownTemplates($request)->with(['latestVersion'])->find($id);
         
         if (!$template) {
             return JSendResponse::error('Template không tồn tại', 404);
@@ -225,15 +292,28 @@ class TemplateController extends Controller
         }
         
         try {
-            $result = $this->templateService->applyTemplateToProject(
-                $template,
-                $request->get('project_id'),
-                $request->get('mode', 'full'),
-                $request->get('conditional_tags', []),
-                null,
-                null,
-                $request->user('api')->id  // Sửa từ $request->user()->id
-            );
+            // O-17 Gate 6: the created project tasks and their audit rows commit or roll back together.
+            $result = \Illuminate\Support\Facades\DB::transaction(function () use ($template, $request, $actor, $project) {
+                $existing = \Illuminate\Support\Facades\DB::table('project_tasks')->where('project_id', (string) $project->id)->pluck('id')->all();
+                $result = $this->templateService->applyTemplateToProject(
+                    $template,
+                    $request->get('project_id'),
+                    $request->get('mode', 'full'),
+                    $request->get('conditional_tags', []),
+                    null,
+                    null,
+                    $request->user('api')->id  // Sửa từ $request->user()->id
+                );
+                $created = \Illuminate\Support\Facades\DB::table('project_tasks')
+                    ->where('project_id', (string) $project->id)
+                    ->whereNotIn('id', $existing)
+                    ->pluck('id');
+                foreach ($created as $taskId) {
+                    \App\Support\TaskCreationAuthority::auditIds($actor, (string) $taskId, (string) $project->id, (string) $project->tenant_id, 'api.templates.apply', null, 'project_task');
+                }
+
+                return $result;
+            });
             
             return JSendResponse::success(
                 $result,
@@ -253,9 +333,12 @@ class TemplateController extends Controller
      * @param string $id
      * @return JsonResponse
      */
-    public function versions(string $id): JsonResponse
+    public function versions(Request $request, string $id): JsonResponse
     {
-        $template = Template::find($id);
+        if ($refused = $this->refusal($request, 'template.view')) {
+            return $refused;
+        }
+        $template = $this->ownTemplates($request)->find($id);
         
         if (!$template) {
             return JSendResponse::error('Template không tồn tại', 404);

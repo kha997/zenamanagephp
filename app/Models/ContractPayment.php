@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Treasury\TreasuryPaymentRoute;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -67,6 +68,19 @@ class ContractPayment extends Model
     protected $attributes = [
         'status' => self::STATUS_PLANNED,
     ];
+
+    /**
+     * Whether the treasury follows the money of this instalment (a payment route that was not cancelled). Ask under a row lock
+     * on the instalment: TreasuryRouteService takes the same lock before it creates a route.
+     */
+    public function isFollowedByTreasury(): bool
+    {
+        return TreasuryPaymentRoute::query()
+            ->where('tenant_id', $this->tenant_id)
+            ->where('linked_contract_payment_id', $this->id)
+            ->where('status', '!=', TreasuryPaymentRoute::STATUS_CANCELLED)
+            ->exists();
+    }
 
     public function contract(): BelongsTo
     {

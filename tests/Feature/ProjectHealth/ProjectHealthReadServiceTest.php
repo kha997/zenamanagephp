@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -31,6 +32,7 @@ use Tests\Traits\TenantUserFactoryTrait;
  */
 class ProjectHealthReadServiceTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -48,6 +50,7 @@ class ProjectHealthReadServiceTest extends TestCase
         $this->tenant = Tenant::factory()->create();
         $this->user = $this->createTenantUser($this->tenant, [], ['admin'], ['project.view']);
         $this->project = $this->projectFor($this->tenant);
+        $this->joinProject($this->project, $this->user);
     }
 
     protected function tearDown(): void

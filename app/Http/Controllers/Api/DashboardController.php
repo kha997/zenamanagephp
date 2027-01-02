@@ -7,9 +7,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\UserDashboard;
 use App\Services\DashboardService;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 
@@ -217,10 +219,10 @@ class DashboardController extends Controller
             })->whereIn('status', ['pending', 'in_progress'])->count(),
             'overdueTasks' => \App\Models\Task::whereHas('project', function ($q) use ($tenantId) {
                 $q->where('tenant_id', $tenantId);
-            })->where('due_date', '<', now())->whereNotIn('status', ['completed'])->count(),
+            })->where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed', 'cancelled'])->count(),
             'onSchedule' => \App\Models\Project::where('tenant_id', $tenantId)
                 ->where('status', 'active')
-                ->where('end_date', '>=', now())
+                ->where('end_date', '>=', SiteTime::today()->toDateString())
                 ->count(),
             'projectsChange' => '+2',
             'tasksChange' => '+5',
@@ -325,7 +327,7 @@ class DashboardController extends Controller
                     ->whereIn('status', ['active', 'in_progress'])->count(),
                 'onTimeRate' => $this->calculateOnTimeRate($tenantId),
                 'overdueProjects' => \App\Models\Project::where('tenant_id', $tenantId)
-                    ->where('end_date', '<', now())
+                    ->where('end_date', '<', SiteTime::today()->toDateString())
                     ->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 'budgetUsage' => $this->calculateBudgetUsage($tenantId),
                 'overBudgetProjects' => \App\Models\Project::where('tenant_id', $tenantId)
@@ -337,7 +339,7 @@ class DashboardController extends Controller
                     ->whereIn('status', ['pending', 'in_progress'])->count(),
                 'completedToday' => \App\Models\Task::where('tenant_id', $tenantId)
                     ->where('status', 'completed')
-                    ->whereDate('updated_at', today())->count(),
+                    ->whereBetween('updated_at', SiteTime::dayBounds(SiteTime::today()))->count(),
                 'teamMembers' => \App\Models\User::where('tenant_id', $tenantId)
                     ->where('is_active', true)->count(),
                 'projects' => \App\Models\Project::where('tenant_id', $tenantId)->count(),
@@ -555,7 +557,7 @@ class DashboardController extends Controller
                     'completed' => \App\Models\Project::where('tenant_id', $tenantId)
                         ->where('status', 'completed')->count(),
                     'overdue' => \App\Models\Project::where('tenant_id', $tenantId)
-                        ->where('end_date', '<', now())
+                        ->where('end_date', '<', SiteTime::today()->toDateString())
                         ->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 ],
                 'tasks' => [
@@ -567,15 +569,16 @@ class DashboardController extends Controller
                     'completed' => \App\Models\Task::where('tenant_id', $tenantId)
                         ->where('status', 'completed')->count(),
                     'overdue' => \App\Models\Task::where('tenant_id', $tenantId)
-                        ->where('due_date', '<', now())
-                        ->whereNotIn('status', ['completed'])->count(),
+                        ->where('end_date', '<', SiteTime::today()->toDateString())
+                        ->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 ],
                 'team' => [
                     'total_users' => \App\Models\User::where('tenant_id', $tenantId)->count(),
                     'active_users' => \App\Models\User::where('tenant_id', $tenantId)
                         ->where('is_active', true)->count(),
+                    // OWN-2026-024 S0.39: users have no `last_activity_at`; their sessions do (the whole answer failed on MySQL).
                     'online_users' => \App\Models\User::where('tenant_id', $tenantId)
-                        ->where('last_activity_at', '>', now()->subMinutes(15))->count(),
+                        ->whereIn('id', DB::table('user_sessions')->select('user_id')->where('is_active', true)->where('last_activity_at', '>', now()->subMinutes(15)))->count(),
                 ],
             ];
 
@@ -614,7 +617,7 @@ class DashboardController extends Controller
 
         $onTimeProjects = \App\Models\Project::where('tenant_id', $tenantId)
             ->where('status', 'completed')
-            ->where('end_date', '>=', now())
+            ->where('end_date', '>=', SiteTime::today()->toDateString())
             ->count();
 
         return round(($onTimeProjects / $totalProjects) * 100, 1);
@@ -641,7 +644,7 @@ class DashboardController extends Controller
 
         $healthyProjects = \App\Models\Project::where('tenant_id', $tenantId)
             ->where('status', 'active')
-            ->where('end_date', '>=', now())
+            ->where('end_date', '>=', SiteTime::today()->toDateString())
             ->whereRaw('actual_cost <= budget_total')
             ->count();
 
@@ -654,7 +657,7 @@ class DashboardController extends Controller
 
         // Overdue projects
         $overdueProjects = \App\Models\Project::where('tenant_id', $tenantId)
-            ->where('end_date', '<', now())
+            ->where('end_date', '<', SiteTime::today()->toDateString())
             ->whereNotIn('status', ['completed', 'cancelled'])
             ->count();
 
@@ -670,8 +673,8 @@ class DashboardController extends Controller
 
         // Overdue tasks
         $overdueTasks = \App\Models\Task::where('tenant_id', $tenantId)
-            ->where('due_date', '<', now())
-            ->whereNotIn('status', ['completed'])
+            ->where('end_date', '<', SiteTime::today()->toDateString())
+            ->whereNotIn('status', ['completed', 'cancelled'])
             ->count();
 
         if ($overdueTasks > 0) {
@@ -706,10 +709,10 @@ class DashboardController extends Controller
     {
         $data = [];
         for ($i = 6; $i >= 0; $i--) {
-            $date = now()->subDays($i);
+            $date = SiteTime::today()->subDays($i);
             $completed = \App\Models\Task::where('tenant_id', $tenantId)
                 ->where('status', 'completed')
-                ->whereDate('updated_at', $date)
+                ->whereBetween('updated_at', SiteTime::dayBounds($date))
                 ->count();
             $data[] = ['date' => $date->format('M d'), 'value' => $completed];
         }

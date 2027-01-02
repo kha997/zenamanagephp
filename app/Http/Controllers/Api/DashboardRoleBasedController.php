@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Exceptions\Dashboard\ForbiddenDashboardProject;
 use App\Exceptions\Dashboard\UnsupportedDashboardRole;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\DashboardRoleBasedService;
 use App\Services\ErrorEnvelopeService;
+use App\Support\DashboardProjectScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,8 @@ use Illuminate\Support\Facades\Validator;
 
 class DashboardRoleBasedController extends Controller
 {
+    // OWN-2026-024 S0.55: project_id is checked for its form only; the answer must not tell whether a project outside the user's
+    // reach exists. The project scope decides what is shown; metrics ignore the id, and alerts are always the user's own.
     protected $roleBasedService;
 
     public function __construct(DashboardRoleBasedService $roleBasedService)
@@ -29,7 +33,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'refresh_cache' => 'sometimes|boolean',
             ]);
 
@@ -97,7 +101,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'category' => 'sometimes|string',
                 'include_data' => 'sometimes|boolean',
             ]);
@@ -174,7 +178,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'time_range' => 'sometimes|string|in:1d,7d,30d,90d,1y',
                 'include_trends' => 'sometimes|boolean',
             ]);
@@ -233,7 +237,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'severity' => 'sometimes|string|in:low,medium,high,critical',
                 'unread_only' => 'sometimes|boolean',
                 'limit' => 'sometimes|integer|min:1|max:100',
@@ -368,7 +372,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'required|string|exists:projects,id',
+                'project_id' => 'required|string|ulid',
             ]);
 
             if ($validator->fails()) {
@@ -410,30 +414,13 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $user = Auth::user();
-            $roleConfig = $this->roleBasedService->getRoleConfiguration($user->role);
-
             $query = \App\Models\Project::where('tenant_id', $user->tenant_id);
 
-            // Role-based project access
-            switch ($user->role) {
-                case 'system_admin':
-                    // System admin sees all projects
-                    break;
+            // OWN-2026-024 DASH-1: only projects the user may see; users.role grants nothing.
+            /** @var User $user */
+            $query->whereIn('id', DashboardProjectScope::ids($user));
 
-                case 'project_manager':
-                case 'design_lead':
-                case 'site_engineer':
-                case 'qc_inspector':
-                case 'client_rep':
-                case 'subcontractor_lead':
-                    // Other roles see only assigned projects
-                    $query->whereHas('projectUsers', function ($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    });
-                    break;
-            }
-
-            $projects = $query->select(['id', 'name', 'status', 'progress_percentage', 'budget', 'start_date', 'end_date'])
+            $projects = $query->select(['id', 'name', 'status', 'progress', 'budget_total', 'start_date', 'end_date'])
                 ->orderBy('name')
                 ->get();
 
@@ -442,7 +429,7 @@ class DashboardRoleBasedController extends Controller
                 'data' => [
                     'projects' => $projects,
                     'total_count' => $projects->count(),
-                    'role_access' => $roleConfig['project_access'],
+                    'role_access' => $this->projectAccessLabel($user->getAttribute('role')),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -459,6 +446,16 @@ class DashboardRoleBasedController extends Controller
         }
     }
 
+    /** The access name of the old users.role, only as information: the list does not depend on it, so no known role is no error. */
+    private function projectAccessLabel(?string $role): ?string
+    {
+        try {
+            return $role === null ? null : (string) $this->roleBasedService->getRoleConfiguration($role)['project_access'];
+        } catch (\App\Exceptions\Dashboard\UnsupportedDashboardRole) {
+            return null;
+        }
+    }
+
     /**
      * Get role-based dashboard summary.
      */
@@ -466,7 +463,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'sometimes|string|exists:projects,id',
+                'project_id' => 'sometimes|string|ulid',
                 'include_widgets' => 'sometimes|boolean',
                 'include_metrics' => 'sometimes|boolean',
                 'include_alerts' => 'sometimes|boolean',
@@ -573,7 +570,7 @@ class DashboardRoleBasedController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'project_id' => 'required|string|exists:projects,id',
+                'project_id' => 'required|string|ulid',
             ]);
 
             if ($validator->fails()) {
@@ -599,15 +596,9 @@ class DashboardRoleBasedController extends Controller
                 ], 404);
             }
 
-            $hasAccess = $project->projectUsers()
-                ->where('user_id', $user->id)
-                ->exists();
-
-            $allowedRoles = ['super_admin', 'admin', 'system_admin', 'project_manager'];
-
-            if (!$hasAccess && in_array($user->role, $allowedRoles, true)) {
-                $hasAccess = true;
-            }
+            // OWN-2026-024 DASH-1: canonical permission and project relationship, never users.role.
+            /** @var User $user */
+            $hasAccess = DashboardProjectScope::allows($user, (string) $project->id);
 
             if (!$hasAccess) {
                 return response()->json([

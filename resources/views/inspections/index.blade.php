@@ -8,7 +8,9 @@
         title="Kiểm định chất lượng"
         description="Lập lịch, thực hiện và hoàn tất các phiên kiểm định QC."
     >
-        <x-ui.button-link :href="route('operator.inspections.create')">Tạo phiên kiểm định</x-ui.button-link>
+        @if ($mayCreate)
+            <x-ui.button-link :href="route('operator.inspections.create')">Tạo phiên kiểm định</x-ui.button-link>
+        @endif
     </x-ui.page-header>
 
     <x-ui.card>
@@ -35,9 +37,11 @@
         @if ($inspections->isEmpty())
             <x-ui.empty-state
                 title="Chưa có phiên kiểm định"
-                description="Tạo phiên kiểm định đầu tiên từ kế hoạch QC."
+                :description="$mayCreate ? 'Tạo phiên kiểm định đầu tiên từ kế hoạch QC.' : 'Chưa có phiên kiểm định nào trong các dự án của bạn.'"
             >
-                <x-ui.button-link :href="route('operator.inspections.create')">Tạo phiên kiểm định</x-ui.button-link>
+                @if ($mayCreate)
+                    <x-ui.button-link :href="route('operator.inspections.create')">Tạo phiên kiểm định</x-ui.button-link>
+                @endif
             </x-ui.empty-state>
         @else
             {{-- GAP-125 C-1: cards below 768px, the table from 768px. --}}

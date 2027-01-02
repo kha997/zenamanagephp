@@ -26,7 +26,7 @@
                 </div>
                 <div class="flex justify-between">
                     <dt class="text-gray-500">Expires</dt>
-                    <dd class="text-gray-900">{{ optional($invitation->expires_at)->toDateTimeString() }}</dd>
+                    <dd class="text-gray-900">{{ \App\Support\SiteTime::format($invitation->expires_at) }}</dd>
                 </div>
             </dl>
 

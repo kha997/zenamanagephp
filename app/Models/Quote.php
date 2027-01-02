@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\SiteTime;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -135,7 +136,7 @@ class Quote extends Model
 
     public static function nextNumber(string $tenantId): string
     {
-        $year = date('Y');
+        $year = SiteTime::today()->format('Y');
         $prefix = "BG-{$year}-";
 
         $last = self::query()

@@ -8,7 +8,9 @@
         title="Nhật ký công trường"
         description="Ghi nhận công việc, nhân lực, thiết bị và an toàn hằng ngày tại công trường."
     >
-        <x-ui.button-link :href="route('operator.site-diaries.create')">Tạo nhật ký</x-ui.button-link>
+        @can('create', \App\Models\SiteDiary::class)
+            <x-ui.button-link :href="route('operator.site-diaries.create')">Tạo nhật ký</x-ui.button-link>
+        @endcan
     </x-ui.page-header>
 
     <x-ui.card>
@@ -45,7 +47,9 @@
             title="Chưa có nhật ký công trường"
             description="Tạo nhật ký đầu tiên để bắt đầu theo dõi hoạt động hằng ngày."
         >
-            <x-ui.button-link :href="route('operator.site-diaries.create')">Tạo nhật ký</x-ui.button-link>
+            @can('create', \App\Models\SiteDiary::class)
+                <x-ui.button-link :href="route('operator.site-diaries.create')">Tạo nhật ký</x-ui.button-link>
+            @endcan
         </x-ui.empty-state>
     @else
         {{-- GAP-125 C-1: cards below 768px, the table from 768px. --}}
@@ -71,14 +75,14 @@
                         <td class="text-sm text-slate-600">{{ $siteDiary->creator?->name ?? '—' }}</td>
                         <td>
                             <div class="flex flex-wrap items-center gap-3">
-                                @if ($siteDiary->status === 'draft')
+                                @if ($siteDiary->status === 'draft' && $mayWrite)
                                     <form method="POST" action="{{ route('operator.site-diaries.submit', $siteDiary->id) }}">
                                         @csrf
                                         <button type="submit" class="operator-button operator-button-primary">Gửi duyệt</button>
                                     </form>
                                 @endif
 
-                                @if ($siteDiary->status === 'submitted')
+                                @if ($siteDiary->status === 'submitted' && in_array((string) $siteDiary->id, $approvable, true))
                                     <form method="POST" action="{{ route('operator.site-diaries.approve', $siteDiary->id) }}">
                                         @csrf
                                         <button type="submit" class="operator-button operator-button-primary">Phê duyệt</button>

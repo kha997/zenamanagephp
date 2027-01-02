@@ -131,10 +131,12 @@ class NotificationDispatchListener
         return DB::table('project_user_roles')
             ->join('users', 'project_user_roles.user_id', '=', 'users.id')
             ->where('project_user_roles.project_id', $projectId)
+            ->whereNull('project_user_roles.deleted_at') // not who was removed from the project
             ->select('users.id', 'users.name', 'users.email')
             ->distinct()
             ->get()
-            ->toArray();
+            ->map(static fn (object $user): array => (array) $user) // the handlers read $user['id'] (OWN-2026-024 S0.29)
+            ->all();
     }
 
     /**

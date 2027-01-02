@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Task;
 use App\Models\TaskAssignment;
+use App\Services\TaskAssignmentShareException;
+use App\Services\TaskAssignmentShares;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +25,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $query = TaskAssignment::with(['task', 'user']);
+        // OWN-2026-024 S0.16: only assignments of tasks the user may see (VisibleTaskScope), as on the task list.
+        \App\Support\VisibleTaskScope::constrain($query, 'task_id', $user);
 
         // Apply filters
         if ($request->has('task_id')) {
@@ -54,6 +58,7 @@ class TaskAssignmentController extends BaseApiController
      */
     public function store(Request $request, string $taskId): JsonResponse
     {
+        /** @var \App\Models\User|null $user */
         $user = Auth::user();
 
         if (!$user) {
@@ -63,8 +68,10 @@ class TaskAssignmentController extends BaseApiController
         $request->merge(['task_id' => $taskId]);
 
         $validator = Validator::make($request->all(), [
-            'task_id' => 'required|exists:tasks,id',
-            'user_id' => 'required|exists:users,id',
+            // OWN-2026-024 S0.16: the task comes from the address; a missing, hidden or other company's task is answered below
+            // (404), as on every other route by id. Before, a missing task failed an exists rule here (422).
+            'task_id' => 'required|string',
+            'user_id' => 'required|string', // OWN-2026-024 S0.55: a missing person is answered below, like one of another company
             'role' => 'required|in:assignee,reviewer,observer',
             'split_percent' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string',
@@ -74,47 +81,56 @@ class TaskAssignmentController extends BaseApiController
             return $this->errorResponse('Validation failed', 422, $validator->errors());
         }
 
-        // Check if task exists
+        // Check if task exists. OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one.
         $task = Task::find($taskId);
-        if (!$task) {
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->errorResponse('Task not found', 404);
         }
 
-        // Check if user is already assigned to this task
-        $existingAssignment = TaskAssignment::where('task_id', $taskId)
-            ->where('user_id', $request->input('user_id'))
-            ->first();
-
-        if ($existingAssignment) {
-            return $this->errorResponse('User is already assigned to this task', 400);
+        // UAT-RECOVERY-04b (O-13): assignment is an operation-specific, owning-project-PM action.
+        if (!$user->can('assign', $task)) {
+            return $this->errorResponse('Forbidden', 403);
         }
 
-        // Check total split percentage
-        $currentTotal = TaskAssignment::where('task_id', $taskId)
-            ->sum('split_percent');
-
-        $newPercentage = $request->input('split_percent', 100);
-
-        if ($currentTotal + $newPercentage > 100) {
-            return $this->errorResponse(
-                'Total split percentage cannot exceed 100%. Current total: ' . $currentTotal . '%',
-                400
-            );
+        // The assignee must belong to the task's tenant (no cross-tenant assignment; no implicit user/membership creation).
+        if (!\App\Models\User::query()->whereKey($request->input('user_id'))->where('tenant_id', $task->tenant_id)->exists()) {
+            return $this->errorResponse('User not found in this tenant', 422);
         }
+
+        $input = $request->input('split_percent');
+        $newPercentage = TaskAssignmentShares::normalise($input === null ? TaskAssignmentShares::DEFAULT_PERCENT : (float) $input);
 
         try {
-            $assignment = TaskAssignment::create([
-                'task_id' => $request->input('task_id'),
-                'user_id' => $request->input('user_id'),
-                'role' => $request->input('role'),
-                'split_percent' => $newPercentage,
-                'assigned_at' => now(),
-                'assigned_by' => $user->id,
-                'notes' => $request->input('notes'),
-                'status' => 'pending',
-            ]);
+            // OWN-2026-024 SPLIT-PERCENT: duplicate check, 100 % check and insert run under one task-row lock, so concurrent
+            // requests serialise; the response is re-read from the database (what is returned is what was stored).
+            $assignmentId = \App\Support\TaskAudit::change((string) $user->id, (string) $task->id, 'api.task-assignments.store', fn (): string => TaskAssignmentShares::withTaskLock((string) $task->id, function () use ($request, $task, $taskId, $newPercentage, $user): string {
+                if (TaskAssignmentShares::isAssigned($taskId, (string) $request->input('user_id'))) {
+                    throw TaskAssignmentShareException::duplicate();
+                }
+                TaskAssignmentShares::assertFits($taskId, $newPercentage);
 
-            return $this->successResponse($assignment->load(['task', 'user']), 'Assignment created successfully', 201);
+                return (string) TaskAssignment::create([
+                    'task_id' => $request->input('task_id'),
+                    'tenant_id' => (string) $task->tenant_id,
+                    'user_id' => $request->input('user_id'),
+                    'role' => $request->input('role'),
+                    'split_percent' => $newPercentage,
+                    'assigned_at' => now(),
+                    'assigned_by' => (string) $user->id,
+                    'notes' => $request->input('notes'),
+                    'status' => 'pending',
+                ])->getKey();
+            }));
+
+            if ($request->input('role') === TaskAssignment::ROLE_ASSIGNEE) {
+                app(\App\Services\SiteWorkNotices::class)->taskAssigned((string) $task->id, (string) $request->input('user_id'), (string) $user->id);
+            }
+
+            $assignment = TaskAssignment::query()->withoutGlobalScopes()->with(['task', 'user'])->findOrFail($assignmentId);
+
+            return $this->successResponse($assignment, 'Assignment created successfully', 201);
+        } catch (TaskAssignmentShareException $e) {
+            return $this->errorResponse($e->getMessage(), $e->httpStatus());
         } catch (\Exception $e) {
             return $this->errorResponse('Failed to create assignment: ' . $e->getMessage(), 500);
         }
@@ -134,7 +150,8 @@ class TaskAssignmentController extends BaseApiController
         $assignment = TaskAssignment::with(['task', 'user'])
             ->find($id);
 
-        if (!$assignment) {
+        // OWN-2026-024 S0.16: an assignment of a task the user may not see is answered exactly like a missing one.
+        if (!$assignment || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $assignment->getAttribute('task_id'))) {
             return $this->errorResponse('Assignment not found', 404);
         }
 
@@ -146,6 +163,7 @@ class TaskAssignmentController extends BaseApiController
      */
     public function update(Request $request, string $assignmentId): JsonResponse
     {
+        /** @var \App\Models\User|null $user */
         $user = Auth::user();
 
         if (!$user) {
@@ -154,8 +172,15 @@ class TaskAssignmentController extends BaseApiController
 
         $assignment = TaskAssignment::find($assignmentId);
 
-        if (!$assignment) {
+        // OWN-2026-024 S0.16: as on delete (S0.13), an assignment of a task the user may not see is answered like a missing one.
+        if (!$assignment || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $assignment->task_id)) {
             return $this->errorResponse('Assignment not found', 404);
+        }
+
+        // UAT-RECOVERY-04b (O-13): reassignment / unassignment use the same boundary as assignment.
+        $assignedTask = Task::query()->find($assignment->task_id);
+        if (!$assignedTask || !$user->can('assign', $assignedTask)) {
+            return $this->errorResponse('Forbidden', 403);
         }
 
         $validator = Validator::make($request->all(), [
@@ -169,28 +194,30 @@ class TaskAssignmentController extends BaseApiController
             return $this->errorResponse('Validation failed', 422, $validator->errors());
         }
 
-        // Check total split percentage if updating split_percent
-        if ($request->has('split_percent')) {
-            $currentTotal = TaskAssignment::where('task_id', $assignment->task_id)
-                ->where('id', '!=', $assignmentId)
-                ->sum('split_percent');
-
-            $newPercentage = $request->input('split_percent');
-
-            if ($currentTotal + $newPercentage > 100) {
-                return $this->errorResponse(
-                    'Total split percentage cannot exceed 100%. Current total: ' . $currentTotal . '%',
-                    400
-                );
-            }
+        $changes = $request->only(['role', 'split_percent', 'notes', 'status']);
+        // An explicit null share is not a valid recorded value; it would silently erase the share (unchanged contract: only a
+        // supplied number changes it).
+        if (array_key_exists('split_percent', $changes) && $changes['split_percent'] === null) {
+            unset($changes['split_percent']);
+        }
+        if (array_key_exists('split_percent', $changes)) {
+            $changes['split_percent'] = TaskAssignmentShares::normalise((float) $changes['split_percent']);
         }
 
         try {
-            $assignment->update($request->only([
-                'role', 'split_percent', 'notes', 'status',
-            ]));
+            // OWN-2026-024 SPLIT-PERCENT: the 100 % check (excluding this assignment) and the update run under the task lock.
+            \App\Support\TaskAudit::change((string) $user->id, (string) $assignment->task_id, 'api.task-assignments.update', fn () => TaskAssignmentShares::withTaskLock((string) $assignment->task_id, function () use ($assignment, $changes): void {
+                if (array_key_exists('split_percent', $changes)) {
+                    TaskAssignmentShares::assertFits((string) $assignment->task_id, (float) $changes['split_percent'], (string) $assignment->getKey());
+                }
+                $assignment->update($changes);
+            }));
 
-            return $this->successResponse($assignment->load(['task', 'user']), 'Assignment updated successfully');
+            $fresh = TaskAssignment::query()->withoutGlobalScopes()->with(['task', 'user'])->findOrFail($assignment->getKey());
+
+            return $this->successResponse($fresh, 'Assignment updated successfully');
+        } catch (TaskAssignmentShareException $e) {
+            return $this->errorResponse($e->getMessage(), $e->httpStatus());
         } catch (\Exception $e) {
             return $this->errorResponse('Failed to update assignment: ' . $e->getMessage(), 500);
         }
@@ -201,6 +228,7 @@ class TaskAssignmentController extends BaseApiController
      */
     public function destroy(string $assignmentId): JsonResponse
     {
+        /** @var \App\Models\User|null $user */
         $user = Auth::user();
 
         if (!$user) {
@@ -209,12 +237,19 @@ class TaskAssignmentController extends BaseApiController
 
         $assignment = TaskAssignment::find($assignmentId);
 
-        if (!$assignment) {
+        // OWN-2026-024 S0.13: an assignment of a task the user may not see is answered exactly like a missing one.
+        if (!$assignment || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $assignment->task_id)) {
             return $this->errorResponse('Assignment not found', 404);
         }
 
+        // UAT-RECOVERY-04b (O-13): reassignment / unassignment use the same boundary as assignment.
+        $assignedTask = Task::query()->find($assignment->task_id);
+        if (!$assignedTask || !$user->can('assign', $assignedTask)) {
+            return $this->errorResponse('Forbidden', 403);
+        }
+
         try {
-            $assignment->delete();
+            \App\Support\TaskAudit::change((string) $user->id, (string) $assignment->task_id, 'api.task-assignments.destroy', static fn (): ?bool => $assignment->delete());
 
             return $this->successResponse(null, 'Assignment deleted successfully');
         } catch (\Exception $e) {
@@ -234,7 +269,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $task = Task::find($taskId);
-        if (!$task) {
+        // OWN-2026-024 S0.16: a task the user may not see is answered exactly like a missing one.
+        if (!$task || !\App\Support\VisibleTaskScope::allowsFor($user, (string) $task->id)) {
             return $this->errorResponse('Task not found', 404);
         }
 
@@ -258,6 +294,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $assignments = TaskAssignment::with(['task.project'])
+            // OWN-2026-024 S0.16: only assignments of tasks the user may see (VisibleTaskScope), as on the task list.
+            ->where(static fn ($visible) => \App\Support\VisibleTaskScope::constrain($visible, 'task_id', $user))
             ->where('user_id', $userId)
             ->orderBy('created_at', 'desc')
             ->get();
@@ -277,6 +315,8 @@ class TaskAssignmentController extends BaseApiController
         }
 
         $query = TaskAssignment::query()->where('user_id', $userId);
+        // OWN-2026-024 S0.27: count what getUserAssignments lists, only assignments of tasks the user may see.
+        \App\Support\VisibleTaskScope::constrain($query, 'task_id', $user);
 
         $tenantId = app()->bound('current_tenant_id') ? app('current_tenant_id') : null;
         if (is_string($tenantId) && $tenantId !== '') {

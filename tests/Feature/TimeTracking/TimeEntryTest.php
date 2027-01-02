@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\UserRoleProject;
 use App\Services\TimeTracking\TimeEntryService;
 use App\Services\TimeTracking\TimeRuleViolation;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -51,7 +52,7 @@ class TimeEntryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow('2026-11-05 09:00:00');
+        $this->siteClock('2026-11-05 09:00:00');
         $this->tenant = Tenant::factory()->create();
         $this->worker = $this->createTenantUser($this->tenant, ['name' => 'Kỹ sư A'], ['time_worker'], ['task.view']);
         $this->pm = $this->createTenantUser($this->tenant, ['name' => 'PM B'], ['time_pm'], ['task.view']);
@@ -76,7 +77,7 @@ class TimeEntryTest extends TestCase
         $this->assertSame(TimeEntry::STATUS_RUNNING, $running->status);
         $this->assertSame((string) $this->project->id, $running->project_id);
 
-        Carbon::setTestNow('2026-11-05 10:30:00');
+        $this->siteClock('2026-11-05 10:30:00');
         // Starting another activity stops the running one.
         $service->start($this->worker, null, TimeEntry::CATEGORY_MEETING);
         $first = $running->fresh();
@@ -84,15 +85,15 @@ class TimeEntryTest extends TestCase
         $this->assertSame(90, $first->minutes);
         $this->assertSame(1, TimeEntry::query()->where('user_id', (string) $this->worker->id)->where('status', TimeEntry::STATUS_RUNNING)->count());
 
-        Carbon::setTestNow('2026-11-05 11:00:00');
+        $this->siteClock('2026-11-05 11:00:00');
         $stopped = $service->stop($this->worker);
         $this->assertSame(30, $stopped?->minutes);
         $this->assertNull($service->stop($this->worker));
 
         // Forgotten timer: started 14:00, seen next morning -> stopped at 23:59 (earlier than 14:00 + 10 h), flagged.
-        Carbon::setTestNow('2026-11-05 14:00:00');
+        $this->siteClock('2026-11-05 14:00:00');
         $forgotten = $service->start($this->worker, $this->task);
-        Carbon::setTestNow('2026-11-06 08:00:00');
+        $this->siteClock('2026-11-06 08:00:00');
         $this->assertNull($service->running($this->worker));
         $forgotten = $forgotten->fresh();
         $this->assertTrue($forgotten->auto_stopped);
@@ -100,9 +101,9 @@ class TimeEntryTest extends TestCase
         $this->assertSame(599, $forgotten->minutes);
 
         // Same-day overrun: started 06:00, stopped 17:30 -> capped at 16:00 (10 h), flagged.
-        Carbon::setTestNow('2026-11-06 06:00:00');
+        $this->siteClock('2026-11-06 06:00:00');
         $long = $service->start($this->worker, $this->task);
-        Carbon::setTestNow('2026-11-06 17:30:00');
+        $this->siteClock('2026-11-06 17:30:00');
         $service->stop($this->worker);
         $this->assertSame(600, $long->fresh()->minutes);
         $this->assertTrue($long->fresh()->auto_stopped);
@@ -170,9 +171,9 @@ class TimeEntryTest extends TestCase
         $service = app(TimeEntryService::class);
         // A later manual interval clips the timer at its start.
         $service->addManual($this->worker, ['task_id' => (string) $this->task->id, 'work_date' => '2026-11-05', 'start_time' => '10:00', 'end_time' => '11:00', 'note' => 'Họp khách']);
-        Carbon::setTestNow('2026-11-05 09:30:00');
+        $this->siteClock('2026-11-05 09:30:00');
         $timer = $service->start($this->worker, $this->task);
-        Carbon::setTestNow('2026-11-05 12:00:00');
+        $this->siteClock('2026-11-05 12:00:00');
         $service->stop($this->worker);
         $this->assertSame(30, $timer->fresh()->minutes);
         $this->assertSame('2026-11-05 10:00:00', $timer->fresh()->ended_at?->format('Y-m-d H:i:s'));
@@ -180,18 +181,18 @@ class TimeEntryTest extends TestCase
 
         // The day already holds 24 h: a timer adds nothing.
         $service->addManual($this->worker, ['category' => TimeEntry::CATEGORY_ADMIN, 'work_date' => '2026-11-04', 'minutes' => '1440', 'note' => 'Cả ngày']);
-        Carbon::setTestNow('2026-11-04 13:00:00');
+        $this->siteClock('2026-11-04 13:00:00');
         $full = $service->start($this->worker, $this->task);
-        Carbon::setTestNow('2026-11-04 15:00:00');
+        $this->siteClock('2026-11-04 15:00:00');
         $service->stop($this->worker);
         $this->assertSame(0, $full->fresh()->minutes);
         $this->assertSame(1440, (int) TimeEntry::query()->whereDate('work_date', '2026-11-04')->sum('minutes'));
 
         // A timer left running into a month that is then closed is voided, never counted, and does not block new work.
-        Carbon::setTestNow('2026-10-31 22:00:00');
+        $this->siteClock('2026-10-31 22:00:00');
         $late = $service->start($this->worker, $this->task);
         $this->closeMonth('2026-10');
-        Carbon::setTestNow('2026-11-05 13:00:00');
+        $this->siteClock('2026-11-05 13:00:00');
         $this->assertNull($service->running($this->worker));
         $late = $late->fresh();
         $this->assertSame(TimeEntry::STATUS_REJECTED, $late->status);
@@ -221,7 +222,7 @@ class TimeEntryTest extends TestCase
             ->assertSee('Vẽ mặt bằng')->assertSee('time-start-form', false);
         $this->actingAs($this->worker)->post(route('app.time.start'), ['task_id' => (string) $this->task->id], $headers)->assertRedirect();
         $this->actingAs($this->worker)->get(route('app.my-work.index'), $headers)->assertOk()->assertSee('Đang ghi giờ')->assertSee('time-stop-form', false);
-        Carbon::setTestNow('2026-11-05 10:00:00');
+        $this->siteClock('2026-11-05 10:00:00');
         $this->actingAs($this->worker)->post(route('app.time.stop'), [], $headers)->assertRedirect();
         $this->assertSame(60, TimeEntry::query()->sole()->minutes);
 
@@ -271,6 +272,12 @@ class TimeEntryTest extends TestCase
             'tenant_id' => (string) $this->tenant->id, 'period' => $period, 'working_days' => 26, 'hours_per_day' => '8',
             'status' => PayrollPeriod::STATUS_CLOSED, 'closed_at' => now(),
         ]);
+    }
+
+    /** The clock at the site (S0.35): the times these tests expect and type are site times. */
+    private function siteClock(string $time): void
+    {
+        Carbon::setTestNow(Carbon::parse($time, SiteTime::ZONE)->utc());
     }
 
     private function assertRule(callable $action, string $message): void

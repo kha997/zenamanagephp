@@ -34,22 +34,12 @@
 
                 <div class="flex items-center gap-3">
                     <span class="text-sm text-slate-600">Trạng thái:</span>
-                    @php
-                        $statusLabels = [
-                            'draft' => 'Nháp',
-                            'internal_review' => 'Đang thẩm định',
-                            'sent_to_client' => 'Đã gửi khách',
-                            'revision_requested' => 'Yêu cầu chỉnh sửa',
-                            'approved' => 'Đã duyệt',
-                            'final' => 'Hoàn thành',
-                        ];
-                    @endphp
                     <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium
                         {{ $item->review_status === 'sent_to_client' ? 'bg-amber-100 text-amber-800' :
                            ($item->review_status === 'approved' ? 'bg-green-100 text-green-800' :
-                           ($item->review_status === 'revision_requested' ? 'bg-red-100 text-red-800' :
+                           (\App\Support\ClientDesignScope::beingRevised($item) ? 'bg-red-100 text-red-800' :
                            'bg-slate-100 text-slate-800')) }}">
-                        {{ $statusLabels[$item->review_status] ?? $item->review_status }}
+                        {{ \App\Support\ClientDesignScope::statusLabel($item) }}
                     </span>
                 </div>
 
@@ -65,14 +55,18 @@
             <x-ui.card title="Lịch sử chỉnh sửa">
                 <ul class="space-y-3">
                     @foreach ($item->revisions->sortByDesc('revision_no') as $revision)
+                        @php
+                            // The latest request is done for the client only once the item is sent again.
+                            $resolved = $revision->resolved_at && !($loop->first && \App\Support\ClientDesignScope::beingRevised($item));
+                        @endphp
                         <li class="text-sm">
                             <span class="font-medium text-slate-900">Sửa lần {{ $revision->revision_no }}</span>
-                            <span class="text-slate-500">— {{ $revision->created_at->format('d/m/Y H:i') }}</span>
+                            <span class="text-slate-500">— {{ \App\Support\SiteTime::format($revision->created_at, 'd/m/Y H:i') }}</span>
                             @if ($revision->client_feedback)
                                 <p class="mt-1 text-slate-700">{{ $revision->client_feedback }}</p>
                             @endif
-                            <span class="text-xs {{ $revision->resolved_at ? 'text-green-600' : 'text-amber-600' }}">
-                                {{ $revision->resolved_at ? 'Đã xử lý' : 'Đang xử lý' }}
+                            <span class="text-xs {{ $resolved ? 'text-green-600' : 'text-amber-600' }}">
+                                {{ $resolved ? 'Đã xử lý' : 'Đang xử lý' }}
                             </span>
                         </li>
                     @endforeach

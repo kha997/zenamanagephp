@@ -41,6 +41,7 @@ class OperatorChangeRequestUiTest extends TestCase
                 'change-request.submit',
                 'change-request.approve',
                 'change-request.reject',
+                'project.view', // OWN-2026-024 S0.30 fixture: the user is the project's PM and sees it
             ]
         );
 
@@ -48,6 +49,7 @@ class OperatorChangeRequestUiTest extends TestCase
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'CR UI Project',
             'code' => 'PRJ-CR-001',
+            'pm_id' => (string) $this->user->id,
         ]);
     }
 

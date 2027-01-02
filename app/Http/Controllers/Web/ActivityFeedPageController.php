@@ -7,8 +7,10 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\EventRecord;
 use App\Models\Project;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 class ActivityFeedPageController extends Controller
@@ -30,12 +32,16 @@ class ActivityFeedPageController extends Controller
             $query->where('event_key', 'like', '%' . $escaped . '%');
         }
 
-        if ($request->filled('date_from')) {
-            $query->whereDate('occurred_at', '>=', (string) $request->query('date_from'));
+        // OWN-2026-024 S0.36: a day is the day at the site, as the page shows it. A value that is no date filters nothing.
+        $day = static function (mixed $value): ?Carbon {
+            return is_string($value) && Carbon::hasFormat($value, 'Y-m-d') ? Carbon::parse($value) : null;
+        };
+        if (($from = $day($request->query('date_from'))) !== null) {
+            $query->where('occurred_at', '>=', SiteTime::dayBounds($from)[0]);
         }
 
-        if ($request->filled('date_to')) {
-            $query->whereDate('occurred_at', '<=', (string) $request->query('date_to'));
+        if (($to = $day($request->query('date_to'))) !== null) {
+            $query->where('occurred_at', '<=', SiteTime::dayBounds($to)[1]);
         }
 
         $events = $query

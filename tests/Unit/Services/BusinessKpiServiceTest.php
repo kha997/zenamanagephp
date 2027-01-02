@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\BusinessKpiService;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -80,7 +81,7 @@ class BusinessKpiServiceTest extends TestCase
         ]);
 
         $result = $this->service->monthlyRevenue((string) $this->tenant->id);
-        $month = now()->format('Y-m');
+        $month = SiteTime::today()->format('Y-m');
 
         $this->assertArrayHasKey($month, $result);
         $this->assertSame(200000000.0, $result[$month]);

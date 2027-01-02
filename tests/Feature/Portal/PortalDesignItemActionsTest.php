@@ -161,7 +161,8 @@ class PortalDesignItemActionsTest extends TestCase
 
     public function test_approve_wrong_status_returns_error(): void
     {
-        $this->item->update(['review_status' => DesignItem::STATUS_DRAFT]);
+        // OWN-2026-024 S0.40: sent before and back in draft for a revision; an item never sent now answers 404.
+        $this->item->forceFill(['review_status' => DesignItem::STATUS_DRAFT, 'revision_count' => 1])->save();
 
         $response = $this->post(route('portal.design-items.approve', [
             'tenantSlug' => 'zena-portal-actions',

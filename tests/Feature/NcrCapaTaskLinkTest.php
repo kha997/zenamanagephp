@@ -50,6 +50,8 @@ class NcrCapaTaskLinkTest extends TestCase
             'inspection.edit',
             'task.create',
             'task.view',
+            // OWN-2026-024 S0.20 fixture: the task API follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
+            'project.view',
         ]);
         $this->headers = $this->authHeadersForUser($this->actor, $this->apiLoginToken($this->actor, $this->tenant));
 

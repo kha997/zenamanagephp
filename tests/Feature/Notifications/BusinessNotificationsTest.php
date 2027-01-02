@@ -210,7 +210,17 @@ class BusinessNotificationsTest extends TestCase
         // Codex review (amendment 3): one message per change request, not per recipient; a second change request is
         // its own event.
         $this->enableSlack();
-        $applier = $this->createTenantUser($this->tenant, [], ['bn_cr_applier'], ['change-request.view', 'change-request.apply']);
+        // O-17i fixture (UAT-RECOVERY 06): apply creates a task, so the applier also needs task.create and an active
+        // participation in the project (kept as a participant, not PM, so the PM stays the second recipient).
+        $applier = $this->createTenantUser($this->tenant, [], ['bn_cr_applier'], ['project.view', 'change-request.view', 'change-request.apply', 'task.create']);
+        \Illuminate\Support\Facades\DB::table('project_user_roles')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(),
+            'project_id' => (string) $this->project->id,
+            'user_id' => (string) $applier->id,
+            'role_id' => (string) \Illuminate\Support\Facades\DB::table('roles')->where('name', 'bn_cr_applier')->value('id'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $headers = $this->authHeadersForUser($applier, $this->apiLoginToken($applier, $this->tenant));
         $first = $this->approvedChangeRequest('CR-101', 'Đổi gạch lát sàn tầng 1');
         $second = $this->approvedChangeRequest('CR-102', 'Thêm ổ cắm phòng khách');
@@ -229,7 +239,15 @@ class BusinessNotificationsTest extends TestCase
     public function test_ncr_assigned_posts_once_with_the_assignee(): void
     {
         $this->enableSlack();
-        $inspector = $this->createTenantUser($this->tenant, [], ['bn_inspector'], ['inspection.view', 'inspection.create', 'inspection.edit']);
+        // OWN-2026-024 S0.19 (Owner, 2026-12-19, "Đồng ý bảng quyền trên"): the assigned inspector records a defect with
+        // inspection.conduct, for an assignee who takes part in the project. Both take part in the project.
+        $inspector = $this->createTenantUser($this->tenant, [], ['bn_inspector'], ['inspection.view', 'inspection.create', 'inspection.edit', 'inspection.conduct']);
+        foreach ([$inspector, $this->worker] as $participant) {
+            DB::table('project_user_roles')->insert([
+                'id' => (string) \Illuminate\Support\Str::ulid(), 'project_id' => (string) $this->project->id, 'user_id' => (string) $participant->id,
+                'role_id' => (string) DB::table('roles')->value('id'), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
         $headers = $this->authHeadersForUser($inspector, $this->apiLoginToken($inspector, $this->tenant));
         $plan = QcPlan::factory()->create(['tenant_id' => (string) $this->tenant->id, 'project_id' => (string) $this->project->id, 'created_by' => (string) $inspector->id]);
         $inspection = QcInspection::factory()->create([

@@ -36,7 +36,7 @@ class ApplyTemplateRequest extends FormRequest
                 Rule::exists('projects', 'id')->where(function ($query) {
                     // Chỉ cho phép apply vào projects mà user có quyền
                     $query->where('tenant_id', $this->getTenantId());
-                })
+                })->whereNull('deleted_at') // OWN-2026-024 S0.55: not a hidden project
             ],
             
             // Apply options
@@ -199,7 +199,10 @@ class ApplyTemplateRequest extends FormRequest
         $templateId = $this->route('templateId');
         
         // Lấy template để validate
-        $template = \Src\WorkTemplate\Models\Template::with('latestVersion')->find($templateId);
+        $template = \Src\WorkTemplate\Models\Template::with('latestVersion')
+            // OWN-2026-024 TPL-1: only a template of the requesting user's company is looked at.
+            ->where('tenant_id', (string) ($this->user()->tenant_id ?? ''))
+            ->find($templateId);
         
         if (!$template || !$template->latestVersion) {
             return; // Template validation sẽ được handle ở controller

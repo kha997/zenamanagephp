@@ -57,7 +57,7 @@
                     <td class="text-sm font-semibold @if ((float) $wallet['balance'] < 0) text-rose-700 @endif">{{ $money($wallet['balance']) }}</td>
                     <td class="text-sm">{{ $money($wallet['unreconciled']) }}</td>
                     <td class="text-sm">{{ $money($wallet['outstanding_advances']) }}</td>
-                    <td class="text-sm text-slate-600">{{ $wallet['last_activity_at'] ? \Illuminate\Support\Carbon::parse($wallet['last_activity_at'])->format('d/m/Y') : '—' }}</td>
+                    <td class="text-sm text-slate-600">{{ $wallet['last_activity_at'] ? \App\Support\SiteTime::format($wallet['last_activity_at'], 'd/m/Y') : '—' }}</td>
                 </tr>
             @endforeach
         </x-ui.data-table>

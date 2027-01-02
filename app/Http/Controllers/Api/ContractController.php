@@ -6,15 +6,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Exceptions\DeliverablePdfExportUnavailableException;
 use App\Models\Contract;
+use App\Models\ContractPayment;
 use App\Models\MaterialReceipt;
 use App\Models\MaterialReceiptLine;
 use App\Models\Project;
+use App\Models\Treasury\TreasuryPaymentRoute;
 use App\Services\DeliverablePdfExportService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -222,6 +225,14 @@ class ContractController extends BaseApiController
         return $this->successResponse($contractModel->fresh(), 'Contract updated successfully');
     }
 
+    /** What a contract may have recorded on it, instalments aside; any of them keeps it. */
+    private const RECORDS = [
+        'contract_expenses' => 'chi phí',
+        'payment_certificates' => 'chứng chỉ thanh toán',
+        'boqs' => 'bảng khối lượng',
+        'material_receipts' => 'phiếu nhập vật tư',
+    ];
+
     public function destroy(Request $request, string $project, string $contract): JsonResponse
     {
         $tenantId = $this->tenantId($request);
@@ -237,7 +248,39 @@ class ContractController extends BaseApiController
 
         $this->authorize('delete', $contractModel);
 
-        $contractModel->delete();
+        // OWN-2026-024 S0.49: the treasury keeps its routes, cancelled ones too, and they refer to the instalments. The contract
+        // is locked before its instalments, as the contract page does; a new route locks the instalment.
+        // S0.50 (Owner decision): only a contract nothing was recorded on is deleted.
+        $refusal = DB::transaction(static function () use ($tenantId, $contractModel): ?string {
+            Contract::query()->whereKey($contractModel->getKey())->lockForUpdate()->value('id');
+            $paymentIds = ContractPayment::query()
+                ->where('tenant_id', $tenantId)
+                ->where('contract_id', $contractModel->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id');
+            if (TreasuryPaymentRoute::query()->where('tenant_id', $tenantId)->whereIn('linked_contract_payment_id', $paymentIds)->exists()) {
+                return 'Hợp đồng có đợt thu đã có tuyến tiền ở Ngân quỹ nên không xóa được.';
+            }
+            $recorded = $paymentIds->isEmpty() ? [] : ['contract_payments' => 'đợt thu'];
+            foreach (self::RECORDS as $table => $label) {
+                if (DB::table($table)->where('contract_id', $contractModel->getKey())->exists()) {
+                    $recorded[$table] = $label;
+                }
+            }
+            if ($recorded !== []) {
+                // Certificates and receipts are never deleted, so nothing else should be deleted for the sake of this contract.
+                return 'Hợp đồng đã có ' . implode(', ', $recorded) . ' nên không xóa được. ' . (array_intersect(['payment_certificates', 'material_receipts'], array_keys($recorded)) !== []
+                    ? 'Hãy giữ lại hợp đồng này.'
+                    : 'Chỉ xóa những mục nhập nhầm rồi thử lại; nếu là số liệu thật thì giữ lại hợp đồng.');
+            }
+            $contractModel->delete();
+
+            return null;
+        });
+        if ($refusal !== null) {
+            return $this->validationError(['contract' => [$refusal]]);
+        }
 
         return $this->successResponse(null, 'Contract deleted successfully');
     }

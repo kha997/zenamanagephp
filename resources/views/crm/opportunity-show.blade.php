@@ -64,9 +64,13 @@
             @endif
             @if ($opportunity->convertedProject)
                 <x-ui.field-value label="Dự án">
-                    <a href="/app/projects/{{ $opportunity->convertedProject->id }}" class="operator-link">
+                    @if (\App\Support\DashboardProjectScope::allowsFor(auth()->user(), (string) $opportunity->convertedProject->id))
+                        <a href="/app/projects/{{ $opportunity->convertedProject->id }}" class="operator-link">
+                            {{ $opportunity->convertedProject->name }} ({{ $opportunity->convertedProject->code }})
+                        </a>
+                    @else
                         {{ $opportunity->convertedProject->name }} ({{ $opportunity->convertedProject->code }})
-                    </a>
+                    @endif
                 </x-ui.field-value>
             @endif
         </div>
@@ -358,7 +362,7 @@
                                 <td>{{ $q->revision_no }}</td>
                                 <td>{{ number_format($q->total, 0, ',', '.') }}₫</td>
                                 <td><x-ui.status-badge :status="$q->status" /></td>
-                                <td>{{ $q->sent_at ? $q->sent_at->format('d/m/Y') : '—' }}</td>
+                                <td>{{ $q->sent_at ? \App\Support\SiteTime::format($q->sent_at, 'd/m/Y') : '—' }}</td>
                                 <td>
                                     <a href="{{ route('operator.crm.quotes.show', $q->id) }}" class="operator-link">Xem</a>
                                 </td>
@@ -419,7 +423,7 @@
                 @foreach ($events as $event)
                     <li class="text-sm">
                         <span class="font-medium text-slate-900">{{ $event->event_key }}</span>
-                        <span class="text-slate-500">— {{ $event->actor?->name ?? 'Hệ thống' }} · {{ optional($event->occurred_at)->format('d/m/Y H:i') }}</span>
+                        <span class="text-slate-500">— {{ $event->actor?->name ?? 'Hệ thống' }} · {{ \App\Support\SiteTime::format($event->occurred_at, 'd/m/Y H:i') }}</span>
                         @if (($event->payload['from'] ?? null) && ($event->payload['to'] ?? null))
                             <span class="text-slate-500">({{ $stageLabels[$event->payload['from']] ?? $event->payload['from'] }} → {{ $stageLabels[$event->payload['to']] ?? $event->payload['to'] }})</span>
                         @endif

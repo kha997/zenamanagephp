@@ -48,10 +48,10 @@
                 <x-ui.field-value label="Hiệu lực đến" :value="$quote->valid_until->format('d/m/Y')" />
             @endif
             @if ($quote->sent_at)
-                <x-ui.field-value label="Ngày gửi" :value="$quote->sent_at->format('d/m/Y H:i')" />
+                <x-ui.field-value label="Ngày gửi" :value="\App\Support\SiteTime::format($quote->sent_at, 'd/m/Y H:i')" />
             @endif
             @if ($quote->decided_at)
-                <x-ui.field-value label="Ngày chốt" :value="$quote->decided_at->format('d/m/Y H:i')" />
+                <x-ui.field-value label="Ngày chốt" :value="\App\Support\SiteTime::format($quote->decided_at, 'd/m/Y H:i')" />
             @endif
         </div>
         @if ($quote->notes)
@@ -177,7 +177,7 @@
                                 </div>
                                 <div class="operator-field w-32">
                                     <label>Ngày chứng cứ</label>
-                                    <input type="date" name="lines[{{ $i }}][evidence_date]" class="operator-input" max="{{ now()->format('Y-m-d') }}">
+                                    <input type="date" name="lines[{{ $i }}][evidence_date]" class="operator-input" max="{{ \App\Support\SiteTime::today()->format('Y-m-d') }}">
                                 </div>
                                 <div class="w-full text-sm text-gray-500 price-reference-hint" id="price-reference-hint-{{ $i }}"></div>
                                 <button type="button" class="operator-button text-xs" onclick="showPriceReferenceHistory({{ $i }})">Xem lịch sử giá</button>
@@ -361,7 +361,7 @@
             </div>
             <div class="operator-field w-32">
                 <label>Ngày chứng cứ</label>
-                <input type="date" name="lines[${index}][evidence_date]" class="operator-input" max="${new Date().toISOString().slice(0, 10)}">
+                <input type="date" name="lines[${index}][evidence_date]" class="operator-input" max="{{ \App\Support\SiteTime::today()->toDateString() }}">
             </div>
             <div class="w-full text-sm text-gray-500 price-reference-hint" id="price-reference-hint-${index}"></div>
             <button type="button" class="operator-button text-xs" onclick="showPriceReferenceHistory(${index})">Xem lịch sử giá</button>

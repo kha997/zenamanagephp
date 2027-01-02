@@ -41,7 +41,7 @@ use Illuminate\Support\Facades\Log;
  */
 class Task extends Model
 {
-    use HasFactory, HasUlids, HasTimestamps, HasOwnership, HasAuditLog;
+    use HasFactory, HasUlids, HasTimestamps, HasOwnership, HasAuditLog, \App\Models\Concerns\NamesOnlySeenTasks, \App\Models\Concerns\KeepsSubtasks;
     
     protected $table = 'tasks';
     
@@ -190,20 +190,23 @@ class Task extends Model
         $this->update(['progress_percent' => $newProgress]);
         
         // Auto update status based on progress
-        if ($newProgress >= 100 && $this->status !== self::STATUS_COMPLETED) {
+        // OWN-2026-024 S0.58: a cancelled task may stand at 100% and stays cancelled (UpdateTaskRequest allows exactly that).
+        if ($newProgress >= 100 && !in_array($this->status, [self::STATUS_COMPLETED, self::STATUS_CANCELLED], true)) {
             $this->update(['status' => self::STATUS_COMPLETED]);
         } elseif ($newProgress > 0 && $this->status === self::STATUS_PENDING) {
             $this->update(['status' => self::STATUS_IN_PROGRESS]);
         }
         
         // Dispatch event
+        // OWN-2026-024 S0.58: the key is `id`; there is no `ulid`, and an event without its task is refused with the whole edit.
         EventBus::dispatch('Task.Progress.Updated', [
-            'task_id' => $this->ulid,
-            'project_id' => $this->project->ulid,
-            'component_id' => $this->component?->ulid,
+            'entityId' => $this->id,
+            'task_id' => $this->id,
+            'project_id' => $this->project->id,
+            'component_id' => $this->component?->id,
             'old_progress' => $oldProgress,
             'new_progress' => $newProgress,
-            'actor_id' => $this->resolveActorId() ?? 'system'
+            'actor_id' => AuthHelper::idOrSystem()
         ]);
     }
 

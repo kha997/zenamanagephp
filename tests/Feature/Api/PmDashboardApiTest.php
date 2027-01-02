@@ -12,6 +12,7 @@ use App\Models\Task;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserRoleProject;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -190,8 +191,8 @@ class PmDashboardApiTest extends TestCase
         $project->forceFill([
             'budget_total' => 100000,
             'budget_actual' => 25000,
-            'start_date' => now()->subDays(10)->toDateString(),
-            'end_date' => now()->addDays(10)->toDateString(),
+            'start_date' => SiteTime::today()->subDays(10)->toDateString(),
+            'end_date' => SiteTime::today()->addDays(10)->toDateString(),
         ])->save();
 
         $this->createTask($project, [
@@ -215,22 +216,22 @@ class PmDashboardApiTest extends TestCase
             'project_id' => (string) $project->id,
             'name' => 'Foundation complete',
             'status' => ProjectMilestone::STATUS_COMPLETED,
-            'target_date' => now()->subDays(5)->toDateString(),
-            'completed_date' => now()->subDays(4)->toDateString(),
+            'target_date' => SiteTime::today()->subDays(5)->toDateString(),
+            'completed_date' => SiteTime::today()->subDays(4)->toDateString(),
             'created_by' => (string) $this->actor->id,
         ]);
         $upcomingMilestone = ProjectMilestone::query()->create([
             'project_id' => (string) $project->id,
             'name' => 'Frame inspection',
             'status' => ProjectMilestone::STATUS_PENDING,
-            'target_date' => now()->addDays(3)->toDateString(),
+            'target_date' => SiteTime::today()->addDays(3)->toDateString(),
             'created_by' => (string) $this->actor->id,
         ]);
         ProjectMilestone::query()->create([
             'project_id' => (string) $project->id,
             'name' => 'Delayed handoff',
             'status' => ProjectMilestone::STATUS_OVERDUE,
-            'target_date' => now()->subDay()->toDateString(),
+            'target_date' => SiteTime::today()->subDay()->toDateString(),
             'created_by' => (string) $this->actor->id,
         ]);
 
@@ -282,19 +283,19 @@ class PmDashboardApiTest extends TestCase
             'project_id' => (string) $project->id,
             'name' => 'Late pending',
             'status' => ProjectMilestone::STATUS_PENDING,
-            'target_date' => now()->subDays(2)->toDateString(),
+            'target_date' => SiteTime::today()->subDays(2)->toDateString(),
         ]);
         ProjectMilestone::query()->create([
             'project_id' => (string) $project->id,
             'name' => 'Due today',
             'status' => ProjectMilestone::STATUS_PENDING,
-            'target_date' => now()->toDateString(),
+            'target_date' => SiteTime::today()->toDateString(),
         ]);
         ProjectMilestone::query()->create([
             'project_id' => (string) $project->id,
             'name' => 'Cancelled late',
             'status' => ProjectMilestone::STATUS_CANCELLED,
-            'target_date' => now()->subDays(3)->toDateString(),
+            'target_date' => SiteTime::today()->subDays(3)->toDateString(),
         ]);
 
         $this->withHeaders($this->headers)
@@ -326,8 +327,8 @@ class PmDashboardApiTest extends TestCase
     public function test_timeline_progress_is_clamped_to_zero_when_project_starts_in_the_future(): void
     {
         $project = $this->createAssignedProject('Future start project', Project::STATUS_PLANNING, [
-            'start_date' => now()->addDays(10)->toDateString(),
-            'end_date' => now()->addDays(30)->toDateString(),
+            'start_date' => SiteTime::today()->addDays(10)->toDateString(),
+            'end_date' => SiteTime::today()->addDays(30)->toDateString(),
         ]);
 
         $this->withHeaders($this->headers)
@@ -341,8 +342,8 @@ class PmDashboardApiTest extends TestCase
     public function test_timeline_progress_is_clamped_to_one_hundred_when_project_has_ended(): void
     {
         $project = $this->createAssignedProject('Ended project', Project::STATUS_COMPLETED, [
-            'start_date' => now()->subDays(30)->toDateString(),
-            'end_date' => now()->subDays(10)->toDateString(),
+            'start_date' => SiteTime::today()->subDays(30)->toDateString(),
+            'end_date' => SiteTime::today()->subDays(10)->toDateString(),
         ]);
 
         $this->withHeaders($this->headers)
@@ -451,8 +452,8 @@ class PmDashboardApiTest extends TestCase
             'project_id' => (string) $project->id,
             'name' => 'Unaffected milestone',
             'status' => ProjectMilestone::STATUS_COMPLETED,
-            'target_date' => now()->subDays(5)->toDateString(),
-            'completed_date' => now()->subDays(4)->toDateString(),
+            'target_date' => SiteTime::today()->subDays(5)->toDateString(),
+            'completed_date' => SiteTime::today()->subDays(4)->toDateString(),
             'created_by' => (string) $this->actor->id,
         ]);
 

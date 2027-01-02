@@ -85,7 +85,7 @@
 
                 <div class="operator-field">
                     <label for="receipt_number">Mã phiếu nhập</label>
-                    <input id="receipt_number" name="receipt_number" type="text" class="operator-input" value="{{ old('receipt_number', 'GRN-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4))) }}" required>
+                    <input id="receipt_number" name="receipt_number" type="text" class="operator-input" value="{{ old('receipt_number', 'GRN-' . \App\Support\SiteTime::today()->format('Ymd') . '-' . strtoupper(Str::random(4))) }}" required>
                 </div>
 
                 <div class="operator-field">

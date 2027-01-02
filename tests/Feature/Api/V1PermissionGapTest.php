@@ -34,7 +34,7 @@ class V1PermissionGapTest extends TestCase
 
     public function test_project_manager_can_list_project_baselines(): void
     {
-        $pm = $this->userWithRole('Project Manager');
+        $pm = $this->createTenantUser($this->tenant, [], ['Project Manager'], ['project.view']); // OWN-2026-024 S0.29: as production:rbac gives it
         $project = $this->projectFor($pm);
 
         $this->apiGet("/api/v1/projects/{$project->id}/baselines", $this->headersFor($pm)) // ssot-allow-hardcode (unnamed v1 compatibility route)

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\ContractPayment;
 use App\Models\Opportunity;
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\Cache;
 
 class BusinessKpiService
@@ -29,7 +30,7 @@ class BusinessKpiService
                 ->where('pipeline_stage', Opportunity::STAGE_WON)
                 ->get(['updated_at', 'estimated_fee', 'external_quote_snapshot'])
                 ->each(function (Opportunity $opportunity) use (&$result): void {
-                    $month = $opportunity->updated_at->format('Y-m');
+                    $month = (string) SiteTime::format($opportunity->updated_at, 'Y-m'); // the month at the site (S0.36)
                     $revenue = $this->revenueFor($opportunity);
                     $result[$month] = ($result[$month] ?? 0.0) + $revenue;
                 });
@@ -69,7 +70,7 @@ class BusinessKpiService
             $payments = (clone $unpaid)->get();
 
             $total = (float) $payments->sum('amount');
-            $overdue = $payments->filter(fn ($p) => $p->due_date < now());
+            $overdue = $payments->filter(fn ($p) => SiteTime::isPastDue($p->due_date));
 
             $aging = [
                 'not_due' => 0.0,
@@ -80,7 +81,7 @@ class BusinessKpiService
             ];
 
             foreach ($payments as $payment) {
-                $daysOverdue = now()->diffInDays($payment->due_date, false) * -1;
+                $daysOverdue = $payment->due_date === null ? 0 : (int) $payment->due_date->diffInDays(SiteTime::today(), false);
                 $amount = (float) $payment->amount;
 
                 if ($daysOverdue <= 0) {

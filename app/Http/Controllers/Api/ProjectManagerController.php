@@ -8,7 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Task;
 use App\Services\ErrorEnvelopeService;
-use Carbon\Carbon;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -174,7 +174,7 @@ class ProjectManagerController extends Controller
             $totalProjects = $managedProjects->count();
             $activeProjects = $managedProjects->whereIn('status', ['active', 'in_progress'])->count();
             $completedProjects = $managedProjects->where('status', 'completed')->count();
-            $overdueProjects = $managedProjects->where('end_date', '<', now())->whereNotIn('status', ['completed', 'cancelled'])->count();
+            $overdueProjects = $managedProjects->filter(fn ($project) => SiteTime::isPastDue($project->end_date))->whereNotIn('status', ['completed', 'cancelled'])->count();
 
             // Get task statistics
             $totalTasks = Task::whereIn('project_id', $projectIds)->count();
@@ -182,7 +182,7 @@ class ProjectManagerController extends Controller
             $pendingTasks = Task::whereIn('project_id', $projectIds)->whereIn('status', [Task::STATUS_PENDING, Task::STATUS_IN_PROGRESS, 'todo'])->count();
             $overdueTasks = Task::whereIn('project_id', $projectIds)
                 ->whereNotNull('end_date')
-                ->whereDate('end_date', '<', Carbon::today())
+                ->whereDate('end_date', '<', SiteTime::today())
                 ->whereNotIn('status', [Task::STATUS_COMPLETED, 'done', 'cancelled'])
                 ->count();
 

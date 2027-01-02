@@ -10,6 +10,7 @@ use Src\CoreProject\Models\Component;
 use Tests\TestCase;
 use Tests\Traits\AuthenticationTrait;
 use Tests\Traits\DatabaseTrait;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\RouteNameTrait;
 
 /**
@@ -19,6 +20,7 @@ class ComponentApiTest extends TestCase
 {
     use DatabaseTrait;
     use AuthenticationTrait;
+    use JoinsProjects;
     use RouteNameTrait;
     use WithFaker;
 
@@ -28,6 +30,7 @@ class ComponentApiTest extends TestCase
     public function test_can_get_components_for_project(): void
     {
         $user = $this->actingAsUser();
+        $this->grantThroughTestRole($user, ['component.read']); // OWN-2026-024 H3: the route code (not an Owner code under D3), bypass removed
 
         $project = Project::factory()->create([
             'tenant_id' => $user->tenant_id,
@@ -67,10 +70,12 @@ class ComponentApiTest extends TestCase
     public function test_can_create_component_for_project(): void
     {
         $user = $this->actingAsUser();
+        $this->grantThroughTestRole($user, ['project.view', 'component.create']); // OWN-2026-024 H3: the route code (not an Owner code under D3), bypass removed
 
         $project = Project::factory()->create([
             'tenant_id' => $user->tenant_id,
         ]);
+        $this->joinProject($project, $user); // OWN-2026-024 S0.29: a component is changed by who may see its project
 
         $componentData = [
             'name' => 'New Component',
@@ -102,10 +107,12 @@ class ComponentApiTest extends TestCase
     public function test_can_create_hierarchical_components(): void
     {
         $user = $this->actingAsUser();
+        $this->grantThroughTestRole($user, ['project.view', 'component.create']); // OWN-2026-024 H3: the route code (not an Owner code under D3), bypass removed
 
         $project = Project::factory()->create([
             'tenant_id' => $user->tenant_id,
         ]);
+        $this->joinProject($project, $user); // OWN-2026-024 S0.29: a component is changed by who may see its project
 
         // Tạo parent component
         $parentComponent = Component::factory()->create([
@@ -138,10 +145,12 @@ class ComponentApiTest extends TestCase
     public function test_update_component_progress_triggers_event(): void
     {
         $user = $this->actingAsUser();
+        $this->grantThroughTestRole($user, ['project.view', 'component.update']); // OWN-2026-024 H3: the route code (not an Owner code under D3), bypass removed
 
         $project = Project::factory()->create([
             'tenant_id' => $user->tenant_id,
         ]);
+        $this->joinProject($project, $user); // OWN-2026-024 S0.29: a component is changed by who may see its project
 
         $component = Component::factory()->create([
             'project_id' => $project->id,

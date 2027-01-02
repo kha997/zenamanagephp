@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Requests;
 
+use App\Support\SiteTime;
 use App\Http\Requests\BaseApiRequest;
 use Illuminate\Validation\Rule;
 
@@ -48,7 +49,7 @@ class StoreProjectRequest extends BaseApiRequest
             'start_date' => [
                 'required',
                 'date',
-                'after_or_equal:today'
+                'after_or_equal:' . SiteTime::today()->toDateString()
             ],
             'end_date' => [
                 'required',

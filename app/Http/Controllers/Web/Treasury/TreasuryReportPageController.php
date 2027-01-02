@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\Treasury\TreasuryReportService;
 use App\Services\Treasury\TreasuryTimelineService;
+use App\Support\SiteTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -46,7 +47,7 @@ class TreasuryReportPageController extends Controller
     {
         $model = $this->findProject($project);
         $this->authorize('treasury.view-project', $model);
-        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month')) === 1 ? (string) $request->query('month') : Carbon::now()->format('Y-m');
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month')) === 1 ? (string) $request->query('month') : SiteTime::today()->format('Y-m');
         $start = Carbon::createFromFormat('Y-m-d', $month . '-01');
 
         return view('treasury.timeline', [

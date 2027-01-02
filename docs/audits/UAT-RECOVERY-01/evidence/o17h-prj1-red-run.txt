@@ -1,0 +1,48 @@
+# PRJ-1 RED run, 2026-11-30, before any ProjectController change (tree includes the CMP-1 component repair). SQLite.
+PHPUnit 11.5.57 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.2.32
+Configuration: phpunit.xml
+
+FF.F.                                                               5 / 5 (100%)
+
+Time: 00:05.782, Memory: 91.00 MB
+
+There were 3 failures:
+
+1) Tests\Feature\Recovery\UatRecovery09bPrj1ProjectTenantIsolationTest::test_the_project_list_returns_only_the_actors_company
+Failed asserting that '{"status":"success","data":{"projects":[{"id":"01M8PMWTZCT031A4D6PZT3F4J4","ulid":null,"tenant_id":"01M8PMWTY5RSKRWZFKKX1AH6RP","name":"B-EMPTY-PROJECT","description":"Inventore consequatur pariatur aut magni consequuntur eligendi sapiente. Dolor voluptates nam et quam accusantium. Tempore officia dolorem maxime magnam dignissimos recusandae et. Vel et illo commodi at ab dol
+
+tests/Feature/Recovery/UatRecovery09bPrj1ProjectTenantIsolationTest.php:83
+
+2) Tests\Feature\Recovery\UatRecovery09bPrj1ProjectTenantIsolationTest::test_a_foreign_project_cannot_be_read_updated_or_deleted_and_looks_missing
+PATCH: {"status":"success","data":{"project":{"id":"01M8PMWVFDBDXNY1R5526PKRWZ","ulid":null,"tenant_id":"01M8PMWVDTFC6CY94KWN7M5M7Y","name":"B-SECRET-PROJECT","description":"written by tenant A","start_date":"2026-12-14","end_date":"2027-03-21","status":"active","status_label":"Active","progress":23.04,"planned_cost":null,"actual_cost":0,"tags":"[\"aperiam\",\"tenetur\",\"ipsum\"]","visibility":nu
+Failed asserting that 200 is identical to 404.
+
+tests/Feature/Recovery/UatRecovery09bPrj1ProjectTenantIsolationTest.php:108
+
+3) Tests\Feature\Recovery\UatRecovery09bPrj1ProjectTenantIsolationTest::test_components_are_embedded_only_for_component_readers_and_only_inside_the_boundary
+show
+Failed asserting that '{"status":"success","data":{"project":{"id":"01M8PMWW8XYK22MDS4GRJ8RQ94","ulid":null,"tenant_id":"01M8PMWW8F2PFBE81WJEDV68ZR","name":"A-OWN-PROJECT","description":"Incidunt dicta est et repellat dolor. Voluptatem et aspernatur qui voluptates quis. Placeat modi libero voluptate vitae.","start_date":"2026-12-04","end_date":"2027-02-05","status":"on_hold","status_label":"On Hol
+
+tests/Feature/Recovery/UatRecovery09bPrj1ProjectTenantIsolationTest.php:146
+
+FAILURES!
+Tests: 5, Assertions: 1331, Failures: 3.
+
+## Probe before the test was written (same tree)
+PROBE GET /api/v1/projects => 200 foreignProject=LEAKED foreignComponent=LEAKED
+PROBE GET /api/v1/projects/{B} => 404 foreignProject=no foreignComponent=no {"status":"error","success":false,"message":"D\u1ef1 \u00e1n kh\u00f4ng t\u1ed3n t\u1ea1i.","error":{"id":"req_h7ZeJkf3","co
+PROBE PATCH /api/v1/projects/{B} => 200 foreignProject=LEAKED foreignComponent=LEAKED
+PROBE PATCH /api/v1/projects/{B} => 200 foreignProject=no foreignComponent=LEAKED
+PROBE PATCH /api/v1/projects/{B} => 200 foreignProject=no foreignComponent=LEAKED
+PROBE DELETE /api/v1/projects/{B} => 200 foreignProject=no foreignComponent=no
+PROBE B project name now: renamed by tenant A | description: written by tenant A
+PROBE B empty project after DELETE: GONE
+
+## Reviewer sweep, highest item, probed 2026-11-30 on the final tree (NOT fixed, outside the approved scope): BSL-1
+# tenant-A seeded Project Member (GET) and Project Manager (DELETE) against a tenant-B baseline
+PROBE GET /api/v1/baselines/{B} => 500 foreignData=no {"status":"error","success":false,"message":"Server Error","error":{"id":"req_zW2Oc1JN","code":"E500.SERVER_ERROR","message":"Server Error","detai
+PROBE GET /api/v1/projects/{B}/baselines => 500 foreignData=no {"status":"error","success":false,"message":"Server Error","error":{"id":"req_wou5w2tu","code":"E500.SERVER_ERROR","message":"Server Erro
+PROBE DELETE /api/v1/baselines/{B} => 200 foreignData=no
+PROBE foreign baseline row still exists: NO

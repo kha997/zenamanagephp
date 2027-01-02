@@ -54,7 +54,7 @@ class InvitationEmail extends Mailable implements ShouldQueue
                 'inviterName' => $this->inviterName,
                 'projectName' => $this->invitation->project->name ?? null,
                 'roleDisplayName' => $this->getRoleDisplayName(),
-                'expiresAt' => $this->invitation->expires_at->format('F d, Y \a\t g:i A'),
+                'expiresAt' => \App\Support\SiteTime::format($this->invitation->expires_at, 'F d, Y \a\t g:i A'),
                 'daysUntilExpiry' => $this->invitation->expires_at->diffInDays(now()),
             ]
         );

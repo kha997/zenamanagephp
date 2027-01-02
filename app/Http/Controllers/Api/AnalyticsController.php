@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Src\CoreProject\Models\Project;
@@ -26,7 +27,7 @@ class AnalyticsController extends Controller
             $completedTasks = Task::where('status', 'completed')->count();
             $inProgressTasks = Task::where('status', 'in_progress')->count();
             $pendingTasks = Task::where('status', 'pending')->count();
-            $overdueTasks = Task::where('end_date', '<', now())->where('status', '!=', 'completed')->count();
+            $overdueTasks = Task::where('end_date', '<', SiteTime::today()->toDateString())->whereNotIn('status', ['completed', 'cancelled'])->count();
 
             // Progress statistics
             $avgProgress = Task::avg('progress_percent') ?? 0;
@@ -75,8 +76,8 @@ class AnalyticsController extends Controller
             // Performance metrics
             $onTrackTasks = Task::where('progress_percent', '>=', 75)->count();
             $behindScheduleTasks = Task::where('progress_percent', '<', 50)->count();
-            $atRiskTasks = Task::where('end_date', '<', now()->addDays(7))
-                ->where('status', '!=', 'completed')
+            $atRiskTasks = Task::where('end_date', '<', SiteTime::today()->addDays(8)->toDateString()) // up to and including the seventh day
+                ->whereNotIn('status', ['completed', 'cancelled'])
                 ->count();
 
             return response()->json([

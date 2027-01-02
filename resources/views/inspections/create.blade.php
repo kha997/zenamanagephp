@@ -8,6 +8,7 @@
         title="Tạo phiên kiểm định"
         description="Lên lịch phiên kiểm định mới từ kế hoạch QC."
     >
+        <x-ui.button-link :href="route('operator.qc-plans.create')" variant="secondary">Tạo kế hoạch QC</x-ui.button-link>
         <x-ui.button-link :href="route('operator.inspections.index')" variant="secondary">Quay lại</x-ui.button-link>
     </x-ui.page-header>
 
@@ -24,7 +25,8 @@
 
         @if ($qcPlans->isEmpty())
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                Chưa có kế hoạch QC nào trong tenant. Cần tạo kế hoạch QC trước khi lập phiên kiểm định.
+                Chưa có kế hoạch QC cho dự án bạn quản lý. Cần tạo kế hoạch QC trước khi lập phiên kiểm định.
+                <a href="{{ route('operator.qc-plans.create') }}" class="operator-link">Tạo kế hoạch QC</a>
             </div>
         @else
             <form method="POST" action="{{ route('operator.inspections.store') }}" class="space-y-5">

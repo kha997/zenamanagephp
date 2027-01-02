@@ -13,10 +13,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 class ProjectContractsRollupTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -35,6 +37,7 @@ class ProjectContractsRollupTest extends TestCase
         $this->tenant = Tenant::factory()->create();
         $this->user = $this->createTenantUser($this->tenant, [], ['admin'], ['project.view', 'contract.view']);
         $this->project = Project::factory()->create(['tenant_id' => (string) $this->tenant->id]);
+        $this->joinProject($this->project, $this->user);
 
         $design = Contract::query()->create([
             'tenant_id' => (string) $this->tenant->id,

@@ -59,12 +59,12 @@
                         <td class="text-sm text-slate-600">{{ $document->project?->name ?? '—' }}</td>
                         <td><x-ui.status-badge :status="$document->status ?? 'pending'" /></td>
                         <td class="text-sm text-slate-600">{{ $document->uploader?->name ?? '—' }}</td>
-                        <td class="text-sm text-slate-600">{{ optional($document->created_at)->format('d/m/Y H:i') }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($document->created_at, 'd/m/Y H:i') }}</td>
                         <td class="text-sm text-slate-600">
                             @if (in_array($document->status, ['approved', 'rejected'], true))
                                 {{ $decisionUsers[$document->decision_by_id] ?? '—' }}
                                 @if ($document->decision_at)
-                                    <div class="text-xs text-slate-400">{{ $document->decision_at->format('d/m/Y H:i') }}</div>
+                                    <div class="text-xs text-slate-400">{{ \App\Support\SiteTime::format($document->decision_at, 'd/m/Y H:i') }}</div>
                                 @endif
                                 @if ($document->decision_note)
                                     <div class="text-xs text-slate-500">{{ $document->decision_note }}</div>

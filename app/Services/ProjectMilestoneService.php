@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Project;
 use App\Models\ProjectMilestone;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -213,7 +214,7 @@ class ProjectMilestoneService
 
     private function completedDate(?string $value): string
     {
-        $today = Carbon::today()->toDateString();
+        $today = SiteTime::today()->toDateString();
         if ($value === null || trim($value) === '') {
             return $today;
         }

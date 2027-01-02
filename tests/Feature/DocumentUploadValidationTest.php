@@ -89,7 +89,6 @@ class DocumentUploadValidationTest extends TestCase
     {
         $services = [
             \App\Services\FileStorageService::class,
-            \App\Services\EnhancedMimeValidationService::class,
             \Src\Foundation\Services\FileStorageService::class,
             \Src\Foundation\Services\EnhancedMimeValidationService::class,
         ];

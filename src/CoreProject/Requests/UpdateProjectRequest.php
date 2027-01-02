@@ -16,6 +16,20 @@ class UpdateProjectRequest extends BaseApiRequest
     /**
      * Các quy tắc validation cho request
      */
+    /**
+     * OWN-2026-024 PRJ-1: the project must belong to the actor's tenant BEFORE any rule runs, so validation never speaks about
+     * another company's project; a foreign id is a 404 like a missing one.
+     */
+    public function authorize(): bool
+    {
+        $tenantId = (string) ($this->user()?->tenant_id ?? '');
+        abort_if($tenantId === '', 403);
+        // S0.29: a project the actor may not see is missing too.
+        Project::query()->where('tenant_id', $tenantId)->where(fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::idsFor($this->user())))->findOrFail((string) $this->route('project'));
+
+        return true;
+    }
+
     public function rules(): array
     {
         $projectId = $this->route('project');

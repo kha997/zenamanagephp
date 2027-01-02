@@ -53,6 +53,8 @@ class DocumentApiTest extends TestCase
             'document.create',
             'document.update',
             'document.delete',
+            // OWN-2026-024 S0.13: opening a document by id needs its project to be one the user can see.
+            'project.view',
         ]);
 
         $token = $this->user->createToken('document-test-token')->plainTextToken;
@@ -62,6 +64,7 @@ class DocumentApiTest extends TestCase
 
         $this->project = Project::factory()->create([
             'tenant_id' => $this->tenant->id,
+            'pm_id' => $this->user->id,
         ]);
     }
 

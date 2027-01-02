@@ -12,6 +12,7 @@ use App\Models\Treasury\TreasuryLedgerEntry as Entry;
 use App\Models\Treasury\TreasuryReconciliation as Reconciliation;
 use App\Models\Treasury\TreasuryWallet;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -279,7 +280,7 @@ class TreasuryBankImportService
             $reconciliation = $this->reconciliation->reconcile($project, $actor, $wallet, [
                 'reconciliation_type' => TreasuryReconciliationService::TYPE_BANK_STATEMENT,
                 'external_reference' => $import->statement_reference,
-                'reconciled_at' => Carbon::today()->toDateString(),
+                'reconciled_at' => SiteTime::today()->toDateString(),
                 'ledger_entry_ids' => array_values(array_map('strval', $pairs)),
             ]);
             foreach ($pairs as $lineId => $entryId) {

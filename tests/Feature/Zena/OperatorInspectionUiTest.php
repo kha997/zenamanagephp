@@ -45,6 +45,8 @@ class OperatorInspectionUiTest extends TestCase
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Inspection UI Project',
             'code' => 'PRJ-INS-001',
+            // OWN-2026-024 S0.19 (Owner, 2026-12-19, "Đồng ý bảng quyền trên"): the project's manager creates its inspections.
+            'pm_id' => (string) $this->user->id,
         ]);
 
         $this->qcPlan = QcPlan::query()->create([

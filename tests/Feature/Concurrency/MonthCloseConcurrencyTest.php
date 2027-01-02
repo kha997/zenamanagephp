@@ -32,6 +32,7 @@ use Tests\Traits\TenantUserFactoryTrait;
  * - 3a overhead close vs payroll reopen: reopen refused; never "overhead closed, payroll open".
  * - 3b payroll reopen vs overhead close: overhead close refused (payroll no longer closed).
  * - 4  two overhead closes: exactly one; one set of overhead allocations.
+ * - 5  two people typing time at once do not wait for each other (OWN-2026-024 S0.35).
  */
 #[Group('stress')]
 class MonthCloseConcurrencyTest extends TestCase
@@ -164,6 +165,28 @@ class MonthCloseConcurrencyTest extends TestCase
         $this->assertGreaterThan(0, count($keys));
         $this->assertSame(count($keys), count(array_unique($keys)), 'overhead must be allocated once');
         $this->assertSame(1, DB::table('audit_logs')->where('action', 'overhead.period.closed')->count());
+    }
+
+    public function test_5_two_people_typing_time_at_once_do_not_wait_for_each_other(): void
+    {
+        $this->fixture();
+        $colleague = $this->createTenantUser($this->tenant, ['name' => 'Kỹ sư B'], ['mc_worker'], ['task.view']);
+        $command = static fn (User $user, string $hold): Process => new Process(
+            [(string) (new PhpExecutableFinder())->find(), 'artisan', 'time:concurrency-test-add', (string) $user->id, self::MONTH . '-20', '60', '--hold=' . $hold],
+            base_path(),
+            ['DB_CONNECTION' => 'mysql']
+        );
+        $first = $command($this->worker, '10');
+        $first->start();
+        $first->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'LOCKED'));
+        $second = $command($colleague, '0');
+        $second->run();
+        $waited = !$first->isRunning() || str_contains($first->getOutput(), 'RELEASE');
+        $first->wait();
+
+        $this->assertProcess($first, 0, 'OK', [$first, $second]);
+        $this->assertProcess($second, 0, 'OK', [$first, $second]);
+        $this->assertFalse($waited, 'the second person waited for the first');
     }
 
     /**

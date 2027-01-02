@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * GAP-112 — one block of a person's working time: on a task (and so its project) or on a fixed non-project category
- * (C-1). Timer entries are running until stopped; manual and stopped entries wait for review (R-1).
+ * (C-1). work_date, started_at and ended_at are the clock at the site (OWN-2026-024 S0.35), reviewed_at is UTC. Timer entries are running until stopped; manual and stopped entries wait for review (R-1).
  *
  * @property string $id
  * @property string $tenant_id
@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $reviewed_by
  * @property \Illuminate\Support\Carbon|null $reviewed_at
  * @property string|null $review_note
+ * @property \Illuminate\Support\Carbon|null $created_at
  * @property-read Task|null $task
  * @property-read Project|null $project
  * @property-read User $user

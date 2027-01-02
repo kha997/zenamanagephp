@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Exceptions\RfiEscalationIntegrityException;
+use App\Support\SiteTime;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -228,7 +229,7 @@ class Rfi extends Model
      */
     public function getIsOverdueAttribute(): bool
     {
-        return $this->due_date && $this->due_date->isPast() && in_array($this->status, ['pending', 'in_progress']);
+        return SiteTime::isPastDue($this->due_date) && in_array($this->status, ['pending', 'in_progress']);
     }
 
     /**
@@ -240,7 +241,7 @@ class Rfi extends Model
             return null;
         }
 
-        return now()->diffInDays($this->due_date, false);
+        return (int) SiteTime::today()->diffInDays($this->due_date, false);
     }
 
     /**
@@ -256,7 +257,7 @@ class Rfi extends Model
      */
     public function scopeOverdue($query)
     {
-        return $query->where('due_date', '<', now())
+        return $query->where('due_date', '<', SiteTime::today()->toDateString())
             ->whereIn('status', ['pending', 'in_progress']);
     }
 

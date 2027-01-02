@@ -96,14 +96,14 @@
                         <div class="col-md-6">
                             <div class="info-item">
                                 <label>Ngày tạo:</label>
-                                <span class="info-value">{{ $document->created_at ? $document->created_at->format('d/m/Y H:i') : 'N/A' }}</span>
+                                <span class="info-value">{{ $document->created_at ? \App\Support\SiteTime::format($document->created_at, 'd/m/Y H:i') : 'N/A' }}</span>
                             </div>
                         </div>
                         
                         <div class="col-md-6">
                             <div class="info-item">
                                 <label>Cập nhật cuối:</label>
-                                <span class="info-value">{{ $document->updated_at ? $document->updated_at->format('d/m/Y H:i') : 'N/A' }}</span>
+                                <span class="info-value">{{ $document->updated_at ? \App\Support\SiteTime::format($document->updated_at, 'd/m/Y H:i') : 'N/A' }}</span>
                             </div>
                         </div>
                         

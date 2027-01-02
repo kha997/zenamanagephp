@@ -202,10 +202,10 @@ class BulkOperationsSimpleTest extends TestCase
 
         $result = $this->bulkService->bulkCreateUsers($userData);
 
-        // Should still work - bulk operations don't enforce tenant isolation
-        // That's handled by middleware/controllers
-        $this->assertTrue($result['success'] > 0);
-        $this->assertEquals(1, $result['created']);
+        // OWN-2026-024 BLK-1: this test used to pin the opposite ("handled by middleware/controllers", which it was not).
+        $this->assertSame(0, $result['success']);
+        $this->assertSame(0, $result['created']);
+        $this->assertDatabaseMissing('users', ['email' => 'user1@example.com']);
     }
 
     public function test_bulk_operations_performance()

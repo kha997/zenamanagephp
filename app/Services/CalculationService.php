@@ -6,6 +6,7 @@ use App\Models\ChangeRequest;
 use App\Models\Component;
 use App\Models\Project;
 use App\Models\Task;
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -99,10 +100,10 @@ class CalculationService
 
         $totalDuration = $startDate->diffInDays($endDate);
         $elapsedDuration = $startDate->diffInDays($now);
-        $remainingDuration = $now->diffInDays($endDate);
+        $remainingDuration = SiteTime::today()->diffInDays($endDate);
 
         $progressPercentage = $totalDuration > 0 ? ($elapsedDuration / $totalDuration) * 100 : 0;
-        $isOverdue = $now->isAfter($endDate);
+        $isOverdue = SiteTime::isPastDue($endDate);
 
         // Estimate completion based on current progress
         $estimatedCompletion = null;
@@ -213,7 +214,7 @@ class CalculationService
                     break;
             }
 
-            if ($task->end_date && $task->end_date->isPast() && $task->status !== 'completed') {
+            if (SiteTime::isPastDue($task->end_date) && !in_array($task->status, ['completed', 'cancelled'], true)) {
                 $workload[$userId]['overdue_tasks']++;
             }
         }
@@ -384,7 +385,7 @@ class CalculationService
                 'completed_tasks' => $tasks->where('status', 'completed')->count(),
                 'in_progress_tasks' => $tasks->where('status', 'in_progress')->count(),
                 'pending_tasks' => $tasks->where('status', 'pending')->count(),
-                'overdue_tasks' => $tasks->where('end_date', '<', now())->where('status', '!=', 'completed')->count(),
+                'overdue_tasks' => $tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))->whereNotIn('status', ['completed', 'cancelled'])->count(),
                 'completion_rate' => $tasks->count() > 0 ? ($tasks->where('status', 'completed')->count() / $tasks->count()) * 100 : 0,
             ],
             'component_metrics' => [

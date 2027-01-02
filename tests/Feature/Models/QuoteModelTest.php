@@ -10,6 +10,7 @@ use App\Models\Quote;
 use App\Models\QuoteLineItem;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 use Tests\Traits\TenantUserFactoryTrait;
@@ -118,7 +119,7 @@ class QuoteModelTest extends TestCase
         $tenantB = Tenant::factory()->create();
 
         $num1 = Quote::nextNumber((string) $tenantA->id);
-        $this->assertSame('BG-' . date('Y') . '-0001', $num1);
+        $this->assertSame('BG-' . SiteTime::today()->format('Y') . '-0001', $num1);
 
         // Create a quote for tenantA, then next number should increment
         $opp = $this->makeOpportunity($tenantA);
@@ -132,11 +133,11 @@ class QuoteModelTest extends TestCase
         ]);
 
         $num2 = Quote::nextNumber((string) $tenantA->id);
-        $this->assertSame('BG-' . date('Y') . '-0002', $num2);
+        $this->assertSame('BG-' . SiteTime::today()->format('Y') . '-0002', $num2);
 
         // Different tenant starts at 0001
         $num3 = Quote::nextNumber((string) $tenantB->id);
-        $this->assertSame('BG-' . date('Y') . '-0001', $num3);
+        $this->assertSame('BG-' . SiteTime::today()->format('Y') . '-0001', $num3);
     }
 
     public function test_next_revision_increments_per_opportunity(): void

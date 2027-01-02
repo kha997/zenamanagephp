@@ -11,7 +11,9 @@ use App\Models\Project;
 use App\Models\Submittal;
 use App\Models\Vendor;
 use App\Services\SubmittalLifecycleService;
+use App\Support\DashboardProjectScope;
 use App\Support\SubmittalContentRules;
+use App\Support\VisibleRecordScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +37,7 @@ class SubmittalPageController extends Controller
         $query = Submittal::query()
             ->where('tenant_id', $tenantId)
             ->with(['project:id,tenant_id,name,code', 'submittedBy:id,name']);
+        VisibleRecordScope::listSubmittals($query, Auth::user());
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -62,6 +65,7 @@ class SubmittalPageController extends Controller
         return view('submittals.create', [
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
             'vendors' => Vendor::query()
@@ -262,15 +266,17 @@ class SubmittalPageController extends Controller
         $user = Auth::user();
         $tenantId = (string) $user?->tenant_id;
 
-        return Submittal::query()
+        $query = Submittal::query()
             ->where('tenant_id', $tenantId)
             ->with([
                 'project:id,tenant_id,name,code',
                 'submittedBy:id,name',
                 'reviewedBy:id,name',
                 'rejectedBy:id,name',
-            ])
-            ->findOrFail($id);
+            ]);
+        VisibleRecordScope::listSubmittals($query, $user);
+
+        return $query->findOrFail($id);
     }
 
     private function handleMutationResponse(JsonResponse $response, string $successUrl, string $successMessage, ?string $errorBag = null): RedirectResponse

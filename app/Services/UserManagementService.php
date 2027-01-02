@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -98,7 +99,7 @@ class UserManagementService
         // Check tenant access
         $tenantId = $this->getCurrentTenantId($request);
         if ($tenantId && $user->tenant_id !== $tenantId) {
-            throw new \UnauthorizedHttpException('', 'Không có quyền truy cập user này');
+            throw (new ModelNotFoundException())->setModel(User::class, [$id]);
         }
 
         return $user;
@@ -114,7 +115,7 @@ class UserManagementService
         // Check tenant access
         $tenantId = $this->getCurrentTenantId($request);
         if ($tenantId && $user->tenant_id !== $tenantId) {
-            throw new \UnauthorizedHttpException('', 'Không có quyền cập nhật user này');
+            throw (new ModelNotFoundException())->setModel(User::class, [$id]);
         }
 
         $validator = $this->getUpdateUserValidator($request, $id);
@@ -147,7 +148,7 @@ class UserManagementService
         // Check tenant access
         $tenantId = $this->getCurrentTenantId($request);
         if ($tenantId && $user->tenant_id !== $tenantId) {
-            throw new \UnauthorizedHttpException('', 'Không có quyền xóa user này');
+            throw (new ModelNotFoundException())->setModel(User::class, [$id]);
         }
 
         $user->delete();

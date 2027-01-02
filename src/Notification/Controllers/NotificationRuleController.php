@@ -71,13 +71,12 @@ class NotificationRuleController
             
             $projectId = $request->get('project_id');
             $eventKey = $request->get('event_key');
-            $isEnabled = $request->get('is_enabled');
             
             $rules = $this->notificationRuleService->getUserRules(
                 $userId,
-                $projectId,
-                $eventKey,
-                $isEnabled
+                is_string($projectId) && $projectId !== '' ? $projectId : null,
+                is_string($eventKey) && $eventKey !== '' ? $eventKey : null,
+                $request->filled('is_enabled') ? $request->boolean('is_enabled') : null
             );
 
             return JSendResponse::success(
@@ -322,10 +321,10 @@ class NotificationRuleController
     /**
      * Lấy notification rules theo project
      *
-     * @param int $projectId
+     * @param string $projectId
      * @return JsonResponse
      */
-    public function getByProject(int $projectId): JsonResponse
+    public function getByProject(string $projectId): JsonResponse
     {
         try {
             $userId = $this->getUserId();
@@ -333,10 +332,7 @@ class NotificationRuleController
                 return JSendResponse::error('Người dùng chưa được xác thực', 401);
             }
             
-            $rules = $this->notificationRuleService->getRulesByProject(
-                $userId,
-                $projectId
-            );
+            $rules = $this->notificationRuleService->getUserRules($userId, $projectId);
 
             return JSendResponse::success(
                 new NotificationRuleCollection($rules)

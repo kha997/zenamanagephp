@@ -4,6 +4,7 @@ namespace App\Repositories;
 
 use App\Models\Project;
 use App\Models\QcPlan;
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
@@ -347,8 +348,8 @@ class QcPlanRepository
             'pending_qc_plans' => $query->where('status', 'pending')->count(),
             'in_progress_qc_plans' => $query->where('status', 'in_progress')->count(),
             'recent_qc_plans' => $query->where('created_at', '>=', now()->subDays(7))->count(),
-            'overdue_qc_plans' => $query->where('due_date', '<', now())
-                                       ->where('status', '!=', 'completed')
+            'overdue_qc_plans' => $query->where('end_date', '<', SiteTime::today()->toDateString())
+                                       ->whereNotIn('status', ['completed', 'cancelled'])
                                        ->count(),
         ];
     }

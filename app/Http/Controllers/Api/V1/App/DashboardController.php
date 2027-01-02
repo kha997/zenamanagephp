@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\App;
 
 use App\Http\Controllers\Controller;
+use App\Support\SiteTime;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -567,10 +568,10 @@ class DashboardController extends Controller
         // Return last 7 days data
         $data = [];
         for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::now()->subDays($i);
+            $date = SiteTime::today()->subDays($i);
             $completed = \App\Models\Task::where('tenant_id', $tenantId)
                 ->where('status', 'completed')
-                ->whereDate('updated_at', $date)
+                ->whereBetween('updated_at', SiteTime::dayBounds($date))
                 ->count();
             $data[] = ['date' => $date->format('M d'), 'value' => $completed];
         }
@@ -615,7 +616,7 @@ class DashboardController extends Controller
     private function getFocusTimeToday($userId)
     {
         return \App\Models\FocusSession::where('user_id', $userId)
-            ->whereDate('started_at', Carbon::today())
+            ->whereBetween('started_at', SiteTime::dayBounds(SiteTime::today()))
             ->sum('duration');
     }
 }

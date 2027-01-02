@@ -90,7 +90,7 @@
                             <td class="font-medium text-slate-900">{{ $rfi->title ?? $rfi->subject }}</td>
                             <td class="text-sm text-slate-600">{{ $rfi->project?->name ?? '—' }}</td>
                             <td><x-ui.status-badge :status="$rfi->status" /></td>
-                            <td class="text-sm text-slate-600">{{ optional($rfi->created_at)->format('d/m/Y H:i') }}</td>
+                            <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($rfi->created_at, 'd/m/Y H:i') }}</td>
                         </tr>
                     @endforeach
                 </x-ui.data-table>

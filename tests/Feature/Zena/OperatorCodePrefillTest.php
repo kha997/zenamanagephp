@@ -8,6 +8,7 @@ use App\Http\Middleware\RoleBasedAccessControlMiddleware;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 use Tests\Traits\TenantUserFactoryTrait;
 
@@ -56,6 +57,7 @@ class OperatorCodePrefillTest extends TestCase
      */
     public function test_create_page_prefills_code_field(string $routeName, string $prefix): void
     {
+        Carbon::setTestNow('2026-11-05 03:00:00'); // 10:00 at the site: one day on both clocks
         $headers = ['X-Tenant-ID' => (string) $this->tenant->id];
 
         $this->actingAs($this->user)

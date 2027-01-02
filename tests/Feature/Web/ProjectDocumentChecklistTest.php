@@ -13,10 +13,12 @@ use App\Models\WorkInstanceStep;
 use App\Models\WorkTemplateStep;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 class ProjectDocumentChecklistTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -61,7 +63,8 @@ class ProjectDocumentChecklistTest extends TestCase
 
     public function test_shows_checklist_card_with_missing_types_for_authorized_user(): void
     {
-        $user = $this->createTenantUser($this->tenant, [], ['admin'], ['work.view']);
+        $user = $this->createTenantUser($this->tenant, [], ['admin'], ['work.view', 'project.view']);
+        $this->joinProject($this->project, $user);
         $headers = ['X-Tenant-ID' => (string) $this->tenant->id];
 
         $response = $this->actingAs($user)
@@ -75,7 +78,8 @@ class ProjectDocumentChecklistTest extends TestCase
 
     public function test_hides_checklist_card_without_work_view_permission(): void
     {
-        $user = $this->createTenantUser($this->tenant, [], ['staff'], []);
+        $user = $this->createTenantUser($this->tenant, [], ['staff'], ['project.view']);
+        $this->joinProject($this->project, $user);
         $headers = ['X-Tenant-ID' => (string) $this->tenant->id];
 
         $response = $this->actingAs($user)

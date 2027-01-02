@@ -36,10 +36,11 @@ class OperatorSubmittalUiTest extends TestCase
             $this->tenant,
             [],
             ['admin'],
-            ['submittal.view', 'submittal.create', 'submittal.submit', 'submittal.approve', 'submittal.reject']
+            ['submittal.view', 'submittal.create', 'submittal.submit', 'submittal.approve', 'submittal.reject', 'project.view'] // OWN-2026-024 S0.42 fixture: the user is the project's PM and sees it
         );
 
         $this->project = Project::factory()->create([
+            'pm_id' => (string) $this->user->id,
             'tenant_id' => (string) $this->tenant->id,
             'name' => 'Submittal UI Project',
             'code' => 'PRJ-SUB-001',

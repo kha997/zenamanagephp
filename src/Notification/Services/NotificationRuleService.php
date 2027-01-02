@@ -4,7 +4,6 @@ namespace Src\Notification\Services;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Pagination\LengthAwarePaginator;
 use InvalidArgumentException;
 use Src\Foundation\EventBus;
 use Src\Foundation\Helpers\AuthHelper;
@@ -145,30 +144,25 @@ class NotificationRuleService
     }
 
     /**
-     * Lấy danh sách quy tắc của user
-     * 
-     * @param string $userId
-     * @param int|null $projectId
-     * @param int $page
-     * @param int $perPage
-     * @return LengthAwarePaginator
+     * The user's own rules, newest first; with $projectId only those of that project. The project itself is not loaded: the user
+     * may have left it since (OWN-2026-024 S0.39).
+     *
+     * @return Collection<int, NotificationRule>
      */
-    public function getUserRules(
-        string $userId,
-        ?int $projectId = null,
-        int $page = 1,
-        int $perPage = 20
-    ): LengthAwarePaginator {
-        $query = NotificationRule::query()
-            ->forUser($userId)
-            ->with(['user', 'project'])
-            ->orderBy('created_at', 'desc');
-
+    public function getUserRules(string $userId, ?string $projectId = null, ?string $eventKey = null, ?bool $isEnabled = null): Collection
+    {
+        $query = NotificationRule::query()->where('user_id', $userId);
         if ($projectId !== null) {
-            $query->forProject($projectId);
+            $query->where('project_id', $projectId);
+        }
+        if ($eventKey !== null) {
+            $query->where('event_key', $eventKey);
+        }
+        if ($isEnabled !== null) {
+            $query->where('is_enabled', $isEnabled);
         }
 
-        return $query->paginate($perPage, ['*'], 'page', $page);
+        return $query->orderByDesc('created_at')->orderByDesc('id')->get();
     }
 
     /**
@@ -248,6 +242,29 @@ class NotificationRuleService
         return $rules->filter(function ($rule) use ($eventData) {
             return $rule->evaluateConditions($eventData);
         });
+    }
+
+    /**
+     * Các sự kiện mà NotificationEventListener khai báo (OWN-2026-024 S0.41). Listener này hiện chưa được đăng ký ở đâu,
+     * nên quy tắc lưu được nhưng chưa sự kiện nào tự gửi thông báo.
+     *
+     * @return list<array{event_key: string, label: string}>
+     */
+    public function getAvailableEvents(): array
+    {
+        $events = [
+            'Project.Task.Completed' => 'Công việc hoàn thành',
+            'Project.Task.Ready' => 'Công việc sẵn sàng thực hiện',
+            'Project.Project.ProgressUpdated' => 'Tiến độ dự án thay đổi',
+            'Project.Component.ProgressUpdated' => 'Tiến độ hạng mục thay đổi',
+            'ChangeRequest.ChangeRequest.Approved' => 'Yêu cầu thay đổi được duyệt',
+            'ChangeRequest.ChangeRequest.Rejected' => 'Yêu cầu thay đổi bị từ chối',
+            'ChangeRequest.ChangeRequest.Submitted' => 'Yêu cầu thay đổi được gửi duyệt',
+            'Document.Document.Approved' => 'Tài liệu được duyệt',
+            'Document.Document.Created' => 'Tài liệu mới',
+        ];
+
+        return array_map(static fn (string $key, string $label): array => ['event_key' => $key, 'label' => $label], array_keys($events), $events);
     }
 
     /**

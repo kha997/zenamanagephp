@@ -20,6 +20,7 @@ use App\Services\Treasury\TreasuryPostingService;
 use App\Services\Treasury\TreasuryReconciliationService;
 use App\Services\Treasury\TreasuryRouteService;
 use App\Services\Treasury\TreasuryRuleViolation;
+use App\Support\SiteTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -171,7 +172,7 @@ class TreasuryRouteServiceTest extends TestCase
         $this->expectRule(fn () => $this->leg($second, null, $other, '1'), 'to_wallet_id');
         $this->expectRule(fn () => $this->leg($second, $this->transit, $this->transit, '1'), 'to_wallet_id');
         $this->expectRule(fn () => $this->routes->recordLeg($this->project, $this->owner, $second, [
-            'to_wallet_id' => (string) $this->transit->id, 'amount' => '1', 'occurred_at' => now()->addDay()->toDateString(),
+            'to_wallet_id' => (string) $this->transit->id, 'amount' => '1', 'occurred_at' => SiteTime::today()->addDay()->toDateString(),
         ]), 'occurred_at');
     }
 

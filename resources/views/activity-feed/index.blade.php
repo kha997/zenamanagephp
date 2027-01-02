@@ -51,7 +51,7 @@
             <x-ui.data-table :headers="['Thời gian', 'Sự kiện', 'Đối tượng', 'Dự án', 'Người thao tác']">
                 @foreach ($events as $event)
                     <tr>
-                        <td class="text-sm text-slate-600 whitespace-nowrap">{{ optional($event->occurred_at)->format('d/m/Y H:i:s') }}</td>
+                        <td class="text-sm text-slate-600 whitespace-nowrap">{{ \App\Support\SiteTime::format($event->occurred_at, 'd/m/Y H:i:s') }}</td>
                         <td class="font-medium text-slate-900">{{ $event->event_key }}</td>
                         <td class="text-sm text-slate-600">
                             <div>{{ $event->aggregate_type }}</div>

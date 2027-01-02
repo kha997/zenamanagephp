@@ -6,6 +6,7 @@ namespace App\Services\DocumentContext;
 
 use App\Models\PaymentCertificate;
 use App\Services\PaymentCertificateSummaryService;
+use App\Support\SiteTime;
 use App\Support\VietnameseMoneyWords;
 use Illuminate\Database\Eloquent\Model;
 
@@ -75,7 +76,7 @@ class CertificateContextProvider implements DocumentContextProvider
             'advance_deduction' => number_format((float) $certificate->advance_deduction, 2, '.', ','),
             'net_payable' => number_format($netPayable, 2, '.', ','),
             'net_payable_words' => VietnameseMoneyWords::toWords($netPayable),
-            'approved_at' => $certificate->approved_at?->format('d/m/Y') ?? '',
+            'approved_at' => SiteTime::format($certificate->approved_at, 'd/m/Y') ?? '',
             'lines_table_html' => $linesTableHtml,
         ]);
     }

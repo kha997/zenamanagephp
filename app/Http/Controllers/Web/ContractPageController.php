@@ -11,9 +11,12 @@ use App\Models\Contract;
 use App\Models\DeliverableTemplate;
 use App\Models\PaymentCertificate;
 use App\Models\Project;
+use App\Services\BoqDeletion;
 use App\Services\DeliverablePdfExportService;
 use App\Services\DeliverableTemplateVersionService;
 use App\Services\DocumentContext\DocumentContextRegistry;
+use App\Support\InspectionAuthority;
+use App\Support\SiteTime;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -121,15 +124,18 @@ class ContractPageController extends Controller
         $tenantId = (string) Auth::user()?->tenant_id;
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
-        \App\Models\ContractExpense::query()->create([
-            'tenant_id' => $tenantId,
-            'contract_id' => (string) $contract->id,
-            'expense_date' => $validated['expense_date'],
-            'amount' => (float) $validated['amount'],
-            'category' => $validated['category'],
-            'description' => $validated['description'],
-            'recorded_by' => (string) Auth::id(),
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(static function () use ($contract, $tenantId, $validated): void {
+            Contract::lockForNewRecord((string) $contract->id);
+            \App\Models\ContractExpense::query()->create([
+                'tenant_id' => $tenantId,
+                'contract_id' => (string) $contract->id,
+                'expense_date' => $validated['expense_date'],
+                'amount' => (float) $validated['amount'],
+                'category' => $validated['category'],
+                'description' => $validated['description'],
+                'recorded_by' => (string) Auth::id(),
+            ]);
+        });
 
         return back()->with('success', 'Đã ghi khoản chi.');
     }
@@ -139,11 +145,25 @@ class ContractPageController extends Controller
         $tenantId = (string) Auth::user()?->tenant_id;
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
-        \App\Models\ContractExpense::query()
-            ->where('tenant_id', $tenantId)
-            ->where('contract_id', (string) $contract->id)
-            ->findOrFail($expense)
-            ->delete();
+        // OWN-2026-024 S0.51: the treasury keeps what it paid, and refers to the cost (foreign key). A payment locks the cost too.
+        $deleted = \Illuminate\Support\Facades\DB::transaction(static function () use ($tenantId, $contract, $expense): bool {
+            /** @var \App\Models\ContractExpense $cost */
+            $cost = \App\Models\ContractExpense::query()
+                ->where('tenant_id', $tenantId)
+                ->where('contract_id', (string) $contract->id)
+                ->whereKey($expense)
+                ->lockForUpdate()
+                ->firstOrFail();
+            if (\App\Models\Treasury\TreasuryCostSettlementAllocation::query()->where('cost_source_contract_expense_id', (string) $cost->getKey())->exists()) {
+                return false;
+            }
+            $cost->delete();
+
+            return true;
+        });
+        if (!$deleted) {
+            return back()->withErrors(['expense' => 'Chi phí này đã gắn với chứng từ ở Ngân quỹ nên không xóa được.']);
+        }
 
         return back()->with('success', 'Đã xóa khoản chi.');
     }
@@ -202,7 +222,7 @@ class ContractPageController extends Controller
             'remaining' => (float) $contract->total_value - $paidTotal,
             'overdue_count' => $payments
                 ->where('status', '!=', \App\Models\ContractPayment::STATUS_PAID)
-                ->filter(fn ($p) => $p->due_date !== null && $p->due_date->isPast())
+                ->filter(fn ($p) => SiteTime::isPastDue($p->due_date))
                 ->count(),
             'manual_expense_total' => $manualExpenseTotal,
             'material_cost_total' => $materialCostTotal,
@@ -235,10 +255,12 @@ class ContractPageController extends Controller
                 ->with('assignee:id,name')
                 ->orderBy('created_at')
                 ->get();
-            $progress['inspectionCount'] = \App\Models\QcInspection::query()
+            // An inspection belongs to a project through its QC plan; count those the user may open (InspectionAuthority).
+            $inspections = \App\Models\QcInspection::query()
                 ->where('tenant_id', $tenantId)
-                ->where('project_id', (string) $contract->project_id)
-                ->count();
+                ->whereHas('qcPlan', fn ($plan) => $plan->where('project_id', (string) $contract->project_id));
+            InspectionAuthority::listInspections($inspections, Auth::user());
+            $progress['inspectionCount'] = $inspections->count();
             $progress['openNcrCount'] = \App\Models\Ncr::query()
                 ->where('tenant_id', $tenantId)
                 ->where('project_id', (string) $contract->project_id)
@@ -331,6 +353,99 @@ class ContractPageController extends Controller
 
     // ─── BOQ Lines (contract-scoped) ────────────────────────────────
 
+    /** Puts a draft contract in force. */
+    public function activate(string $id): RedirectResponse
+    {
+        $contract = Contract::query()->where('tenant_id', $this->currentTenantId())->findOrFail($id);
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($contract): RedirectResponse {
+            $changed = Contract::query()->whereKey($contract->getKey())->where('status', Contract::STATUS_DRAFT)
+                ->update(['status' => Contract::STATUS_ACTIVE]);
+            if ($changed !== 1) {
+                return back()->withErrors(['status' => 'Chỉ hợp đồng nháp mới chuyển sang hiệu lực được.']);
+            }
+            $this->recordContractEvent($contract, 'contract', (string) $contract->id, 'contract.activated', []);
+
+            return back()->with('success', 'Hợp đồng đã có hiệu lực.');
+        });
+    }
+
+    /** Marks an instalment as received on the given day. */
+    public function markPaymentPaid(Request $request, string $id, string $payment): RedirectResponse
+    {
+        $validated = $request->validate([
+            'paid_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . SiteTime::today()->toDateString()],
+        ], [
+            'paid_at.required' => 'Chọn ngày thu tiền.',
+            'paid_at.date_format' => 'Ngày thu tiền không hợp lệ.',
+            'paid_at.before_or_equal' => 'Ngày thu tiền không được sau hôm nay.',
+        ]);
+
+        return $this->changePayment($id, $payment, function (Contract $contract, \App\Models\ContractPayment $locked) use ($validated): RedirectResponse {
+            if ($locked->status === \App\Models\ContractPayment::STATUS_PAID) {
+                return back()->withErrors(['payment' => 'Đợt này đã được đánh dấu đã thu.']);
+            }
+            $locked->update(['status' => \App\Models\ContractPayment::STATUS_PAID, 'paid_at' => $validated['paid_at']]);
+            $this->recordContractEvent($contract, 'contract_payment', (string) $locked->id, 'contract_payment.paid', ['amount' => $locked->amount, 'paid_at' => $validated['paid_at']]);
+
+            return back()->with('success', 'Đã đánh dấu đã thu.');
+        });
+    }
+
+    /** Takes a mark made by mistake back, unless the treasury already follows the money of this instalment. */
+    public function markPaymentUnpaid(string $id, string $payment): RedirectResponse
+    {
+        return $this->changePayment($id, $payment, function (Contract $contract, \App\Models\ContractPayment $locked): RedirectResponse {
+            if ($locked->status !== \App\Models\ContractPayment::STATUS_PAID) {
+                return back()->withErrors(['payment' => 'Đợt này chưa được đánh dấu đã thu.']);
+            }
+            // Same row lock as TreasuryRouteService::createContractPaymentRoute, so no route can appear in between.
+            if ($locked->isFollowedByTreasury()) {
+                return back()->withErrors(['payment' => 'Tiền của đợt này đã được truy vết ở Ngân quỹ. Hủy tuyến tiền trước khi bỏ đánh dấu.']);
+            }
+            $before = $locked->paid_at?->toDateString();
+            $locked->update(['status' => \App\Models\ContractPayment::STATUS_PLANNED, 'paid_at' => null]);
+            $this->recordContractEvent($contract, 'contract_payment', (string) $locked->id, 'contract_payment.unpaid', ['amount' => $locked->amount, 'paid_at' => $before]);
+
+            return back()->with('success', 'Đã bỏ đánh dấu đã thu.');
+        });
+    }
+
+    /** @param \Closure(Contract, \App\Models\ContractPayment): RedirectResponse $change */
+    private function changePayment(string $id, string $payment, \Closure $change): RedirectResponse
+    {
+        $tenantId = $this->currentTenantId();
+        $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $contract, $payment, $change): RedirectResponse {
+            /** @var \App\Models\ContractPayment $locked */
+            $locked = \App\Models\ContractPayment::query()
+                ->where('tenant_id', $tenantId)
+                ->where('contract_id', (string) $contract->id)
+                ->whereKey($payment)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $this->authorize('update', $locked);
+
+            return $change($contract, $locked);
+        });
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function recordContractEvent(Contract $contract, string $type, string $id, string $key, array $payload): void
+    {
+        \App\Models\EventRecord::query()->create([
+            'tenant_id' => $this->currentTenantId(),
+            'project_id' => (string) $contract->project_id,
+            'aggregate_type' => $type,
+            'aggregate_id' => $id,
+            'event_key' => $key,
+            'actor_user_id' => (string) Auth::id(),
+            'occurred_at' => now(),
+            'payload' => $payload,
+        ]);
+    }
+
     public function updateFinanceSettings(Request $request, string $id): RedirectResponse
     {
         $validated = $request->validate([
@@ -343,6 +458,7 @@ class ContractPageController extends Controller
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($contract, $tenantId, $validated): void {
+            Contract::lockForNewRecord((string) $contract->id);
             $contract->forceFill($validated)->save();
 
             $advance = (float) $validated['advance_amount'];
@@ -360,7 +476,7 @@ class ContractPageController extends Controller
                         'name' => self::ADVANCE_PAYMENT_NAME,
                         'amount' => $advance,
                         'status' => \App\Models\ContractPayment::STATUS_PLANNED,
-                        'due_date' => now()->addDays(7),
+                        'due_date' => SiteTime::today()->addDays(7),
                     ]);
                 } elseif ($payment->status === \App\Models\ContractPayment::STATUS_PLANNED) {
                     $payment->forceFill(['amount' => $advance])->save();
@@ -382,20 +498,11 @@ class ContractPageController extends Controller
     {
         $total = (float) $cert->total_this_period;
         $retentionPercent = (float) $contract->retention_percent;
-        $advanceAmount = (float) $contract->advance_amount;
-        $recoveryPercent = (float) $contract->advance_recovery_percent;
 
         $retentionAmount = round($retentionPercent / 100 * $total, 2);
 
-        // Advance remaining = advance_amount − Σ advance_deduction của certs APPROVED (loại trừ cert hiện tại)
-        $advanceRemaining = $advanceAmount - (float) \App\Models\PaymentCertificate::query()
-            ->where('tenant_id', $this->currentTenantId())
-            ->where('contract_id', (string) $contract->id)
-            ->where('status', \App\Models\PaymentCertificate::STATUS_APPROVED)
-            ->where('id', '!=', (string) $cert->id)
-            ->sum('advance_deduction');
-
-        $suggested = min(round($recoveryPercent / 100 * $total, 2), max($advanceRemaining, 0.0));
+        $advanceRemaining = $this->advanceRemaining($contract, $cert);
+        $suggested = $this->suggestedDeduction($contract, $total, $advanceRemaining);
         $deduction = $override !== null ? $override : $suggested;
 
         // Validate
@@ -416,6 +523,22 @@ class ContractPageController extends Controller
         $cert->retention_amount = $retentionAmount;
         $cert->advance_deduction = $deduction;
         $cert->net_payable = $netPayable;
+    }
+
+    /** Advance not yet recovered: the advance minus what the other approved certificates of the contract took back. */
+    private function advanceRemaining(Contract $contract, \App\Models\PaymentCertificate $cert): float
+    {
+        return (float) $contract->advance_amount - (float) \App\Models\PaymentCertificate::query()
+            ->where('tenant_id', $this->currentTenantId())
+            ->where('contract_id', (string) $contract->id)
+            ->where('status', \App\Models\PaymentCertificate::STATUS_APPROVED)
+            ->where('id', '!=', (string) $cert->id)
+            ->sum('advance_deduction');
+    }
+
+    private function suggestedDeduction(Contract $contract, float $total, float $advanceRemaining): float
+    {
+        return min(round((float) $contract->advance_recovery_percent / 100 * $total, 2), max($advanceRemaining, 0.0));
     }
 
     /**
@@ -469,17 +592,20 @@ class ContractPageController extends Controller
             'unit_price' => ['nullable', 'numeric', 'gte:0'],
         ]);
 
-        $boq = $this->ensureContractBoq($contract, $tenantId);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($contract, $tenantId, $validated): void {
+            Contract::lockForNewRecord((string) $contract->id);
+            $boq = $this->ensureContractBoq($contract, $tenantId);
 
-        \App\Models\BoqLineItem::query()->create([
-            'tenant_id' => $tenantId,
-            'boq_id' => (string) $boq->id,
-            'code' => $validated['code'],
-            'name' => $validated['name'],
-            'unit' => $validated['unit'],
-            'quantity' => (float) $validated['quantity'],
-            'unit_price' => isset($validated['unit_price']) ? (float) $validated['unit_price'] : null,
-        ]);
+            \App\Models\BoqLineItem::query()->create([
+                'tenant_id' => $tenantId,
+                'boq_id' => (string) $boq->id,
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'unit' => $validated['unit'],
+                'quantity' => (float) $validated['quantity'],
+                'unit_price' => isset($validated['unit_price']) ? (float) $validated['unit_price'] : null,
+            ]);
+        });
 
         return back()->with('success', 'Đã thêm dòng BOQ.');
     }
@@ -521,7 +647,7 @@ class ContractPageController extends Controller
         return back()->with('success', 'Đã cập nhật dòng BOQ.');
     }
 
-    public function deleteBoqLine(string $id, string $line): RedirectResponse
+    public function deleteBoqLine(BoqDeletion $deletion, string $id, string $line): RedirectResponse
     {
         $tenantId = $this->currentTenantId();
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
@@ -530,20 +656,19 @@ class ContractPageController extends Controller
             return $redirect;
         }
 
-        if (\App\Models\PaymentCertificateLine::query()->where('boq_line_item_id', $line)->exists()) {
-            abort(422, 'Dòng BOQ đã dùng trong chứng chỉ.');
-        }
-
         $boq = $contract->boq;
         if (!$boq) {
             abort(404);
         }
 
-        \App\Models\BoqLineItem::query()
+        $item = \App\Models\BoqLineItem::query()
             ->where('tenant_id', $tenantId)
             ->where('boq_id', (string) $boq->id)
-            ->findOrFail($line)
-            ->delete();
+            ->findOrFail($line);
+        $refusal = $deletion->delete($boq, $item);
+        if ($refusal !== null) {
+            return back()->withErrors(['boq' => $refusal]);
+        }
 
         return back()->with('success', 'Đã xóa dòng BOQ.');
     }
@@ -592,18 +717,8 @@ class ContractPageController extends Controller
         $summaryService = new \App\Services\PaymentCertificateSummaryService();
         $lineSummaries = $summaryService->lineSummaries($cert);
 
-        // Compute advance remaining for this cert
-        $advanceRemaining = (float) $contract->advance_amount - (float) \App\Models\PaymentCertificate::query()
-            ->where('tenant_id', $tenantId)
-            ->where('contract_id', (string) $contract->id)
-            ->where('status', \App\Models\PaymentCertificate::STATUS_APPROVED)
-            ->where('id', '!=', (string) $cert->id)
-            ->sum('advance_deduction');
-
-        $suggestedAdvance = min(
-            round((float) $contract->advance_recovery_percent / 100 * (float) $cert->total_this_period, 2),
-            max($advanceRemaining, 0.0)
-        );
+        $advanceRemaining = $this->advanceRemaining($contract, $cert);
+        $suggestedAdvance = $this->suggestedDeduction($contract, (float) $cert->total_this_period, $advanceRemaining);
 
         $certificateTemplates = \App\Models\DeliverableTemplate::query()
             ->where('tenant_id', $tenantId)
@@ -638,11 +753,10 @@ class ContractPageController extends Controller
             return back()->withErrors(['status' => 'Chỉ chứng chỉ nháp mới được chỉnh sửa dòng.']);
         }
 
-        $lines = $request->input('lines', []);
+        $lines = $this->validatedCertificateLines($request);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $tenantId, $contract, $cert, $lines): void {
+            $this->lockCertificateIn($contract, $cert, \App\Models\PaymentCertificate::STATUS_DRAFT);
 
-        $advanceDeductionInput = $request->has('advance_deduction') ? (float) $request->input('advance_deduction') : null;
-
-        \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $contract, $cert, $lines, $advanceDeductionInput): void {
             // Delete existing lines for this cert
             \App\Models\PaymentCertificateLine::query()
                 ->where('tenant_id', $tenantId)
@@ -652,13 +766,14 @@ class ContractPageController extends Controller
             $total = 0.0;
 
             foreach ($lines as $boqLineItemId => $qty) {
-                $qty = (float) $qty;
                 if ($qty <= 0) {
                     continue;
                 }
 
+                // Only a line of this contract's own BOQ: the page shows no other, and its amount would be paid unseen.
                 $boqLine = \App\Models\BoqLineItem::query()
                     ->where('tenant_id', $tenantId)
+                    ->where('boq_id', (string) $contract->boq?->id)
                     ->find($boqLineItemId);
 
                 if (!$boqLine) {
@@ -666,7 +781,12 @@ class ContractPageController extends Controller
                 }
 
                 $unitPrice = (float) ($boqLine->unit_price ?? 0);
-                $amount = $qty * $unitPrice;
+                $amount = round($qty * $unitPrice, 2);
+
+                $total += $amount;
+                if ($total > self::MAX_CERTIFICATE_TOTAL) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['lines' => 'Giá trị kỳ này quá lớn. Kiểm tra lại khối lượng.']);
+                }
 
                 \App\Models\PaymentCertificateLine::query()->create([
                     'tenant_id' => $tenantId,
@@ -676,19 +796,86 @@ class ContractPageController extends Controller
                     'unit_price_snapshot' => $unitPrice,
                     'amount_this_period' => $amount,
                 ]);
-
-                $total += $amount;
             }
 
             $cert->total_this_period = $total;
-            $this->applyDeductions($contract, $cert, $advanceDeductionInput);
+            $typedDeduction = $this->typedAdvanceDeduction($request, $cert);
+            $cert->advance_deduction_manual = $typedDeduction !== null;
+            $this->applyDeductions($contract, $cert, $typedDeduction);
             $cert->save();
         });
 
         return back()->with('success', 'Đã lưu chứng chỉ.');
     }
 
-    public function submitCertificate(string $id, string $certificate): RedirectResponse
+    /** Largest amount the column decimal(15,2) takes. */
+    private const MAX_CERTIFICATE_TOTAL = 9999999999999;
+
+    /**
+     * The quantities of the request, at the three decimals they are stored with.
+     *
+     * @return array<string, float> by BOQ line id
+     */
+    private function validatedCertificateLines(Request $request): array
+    {
+        $validated = $request->validate([
+            'lines' => ['sometimes', 'array'],
+            'lines.*' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
+            'advance_deduction' => ['nullable', 'numeric', 'min:0', 'max:' . self::MAX_CERTIFICATE_TOTAL],
+            'advance_deduction_shown' => ['nullable', 'numeric'],
+        ], [
+            'lines.*' => 'Khối lượng kỳ này phải là số từ 0 trở lên.',
+            'advance_deduction.*' => 'Thu hồi tạm ứng phải là số từ 0 trở lên.',
+        ]);
+
+        $lines = [];
+        foreach ((array) ($validated['lines'] ?? []) as $boqLineItemId => $qty) {
+            $lines[(string) $boqLineItemId] = round((float) $qty, 3);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * The advance recovery the user decided, or null to take the suggested one.
+     *
+     * The page always sends the amount it shows. A suggested amount left alone follows the quantities and the contract's
+     * settings; an amount typed by hand (0 included) stays.
+     */
+    private function typedAdvanceDeduction(Request $request, \App\Models\PaymentCertificate $cert): ?float
+    {
+        if (!$request->filled('advance_deduction')) {
+            return null;
+        }
+
+        $typed = (float) $request->input('advance_deduction');
+        $leftAlone = $request->filled('advance_deduction_shown') && $this->sameMoney($typed, (float) $request->input('advance_deduction_shown'));
+
+        return $leftAlone && !$cert->advance_deduction_manual ? null : $typed;
+    }
+
+    private function sameMoney(float $one, float $other): bool
+    {
+        return abs($one - $other) < 0.005;
+    }
+
+    /**
+     * Takes the row locks of the contract and the certificate, reads both again, and refuses when the certificate left the
+     * expected status meanwhile (two clicks, two people). The contract is locked too, because its certificates share one advance.
+     */
+    private function lockCertificateIn(Contract $contract, \App\Models\PaymentCertificate $cert, string $status): void
+    {
+        Contract::query()->whereKey($contract->getKey())->lockForUpdate()->value('id');
+        \App\Models\PaymentCertificate::query()->whereKey($cert->getKey())->lockForUpdate()->value('id');
+        $contract->refresh();
+        $cert->refresh();
+
+        if ($cert->status !== $status) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'Chứng chỉ vừa đổi trạng thái. Tải lại trang rồi thử lại.']);
+        }
+    }
+
+    public function submitCertificate(Request $request, string $id, string $certificate): RedirectResponse
     {
         $tenantId = $this->currentTenantId();
         $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
@@ -702,13 +889,69 @@ class ContractPageController extends Controller
             return back()->withErrors(['status' => 'Không thể chuyển trạng thái từ ' . $cert->status . ' sang submitted.']);
         }
 
-        $cert->update([
-            'status' => \App\Models\PaymentCertificate::STATUS_SUBMITTED,
-            'submitted_by' => (string) Auth::id(),
-            'submitted_at' => now(),
-        ]);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $contract, $cert): RedirectResponse {
+            $this->lockCertificateIn($contract, $cert, \App\Models\PaymentCertificate::STATUS_DRAFT);
 
-        return back()->with('success', 'Đã gửi chứng chỉ.');
+            // The page sends the cells with the button: what was typed and not saved is not what would be approved.
+            if ($request->has('lines')) {
+                if ($this->hasUnsavedCells($request, $contract, $cert)) {
+                    return back()->withInput()->withErrors(['lines' => 'Số liệu trên trang chưa được lưu. Bấm "Lưu khối lượng", kiểm tra tổng tiền rồi gửi.']);
+                }
+                if ($cert->total_this_period <= 0) {
+                    return back()->withErrors(['lines' => 'Chưa có giá trị để gửi: nhập khối lượng kỳ này cho dòng có đơn giá.']);
+                }
+            }
+
+            $cert->update([
+                'status' => \App\Models\PaymentCertificate::STATUS_SUBMITTED,
+                'submitted_by' => (string) Auth::id(),
+                'submitted_at' => now(),
+            ]);
+
+            return back()->with('success', 'Đã gửi chứng chỉ.');
+        });
+    }
+
+    private function hasUnsavedCells(Request $request, Contract $contract, \App\Models\PaymentCertificate $cert): bool
+    {
+        $typed = array_filter($this->validatedCertificateLines($request), static fn (float $qty): bool => $qty > 0);
+        $saved = [];
+        foreach ($cert->lines as $line) {
+            $saved[(string) $line->boq_line_item_id] = round((float) $line->qty_this_period, 3);
+        }
+        ksort($typed);
+        ksort($saved);
+
+        // A page opened before the contract's settings changed still shows the former suggestion.
+        $suggested = $this->suggestedDeduction($contract, $cert->total_this_period, $this->advanceRemaining($contract, $cert));
+
+        return $typed !== $saved
+            || (!$cert->advance_deduction_manual && !$this->sameMoney($cert->advance_deduction, $suggested))
+            || ($request->filled('advance_deduction') && !$this->sameMoney((float) $request->input('advance_deduction'), (float) $cert->advance_deduction));
+    }
+
+    /** The approver sends a submitted certificate back to its author, who can correct and send it again. */
+    public function returnCertificate(string $id, string $certificate): RedirectResponse
+    {
+        $tenantId = $this->currentTenantId();
+        $contract = Contract::query()->where('tenant_id', $tenantId)->findOrFail($id);
+
+        $cert = \App\Models\PaymentCertificate::query()
+            ->where('tenant_id', $tenantId)
+            ->where('contract_id', (string) $contract->id)
+            ->findOrFail($certificate);
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($contract, $cert): void {
+            $this->lockCertificateIn($contract, $cert, \App\Models\PaymentCertificate::STATUS_SUBMITTED);
+            $this->recordContractEvent($contract, 'payment_certificate', (string) $cert->id, 'payment_certificate.returned', [
+                'period_no' => $cert->period_no,
+                'total' => $cert->total_this_period,
+                'submitted_by' => $cert->submitted_by,
+            ]);
+            $cert->update(['status' => \App\Models\PaymentCertificate::STATUS_DRAFT, 'submitted_by' => null, 'submitted_at' => null]);
+        });
+
+        return back()->with('success', 'Đã trả chứng chỉ về nháp.');
     }
 
     public function approveCertificate(string $id, string $certificate): RedirectResponse
@@ -726,17 +969,22 @@ class ContractPageController extends Controller
         }
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $contract, $cert): void {
+            $this->lockCertificateIn($contract, $cert, \App\Models\PaymentCertificate::STATUS_SUBMITTED);
+
             // Recompute total from lines
             $total = \App\Models\PaymentCertificateLine::query()
                 ->where('tenant_id', $tenantId)
                 ->where('payment_certificate_id', (string) $cert->id)
                 ->sum('amount_this_period');
 
+            if ((float) $total <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'Chứng chỉ chưa có giá trị nên không duyệt được. Trả về nháp để nhập khối lượng.']);
+            }
+
             $cert->total_this_period = (float) $total;
 
-            // Recompute deductions — if user already saved an override via saveCertificateLines, keep it
-            $effectiveOverride = $cert->advance_deduction > 0 ? (float) $cert->advance_deduction : null;
-            $this->applyDeductions($contract, $cert, $effectiveOverride);
+            // The deduction the approver sees is the one applied, 0 included.
+            $this->applyDeductions($contract, $cert, (float) $cert->advance_deduction);
 
             $cert->update([
                 'status' => \App\Models\PaymentCertificate::STATUS_APPROVED,
@@ -755,7 +1003,7 @@ class ContractPageController extends Controller
                 'name' => 'Nghiệm thu KL kỳ ' . $cert->period_no,
                 'amount' => (float) $cert->net_payable,
                 'status' => \App\Models\ContractPayment::STATUS_PLANNED,
-                'due_date' => now()->addDays(14),
+                'due_date' => SiteTime::today()->addDays(14),
             ]);
 
             // Write EventRecord — includes deduction fields

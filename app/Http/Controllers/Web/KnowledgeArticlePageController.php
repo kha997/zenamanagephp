@@ -8,9 +8,11 @@ use App\Http\Controllers\Controller;
 use App\Models\KnowledgeArticle;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class KnowledgeArticlePageController extends Controller
 {
@@ -109,7 +111,7 @@ class KnowledgeArticlePageController extends Controller
             return back()->with('error', 'Chỉ có thể sửa bản nháp.');
         }
 
-        $validated = $this->validatePayload($request);
+        $validated = $this->validatePayload($request, $article->project_id);
 
         $article->update([
             'title' => $validated['title'],
@@ -175,9 +177,12 @@ class KnowledgeArticlePageController extends Controller
     }
 
     /**
+     * OWN-2026-024 S0.54: a project of another company, or a hidden one, is refused like one that does not exist. An article that
+     * already names a project of this company keeps it when that project is hidden later.
+     *
      * @return array<string, mixed>
      */
-    private function validatePayload(Request $request): array
+    private function validatePayload(Request $request, ?string $currentProjectId = null): array
     {
         $validated = $request->validate([
             'type' => ['required', 'in:' . implode(',', KnowledgeArticle::VALID_TYPES)],
@@ -188,8 +193,14 @@ class KnowledgeArticlePageController extends Controller
             'checklist_items.*.text' => ['required_with:checklist_items', 'string', 'max:500'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
-            'project_id' => ['nullable', 'string'],
-        ]);
+            'project_id' => [
+                'nullable',
+                'string',
+                Rule::exists('projects', 'id')
+                    ->where('tenant_id', $this->currentTenantId())
+                    ->where(static fn (Builder $query): Builder => $query->whereNull('deleted_at')->when($currentProjectId, static fn (Builder $kept): Builder => $kept->orWhere('id', $currentProjectId))),
+            ],
+        ], ['project_id.exists' => 'Dự án không tồn tại.']);
 
         if (!empty($validated['checklist_items'])) {
             $validated['checklist_items'] = array_map(

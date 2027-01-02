@@ -9,6 +9,7 @@ use App\Models\Treasury\TreasuryFinancialDocument as Document;
 use App\Models\Treasury\TreasuryLedgerEntry as Entry;
 use App\Models\Treasury\TreasuryPaymentRoute as Route;
 use App\Models\Treasury\TreasuryWallet;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 
 /**
@@ -50,7 +51,7 @@ class TreasuryDashboardService
      */
     public function dashboard(Project $project, ?Carbon $today = null): array
     {
-        $today = ($today ?? Carbon::now())->copy()->startOfDay();
+        $today = ($today ?? SiteTime::today())->copy()->startOfDay();
         $thresholds = $this->settings->thresholds((string) $project->tenant_id);
         $summary = $this->balances->projectSummary($project);
         $ageing = $this->advances->ageing($project, $today);

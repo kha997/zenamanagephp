@@ -186,7 +186,8 @@ class ProjectOppmManageController extends Controller
     private function project(string $id): Project
     {
         /** @var Project $project */
-        $project = Project::query()->where('tenant_id', (string) $this->user()->tenant_id)->findOrFail($id);
+        // OWN-2026-024 S0.29: only who may see the project; anyone else gets the 404 of a missing one.
+        $project = Project::query()->where('tenant_id', (string) $this->user()->tenant_id)->where(fn ($query) => $query->whereIn('id', \App\Support\DashboardProjectScope::ids($this->user())))->findOrFail($id);
 
         return $project;
     }

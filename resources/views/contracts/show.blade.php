@@ -16,6 +16,16 @@
         <x-ui.button-link :href="route('operator.contracts.index')" variant="secondary">Quay lại</x-ui.button-link>
     </x-ui.page-header>
 
+    @if ($errors->any())
+        <div class="operator-error-list mb-4" role="alert">
+            <ul class="space-y-1 text-sm">
+                @foreach (array_unique($errors->all()) as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     @if ($hasQuoteDrift)
         <p class="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700">
             Báo giá đã đổi kể từ khi tạo hợp đồng — số tiền hợp đồng có thể không còn khớp.
@@ -33,6 +43,12 @@
                 <x-ui.field-value label="Ngày ký" :value="optional($contract->signed_at)->format('d/m/Y')" />
                 <x-ui.field-value label="Hiệu lực" :value="(optional($contract->start_date)->format('d/m/Y') ?? '—') . ' → ' . (optional($contract->end_date)->format('d/m/Y') ?? '—')" />
             </div>
+            @if ($contract->status === \App\Models\Contract::STATUS_DRAFT && auth()->user()?->hasPermission('contract.update'))
+                <form method="POST" action="{{ route('operator.contracts.activate', $contract->id) }}" class="mt-4">
+                    @csrf
+                    <button type="submit" class="operator-button operator-button-primary">Chuyển sang hiệu lực</button>
+                </form>
+            @endif
         </x-ui.card>
 
         <x-ui.card title="Tài chính hợp đồng">
@@ -69,9 +85,25 @@
                     <span class="font-medium">{{ $payment->name }}</span>
                     <span>{{ number_format((float) $payment->amount) }}</span>
                     <span class="text-slate-500">hạn {{ optional($payment->due_date)->format('d/m/Y') ?? '—' }}</span>
-                    <x-ui.status-badge :status="$payment->status" />
+                    @php $isPaid = $payment->status === \App\Models\ContractPayment::STATUS_PAID; @endphp
+                    <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">{{ $isPaid ? 'Đã thu' : ($payment->status === \App\Models\ContractPayment::STATUS_OVERDUE || \App\Support\SiteTime::isPastDue($payment->due_date) ? 'Quá hạn' : 'Chờ thu') }}</span>
                     @if ($payment->paid_at)
                         <span class="text-emerald-600">thu ngày {{ $payment->paid_at->format('d/m/Y') }}</span>
+                    @endif
+                    @if (auth()->user()?->hasPermission('contract.payment.update'))
+                        @if ($isPaid)
+                            <form method="POST" action="{{ route('operator.contracts.payments.unpaid', [$contract->id, $payment->id]) }}">
+                                @csrf
+                                <button type="submit" class="text-xs text-rose-600 hover:underline">Bỏ đánh dấu</button>
+                            </form>
+                        @else
+                            <form method="POST" action="{{ route('operator.contracts.payments.paid', [$contract->id, $payment->id]) }}" class="flex flex-wrap items-center gap-2">
+                                @csrf
+                                <label for="paid_at_{{ $payment->id }}" class="text-xs text-slate-500">Ngày thu</label>
+                                <input id="paid_at_{{ $payment->id }}" name="paid_at" type="date" class="operator-input" value="{{ \App\Support\SiteTime::today()->toDateString() }}" max="{{ \App\Support\SiteTime::today()->toDateString() }}" required>
+                                <button type="submit" class="operator-button operator-button-inline">Đánh dấu đã thu</button>
+                            </form>
+                        @endif
                     @endif
                 </div>
             @empty
@@ -222,7 +254,7 @@
                         @csrf
                         <div class="operator-field">
                             <label for="boq_code" class="text-xs">Mã</label>
-                            <input id="boq_code" name="code" type="text" class="operator-input" value="{{ old('boq_code', 'BOQ-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4))) }}" maxlength="100" required>
+                            <input id="boq_code" name="code" type="text" class="operator-input" value="{{ old('boq_code', 'BOQ-' . \App\Support\SiteTime::today()->format('Ymd') . '-' . strtoupper(Str::random(4))) }}" maxlength="100" required>
                         </div>
                         <div class="operator-field">
                             <label for="boq_name" class="text-xs">Tên</label>

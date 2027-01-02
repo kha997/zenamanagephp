@@ -2,6 +2,7 @@
 
 namespace Src\CoreProject\Requests;
 
+use App\Support\ComponentTenantBoundary;
 use Illuminate\Validation\Rule;
 use Src\CoreProject\Models\WorkTemplate;
 use Src\Shared\Requests\BaseApiRequest;
@@ -13,7 +14,10 @@ class UpdateWorkTemplateRequest extends BaseApiRequest
      */
     public function authorize(): bool
     {
-        return true; // RBAC middleware sẽ xử lý authorization
+        // OWN-2026-024 CWT-1: the canonical code, before validation (the legacy routes have no permission middleware).
+        ComponentTenantBoundary::authorize($this->user(), 'template.edit');
+
+        return true;
     }
 
     /**
@@ -21,7 +25,7 @@ class UpdateWorkTemplateRequest extends BaseApiRequest
      */
     public function rules(): array
     {
-        $templateId = $this->route('workTemplate');
+        $templateId = $this->route('workTemplate') ?? $this->route('work_template');
         
         return [
             'name' => [
@@ -29,7 +33,10 @@ class UpdateWorkTemplateRequest extends BaseApiRequest
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('work_templates', 'name')->ignore($templateId)
+                Rule::unique('work_templates', 'name')
+                    ->where('tenant_id', (string) ($this->user()?->tenant_id ?? ''))
+                    ->whereNull('deleted_at')
+                    ->ignore($templateId)
             ],
             'description' => [
                 'nullable',
@@ -124,18 +131,6 @@ class UpdateWorkTemplateRequest extends BaseApiRequest
                             }
                         }
                     }
-                }
-            }
-            
-            // Cảnh báo khi thay đổi category của template đang được sử dụng
-            if ($this->has('category')) {
-                $template = WorkTemplate::find($this->route('workTemplate'));
-                if ($template && $template->category !== $this->input('category')) {
-                    // Có thể thêm logic kiểm tra xem template có đang được sử dụng không
-                    $validator->warnings()->add(
-                        'category',
-                        'Thay đổi loại template có thể ảnh hưởng đến các project đang sử dụng template này.'
-                    );
                 }
             }
         });

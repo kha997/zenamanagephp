@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
+use Tests\Traits\JoinsProjects;
 use Tests\Traits\TenantUserFactoryTrait;
 
 /**
@@ -29,6 +30,7 @@ use Tests\Traits\TenantUserFactoryTrait;
  */
 class ProjectOppmPageTest extends TestCase
 {
+    use JoinsProjects;
     use RefreshDatabase;
     use TenantUserFactoryTrait;
 
@@ -46,6 +48,7 @@ class ProjectOppmPageTest extends TestCase
         $this->tenant = Tenant::factory()->create();
         $this->user = $this->createTenantUser($this->tenant, [], ['member'], ['project.view']);
         $this->project = $this->projectFor($this->tenant, ['name' => 'Nhà phố Quận 7', 'code' => 'P-OPPM']);
+        $this->joinProject($this->project, $this->user);
     }
 
     protected function tearDown(): void
@@ -59,6 +62,7 @@ class ProjectOppmPageTest extends TestCase
         $this->open()->assertOk()->assertSee('Nhà phố Quận 7')->assertSee('P-OPPM');
 
         $noPermission = $this->createTenantUser($this->tenant, [], ['oppm_no_access'], []);
+        $this->joinProject($this->project, $noPermission);
         // The rbac middleware denies web requests by redirecting back with an error (existing behavior).
         $this->open($noPermission)->assertRedirect()->assertSessionHas('error')->assertDontSee('P-OPPM');
 
@@ -197,6 +201,7 @@ class ProjectOppmPageTest extends TestCase
         $this->open()->assertOk()->assertDontSee('Ngân quỹ dự án');
 
         $treasuryUser = $this->createTenantUser($this->tenant, [], ['treasury_viewer'], ['project.view', 'treasury.view', 'treasury.all_projects']);
+        $this->joinProject($this->project, $treasuryUser);
         $this->open($treasuryUser)->assertOk()->assertSee('Ngân quỹ dự án')->assertSee('Xem Ngân quỹ');
     }
 

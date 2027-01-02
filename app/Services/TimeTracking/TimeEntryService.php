@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\TimeTracking\TimeEntry;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  * own entries can be edited / deleted until approved. C-1: fixed categories for non-project time ("other" needs a
  * note). P-1: a task may be logged by its assignee, a task assignee, the project PM or a project member. L-1: dates in a
  * closed payroll month are locked. Every change is audited.
+ *
+ * OWN-2026-024 S0.35: started_at, ended_at and work_date are the clock at the site, for the timer as for a typed entry.
  */
 class TimeEntryService
 {
@@ -32,7 +35,7 @@ class TimeEntryService
     public function start(User $user, ?Task $task, ?string $category = null, ?string $note = null): TimeEntry
     {
         [$projectId, $taskId, $category] = $this->target($user, $task, $category, $note);
-        $now = Carbon::now()->startOfMinute();
+        $now = SiteTime::wallClock()->startOfMinute();
         $this->requireOpenMonth($user, $now);
 
         return DB::transaction(function () use ($user, $projectId, $taskId, $category, $note, $now): TimeEntry {
@@ -63,7 +66,7 @@ class TimeEntryService
         return DB::transaction(function () use ($user): ?TimeEntry {
             $this->lockUser($user);
 
-            return $this->closeRunning($user, Carbon::now()->startOfMinute());
+            return $this->closeRunning($user, SiteTime::wallClock()->startOfMinute());
         });
     }
 
@@ -84,18 +87,21 @@ class TimeEntryService
     /** Close a running timer that is past its cap (another day, or more than 10 h). */
     public function closeStale(User $user): void
     {
-        $now = Carbon::now()->startOfMinute();
-        $stale = TimeEntry::query()->withoutGlobalScopes()
+        $now = SiteTime::wallClock()->startOfMinute();
+        $due = TimeEntry::query()->withoutGlobalScopes()
             ->where('user_id', (string) $user->id)
             ->where('status', TimeEntry::STATUS_RUNNING)
             ->get()
-            ->filter(fn (TimeEntry $entry): bool => $now->greaterThan($this->cap($entry)));
-        if ($stale->isEmpty()) {
+            ->contains(fn (TimeEntry $entry): bool => self::startedInUtc($entry) || $now->greaterThan($this->cap($entry)));
+        if (!$due) {
             return;
         }
         DB::transaction(function () use ($user, $now): void {
             $this->lockUser($user);
-            $this->closeRunning($user, $now);
+            $running = $this->lockRunning($user);
+            if ($running !== null && $now->greaterThan($this->cap($running))) {
+                $this->closeRunning($user, $now);
+            }
         });
     }
 
@@ -108,6 +114,7 @@ class TimeEntryService
 
         return DB::transaction(function () use ($user, $values): TimeEntry {
             $this->lockUser($user);
+            $this->lockRunning($user);
             $this->requireOpenMonth($user, (string) $values['work_date']);
             $this->requireFits($user, $values, null);
             $entry = TimeEntry::query()->create($values + [
@@ -135,6 +142,7 @@ class TimeEntryService
             /** @var TimeEntry $locked */
             $locked = TimeEntry::query()->withoutGlobalScopes()->whereKey($entry->id)->lockForUpdate()->firstOrFail();
             $this->requireEditable($user, $locked);
+            $this->lockRunning($user);
             $this->requireOpenMonth($user, (string) $values['work_date']);
             $this->requireFits($user, $values, $locked);
             $before = $this->snapshot($locked);
@@ -308,7 +316,7 @@ class TimeEntryService
         if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
             throw new TimeRuleViolation('Ngày làm việc không hợp lệ.', 'work_date');
         }
-        if ($date > Carbon::now()->toDateString()) {
+        if ($date > SiteTime::wallClock()->toDateString()) {
             throw new TimeRuleViolation('Không ghi giờ cho ngày trong tương lai.', 'work_date');
         }
         $this->requireOpenMonth($user, $date);
@@ -372,7 +380,7 @@ class TimeEntryService
             if ($other->started_at === null) {
                 continue;
             }
-            $otherEnd = $other->ended_at ?? Carbon::now();
+            $otherEnd = $other->ended_at ?? SiteTime::wallClock();
             if ($values['started_at']->lessThan($otherEnd) && $other->started_at->lessThan($values['ended_at'])) {
                 throw new TimeRuleViolation('Khoảng giờ bị chồng lên một dòng giờ khác cùng ngày.', 'start_time');
             }
@@ -392,12 +400,7 @@ class TimeEntryService
 
     private function closeRunning(User $user, Carbon $now): ?TimeEntry
     {
-        /** @var TimeEntry|null $entry */
-        $entry = TimeEntry::query()->withoutGlobalScopes()
-            ->where('user_id', (string) $user->id)
-            ->where('status', TimeEntry::STATUS_RUNNING)
-            ->lockForUpdate()
-            ->first();
+        $entry = $this->lockRunning($user);
         if ($entry === null || $entry->started_at === null) {
             return null;
         }
@@ -454,10 +457,43 @@ class TimeEntryService
         return $entry;
     }
 
+    /**
+     * The running timer, locked; the user row must be locked first. One started before S0.35 holds UTC: it is stored once
+     * in the time at the site, or it would gain seven hours. Entries already closed are left as they are.
+     */
+    private function lockRunning(User $user): ?TimeEntry
+    {
+        $running = TimeEntry::query()->withoutGlobalScopes()
+            ->where('user_id', (string) $user->id)
+            ->where('status', TimeEntry::STATUS_RUNNING);
+        // Look first: on MySQL a locking read that finds nothing locks the gap, and other people's entries would wait for it.
+        if (!$running->clone()->exists()) {
+            return null;
+        }
+        /** @var TimeEntry|null $entry */
+        $entry = $running->lockForUpdate()->first();
+        if ($entry !== null && self::startedInUtc($entry)) {
+            $before = $this->snapshot($entry);
+            $entry->started_at = SiteTime::wallClock($entry->started_at);
+            $entry->work_date = $entry->started_at->copy()->startOfDay();
+            $entry->save();
+            $this->audit($user, $entry, 'time.entry.site_time', $before);
+        }
+
+        return $entry;
+    }
+
+    /** Its start is the UTC time at which it was created (the row may be written a little later); now it is seven hours later. */
+    private static function startedInUtc(TimeEntry $running): bool
+    {
+        return $running->started_at !== null && $running->created_at !== null
+            && abs($running->started_at->diffInMinutes($running->created_at)) < 60;
+    }
+
     /** T-1 cap: the earlier of start + 10 h and 23:59 of the start day. */
     private function cap(TimeEntry $entry): Carbon
     {
-        $start = ($entry->started_at ?? Carbon::now())->copy();
+        $start = ($entry->started_at ?? SiteTime::wallClock())->copy();
         $tenHours = $start->copy()->addMinutes(self::MAX_TIMER_MINUTES);
         $endOfDay = $start->copy()->setTime(23, 59, 0);
 

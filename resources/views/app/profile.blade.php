@@ -17,7 +17,7 @@
             <x-ui.field-value label="Trạng thái">
                 <x-ui.status-badge :status="auth()->user()->is_active ? 'active' : 'inactive'" />
             </x-ui.field-value>
-            <x-ui.field-value label="Tham gia" :value="optional(auth()->user()->created_at)->format('d/m/Y')" />
+            <x-ui.field-value label="Tham gia" :value="\App\Support\SiteTime::format(auth()->user()->created_at, 'd/m/Y')" />
         </div>
     </x-ui.card>
 

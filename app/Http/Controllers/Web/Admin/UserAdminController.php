@@ -13,6 +13,7 @@ use App\Services\Admin\StaffAccountService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 /**
@@ -87,6 +88,10 @@ final class UserAdminController extends Controller
     {
         $target = $this->target($request, $user);
         $password = $this->accounts->resetPassword($target, $this->actor($request), 'web');
+        if ($target->is($this->actor($request))) {
+            // This session goes on with the new password; otherwise the next page would sign the user out before showing it (S0.25).
+            Auth::guard('web')->setUser($target);
+        }
 
         return $this->withPassword($target, $password, 'Đã cấp mật khẩu mới.');
     }

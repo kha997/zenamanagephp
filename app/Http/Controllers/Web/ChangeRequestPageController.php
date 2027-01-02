@@ -24,6 +24,8 @@ class ChangeRequestPageController extends Controller
 
         $query = ChangeRequest::query()
             ->where('tenant_id', $tenantId)
+            // OWN-2026-024 S0.30: only those of a project the user may see.
+            ->tap(static fn (\Illuminate\Database\Eloquent\Builder $visible) => \App\Support\VisibleRecordScope::listChangeRequests($visible, Auth::user()))
             ->with(['project:id,tenant_id,name,code', 'requestedBy:id,name']);
 
         if ($status = $request->query('status')) {
@@ -48,9 +50,11 @@ class ChangeRequestPageController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.9: only projects the user leads or takes part in; the Owner sees all.
         return view('change-requests.create', [
             'projects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::idsFor(Auth::user()))
                 ->orderBy('name')
                 ->get(['id', 'tenant_id', 'name', 'code']),
         ]);
@@ -64,8 +68,8 @@ class ChangeRequestPageController extends Controller
             'description' => ['required', 'string'],
             'change_type' => ['required', 'in:scope,cost,schedule,quality,design,other'],
             'impact_analysis' => ['required', 'string'],
-            'cost_impact' => ['nullable', 'numeric', 'min:0'],
-            'schedule_impact_days' => ['nullable', 'integer', 'min:0'],
+            'cost_impact' => ['nullable', 'numeric', 'min:0', 'max:' . ChangeRequest::MAX_COST],
+            'schedule_impact_days' => ['nullable', 'integer', 'min:0', 'max:' . ChangeRequest::MAX_DAYS],
             'priority' => ['required', 'in:low,medium,high,urgent'],
             'justification' => ['required', 'string'],
             'alternatives_considered' => ['nullable', 'string'],
@@ -101,6 +105,8 @@ class ChangeRequestPageController extends Controller
 
         $changeRequest = ChangeRequest::query()
             ->where('tenant_id', $tenantId)
+            // OWN-2026-024 S0.30: only those of a project the user may see.
+            ->tap(static fn (\Illuminate\Database\Eloquent\Builder $visible) => \App\Support\VisibleRecordScope::listChangeRequests($visible, Auth::user()))
             ->with([
                 'project:id,tenant_id,name,code',
                 'requestedBy:id,name',

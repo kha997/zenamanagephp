@@ -17,7 +17,7 @@
                 @foreach ($snapshots as $row)
                     <tr data-testid="oppm-snapshot-row">
                         <td class="font-medium text-slate-900">{{ $row->period_label }}</td>
-                        <td class="text-sm">{{ $row->created_at->format('d/m/Y H:i') }}</td>
+                        <td class="text-sm">{{ \App\Support\SiteTime::format($row->created_at, 'd/m/Y H:i') }}</td>
                         <td class="font-mono text-xs text-slate-500">{{ substr($row->payload_hash, 0, 12) }}…</td>
                         <td class="flex gap-2">
                             <a href="{{ route('app.projects.oppm.snapshots.show', [$project->id, $row->id]) }}" class="operator-button operator-button-inline">Xem</a>

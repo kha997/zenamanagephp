@@ -1,0 +1,42 @@
+# OWN-2026-024 Gate 3 essential authorization — RED and mutation evidence (2026-12-04)
+# RED: the final test files run on an untouched baseline 502975c80 (temporary worktree, removed afterwards).
+# Paths redacted to <worktree>.
+
+## RED — UatRecovery10Gate3EssentialAuthTest (final file, 13 tests) on baseline: 8 of 13 fail
+1) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_M4a_the_even_split_order_is_the_lowest_user_id_first_whatever_the_input_order
+1) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_O17j_naming_an_assignee_without_task_assign_is_refused_on_every_creation_route_and_writes_nothing
+2) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_O17j_a_revoked_task_assign_grant_is_refused_and_writes_nothing
+3) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_O17j_a_role_merely_named_like_an_assigner_gets_no_exception
+4) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_O17j_bulk_creation_naming_assignees_needs_task_assign
+5) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_O17j_the_bulk_service_itself_refuses_assignee_rows_without_task_assign
+6) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_O17j_template_application_that_writes_assignments_needs_task_assign
+7) Tests\Feature\Recovery\UatRecovery10Gate3EssentialAuthTest::test_O17j_the_core_template_default_assignee_needs_task_assign
+Tests: 13, Assertions: 69, Errors: 1, Failures: 7.
+
+## RED — UatRecovery10bO161OwnerPmAppointmentTest on baseline
+1) Tests\Feature\Recovery\UatRecovery10bO161OwnerPmAppointmentTest::test_the_owner_appoints_a_pm_for_a_project_without_one_and_it_is_audited
+2) Tests\Feature\Recovery\UatRecovery10bO161OwnerPmAppointmentTest::test_the_owner_replaces_the_current_pm_and_the_old_pm_loses_pm_authority
+3) Tests\Feature\Recovery\UatRecovery10bO161OwnerPmAppointmentTest::test_the_web_edit_page_offers_the_pm_field_to_the_owner_only
+Tests: 8, Assertions: 41, Failures: 3.
+
+## Mutation (each mutation applied alone, the test file run, the file restored)
+J1 CAUGHT Tests: 12, Assertions: 81, Failures: 3.
+J2 CAUGHT Tests: 12, Assertions: 93, Failures: 3.
+J3 CAUGHT Tests: 12, Assertions: 96, Failures: 1.
+J4 SURVIVED OK (12 tests, 99 assertions)
+J5 CAUGHT Tests: 12, Assertions: 94, Failures: 1.
+J6 CAUGHT Tests: 12, Assertions: 97, Failures: 1.
+J7 CAUGHT Tests: 12, Assertions: 71, Failures: 6.
+J8 CAUGHT Tests: 12, Assertions: 76, Failures: 5.
+J9 CAUGHT Tests: 12, Assertions: 76, Failures: 5.
+J10 CAUGHT Tests: 12, Assertions: 94, Failures: 1.
+A1 CAUGHT Tests: 12, Assertions: 93, Failures: 2.
+A2 CAUGHT Tests: 12, Assertions: 97, Failures: 1.
+O1 CAUGHT Tests: 8, Assertions: 41, Failures: 3.
+O2 CAUGHT Tests: 8, Assertions: 50, Failures: 1.
+O3 CAUGHT Tests: 8, Assertions: 52, Failures: 1.
+O4 SURVIVED OK (8 tests, 57 assertions)
+O5 CAUGHT Tests: 8, Assertions: 50, Failures: 1.
+## Re-run after adding direct defence-layer tests
+J4 CAUGHT Tests: 13, Assertions: 100, Failures: 1.
+O4 CAUGHT Tests: 8, Assertions: 56, Failures: 1.

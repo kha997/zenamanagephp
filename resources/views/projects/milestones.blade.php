@@ -16,7 +16,7 @@
 
             return $m->isOverdue() ? ['Quá hạn', 'bg-rose-100 text-rose-700'] : ['Đang chờ', 'bg-sky-100 text-sky-700'];
         };
-        $today = now()->toDateString();
+        $today = \App\Support\SiteTime::today()->toDateString();
     @endphp
     <x-ui.page-header :title="'Mốc tiến độ — ' . $project->name" description="Các mốc quan trọng của dự án, ngày mục tiêu và tình trạng.">
         <x-ui.button-link :href="route('app.projects.show', $project->id)" variant="secondary">Về trang dự án</x-ui.button-link>

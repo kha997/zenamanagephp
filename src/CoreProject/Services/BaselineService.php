@@ -2,6 +2,8 @@
 
 namespace Src\CoreProject\Services;
 
+use App\Support\SiteTime;
+use App\Support\BaselineTenantBoundary;
 use Src\CoreProject\Models\Baseline;
 use Src\CoreProject\Models\Project;
 use Illuminate\Support\Collection;
@@ -10,6 +12,10 @@ use Carbon\Carbon;
 
 /**
  * Service xử lý business logic cho Baseline Management
+ *
+ * OWN-2026-024 BSL-1: every method that takes a project id also requires the caller's verified tenant id and refuses a
+ * project outside it (ModelNotFoundException). compareBaselines() is pure computation: load its arguments through
+ * {@see BaselineTenantBoundary::find()}.
  * 
  * @package Src\CoreProject\Services
  */
@@ -19,11 +25,13 @@ class BaselineService
      * Tính toán variance giữa baseline và project hiện tại
      *
      * @param string $projectId
+     * @param string $tenantId
      * @param string|null $baselineType
      * @return array
      */
-    public function calculateProjectVariance(string $projectId, ?string $baselineType = null): array
+    public function calculateProjectVariance(string $projectId, string $tenantId, ?string $baselineType = null): array
     {
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
         $project = Project::findOrFail($projectId);
         
         // Lấy baseline để so sánh (ưu tiên execution, fallback contract)
@@ -51,7 +59,7 @@ class BaselineService
         }
         
         // Tính toán variance về thời gian
-        $currentDate = Carbon::now();
+        $currentDate = SiteTime::wallClock();
         $plannedDuration = $baseline->getDurationInDays();
         $actualDuration = $project->start_date ? $project->start_date->diffInDays($currentDate) : 0;
         
@@ -295,18 +303,20 @@ class BaselineService
      * Tạo baseline mới từ dữ liệu project hiện tại
      *
      * @param string $projectId
+     * @param string $tenantId
      * @param string $type
      * @param string $userId
      * @param string|null $note
      * @return Baseline
      */
-    public function createBaselineFromProject(string $projectId, string $type, string $userId, ?string $note = null): Baseline
+    public function createBaselineFromProject(string $projectId, string $tenantId, string $type, string $userId, ?string $note = null): Baseline
     {
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
         $project = Project::findOrFail($projectId);
         
         // Tính toán dữ liệu từ project hiện tại
-        $startDate = $project->start_date ?? Carbon::now();
-        $endDate = $project->end_date ?? Carbon::now()->addDays(30);
+        $startDate = $project->start_date ?? SiteTime::today();
+        $endDate = $project->end_date ?? SiteTime::today()->addDays(30);
         $cost = $project->actual_cost ?? 0;
         
         // Tính version tiếp theo
@@ -342,10 +352,13 @@ class BaselineService
      * Lấy baseline comparison report cho project
      *
      * @param string $projectId
+     * @param string $tenantId
      * @return array
      */
-    public function getProjectBaselineReport(string $projectId): array
+    public function getProjectBaselineReport(string $projectId, string $tenantId): array
     {
+        BaselineTenantBoundary::assertProject($projectId, $tenantId);
+
         $contractBaseline = Baseline::getCurrentBaseline($projectId, Baseline::TYPE_CONTRACT);
         $executionBaseline = Baseline::getCurrentBaseline($projectId, Baseline::TYPE_EXECUTION);
         

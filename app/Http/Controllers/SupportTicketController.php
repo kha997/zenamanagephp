@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\SupportTicketCreated;
 use App\Notifications\SupportTicketResolved;
 use App\Notifications\SupportTicketUpdated;
+use App\Support\SiteTime;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -198,7 +199,7 @@ class SupportTicketController extends Controller
             'priority' => 'required|in:low,medium,high,urgent',
             'status' => 'required|in:open,in_progress,pending_customer,resolved,closed',
             'assigned_to' => 'nullable|exists:users,id',
-            'due_date' => 'nullable|date|after:today',
+            'due_date' => 'nullable|date|after:' . SiteTime::today()->toDateString(),
         ]);
 
         $oldStatus = $ticket->status;
@@ -321,7 +322,7 @@ class SupportTicketController extends Controller
     private function generateTicketNumber()
     {
         do {
-            $number = 'TKT-' . date('Y') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $number = 'TKT-' . SiteTime::today()->format('Y') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
         } while (SupportTicket::where('ticket_number', $number)->exists());
 
         return $number;
@@ -420,7 +421,7 @@ class SupportTicketController extends Controller
             'resolved_tickets' => SupportTicket::where('status', 'resolved')->count(),
             'closed_tickets' => SupportTicket::where('status', 'closed')->count(),
             'urgent_tickets' => SupportTicket::where('priority', 'urgent')->count(),
-            'overdue_tickets' => SupportTicket::where('due_date', '<', now())->where('status', '!=', 'closed')->count(),
+            'overdue_tickets' => SupportTicket::where('due_date', '<', SiteTime::today()->toDateString())->where('status', '!=', 'closed')->count(),
             'avg_resolution_time' => $this->getAverageResolutionTime(),
             'tickets_by_category' => SupportTicket::selectRaw('category, COUNT(*) as count')
                 ->groupBy('category')

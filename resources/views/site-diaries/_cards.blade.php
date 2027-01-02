@@ -13,12 +13,12 @@
                 <div class="text-sm text-slate-700">{{ \Illuminate\Support\Str::limit((string) $siteDiary->work_performed, 140) }}</div>
             @endif
             <div class="operator-item-card-meta">{{ (int) $siteDiary->manpower_count }} người · Lập bởi {{ $siteDiary->creator?->name ?? '—' }}</div>
-            @if ($siteDiary->status === 'draft')
+            @if ($siteDiary->status === 'draft' && $mayWrite)
                 <form method="POST" action="{{ route('operator.site-diaries.submit', $siteDiary->id) }}">
                     @csrf
                     <button type="submit" class="operator-button operator-button-primary operator-button-touch">Gửi duyệt</button>
                 </form>
-            @elseif ($siteDiary->status === 'submitted')
+            @elseif ($siteDiary->status === 'submitted' && in_array((string) $siteDiary->id, $approvable, true))
                 <form method="POST" action="{{ route('operator.site-diaries.approve', $siteDiary->id) }}">
                     @csrf
                     <button type="submit" class="operator-button operator-button-primary operator-button-touch">Phê duyệt</button>

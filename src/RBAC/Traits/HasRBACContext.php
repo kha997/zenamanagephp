@@ -3,7 +3,6 @@
 namespace Src\RBAC\Traits;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Trait cung cấp helper methods để truy cập RBAC context trong controllers
@@ -81,35 +80,5 @@ trait HasRBACContext
     protected function getRequiredPermission(Request $request): ?string
     {
         return $request->get('required_permission');
-    }
-    
-    /**
-     * Check if current user has specific permission
-     * 
-     * @param Request $request
-     * @param string $permission
-     * @param string|null $projectId
-     * @return bool
-     */
-    protected function hasPermission(Request $request, string $permission, ?string $projectId = null): bool
-    {
-        // Tạm thời bypass RBAC để test User Management
-        // TODO: Implement proper RBAC later
-        return true;
-        
-        /*
-        $userId = $this->getCurrentUserId($request);
-        if (!$userId) {
-            return false;
-        }
-        
-        try {
-            $rbacManager = app(\Src\RBAC\Services\RBACManager::class);
-            return $rbacManager->hasPermission($userId, $permission, $projectId);
-        } catch (\Exception $e) {
-            // Fallback: allow access if RBAC fails
-            return true;
-        }
-        */
     }
 }

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Database\DetectsLostConnections;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -15,6 +17,9 @@ use Illuminate\Support\Facades\Log;
  */
 class SecureAuditService
 {
+    use DetectsConcurrencyErrors;
+    use DetectsLostConnections;
+
     /**
      * Log user action with data masking.
      */
@@ -48,6 +53,13 @@ class SecureAuditService
 
             return true;
         } catch (\Exception $e) {
+            // OWN-2026-024 F-9 (review F-1): inside a transaction, a deadlock, serialization failure or lost connection means the
+            // database has discarded the caller's whole transaction. Swallowing it would let the caller carry on outside any
+            // transaction and report rows that are gone, so it is rethrown. Any other audit failure is only logged, as before.
+            if (DB::transactionLevel() > 0 && $e instanceof \PDOException
+                && ($this->causedByConcurrencyError($e) || $this->causedByLostConnection($e))) {
+                throw $e;
+            }
             Log::error('Audit log failed', [
                 'user_id' => $userId,
                 'action' => $action,

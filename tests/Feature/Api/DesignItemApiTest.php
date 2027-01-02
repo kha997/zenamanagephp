@@ -38,10 +38,11 @@ class DesignItemApiTest extends TestCase
         $this->tenantA = Tenant::factory()->create();
         $this->tenantB = Tenant::factory()->create();
 
-        $this->userA = $this->createTenantUser($this->tenantA, [], ['admin'], ['design-item.view', 'design-item.manage']);
+        // OWN-2026-024 S0.12: creating through the API needs a project the user can see (its PM, with project.view).
+        $this->userA = $this->createTenantUser($this->tenantA, [], ['admin'], ['design-item.view', 'design-item.manage', 'project.view']);
         $this->userB = $this->createTenantUser($this->tenantB, [], ['admin'], ['design-item.view', 'design-item.manage']);
 
-        $this->projectA = Project::factory()->create(['tenant_id' => (string) $this->tenantA->id]);
+        $this->projectA = Project::factory()->create(['tenant_id' => (string) $this->tenantA->id, 'pm_id' => (string) $this->userA->id]);
     }
 
     public function test_unauthenticated_request_is_rejected(): void

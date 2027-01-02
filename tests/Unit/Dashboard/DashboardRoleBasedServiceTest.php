@@ -44,7 +44,8 @@ class DashboardRoleBasedServiceTest extends TestCase
         ]);
 
         // Create test user
-        $this->user = $this->createTenantUserWithRbac($this->tenant, 'project_manager', 'project_manager', [], [
+        // OWN-2026-024 DASH-1: project data needs the canonical project.view besides the project relationship.
+        $this->user = $this->createTenantUserWithRbac($this->tenant, 'project_manager', 'project_manager', ['project.view'], [
             'name' => 'Test User',
             'email' => 'test+' . Str::ulid() . '@example.com',
             'password' => bcrypt('password'),
@@ -228,12 +229,10 @@ class DashboardRoleBasedServiceTest extends TestCase
     public function it_filters_widgets_by_user_role()
     {
         // Create QC Inspector user
-        $qcUser = User::create([
+        $qcUser = $this->createTenantUserWithRbac($this->tenant, 'qc_inspector', 'qc_inspector', ['project.view'], [
             'name' => 'QC Inspector',
             'email' => 'qc@example.com',
-            'password' => bcrypt('password'),
             'role' => 'qc_inspector',
-            'tenant_id' => $this->tenant->id,
         ]);
         $this->project->update(['pm_id' => $qcUser->id]);
 

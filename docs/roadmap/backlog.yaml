@@ -81,6 +81,728 @@ epics:
           - "Notification only created when assignee_id is present; unassigned task creation writes audit + event record only."
           - "Pipeline runs synchronously post-commit; errors are caught and logged without failing the HTTP response."
           - "Proven event path: POST /api/zena/tasks → audit_log + event_record + inapp notification (5 tests, all canonical /api/zena/* paths)."
+      - id: S0.4
+        title: "Project list API (GET api/projects, api/zena/projects) shows only the projects a user belongs to; the Owner still sees all (OWN-2026-024 O-8 F5 follow-up)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 783276f0b; UatRecovery17fS04ProjectListScopeTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "QĐ-O8-F5 — owner 2026-12-11, verbatim: \"Chọn C1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 4a); scope \"Chọn S0.4-A\" 2026-12-12 (Part 5)"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "GET api/projects (and its alias GET api/zena/projects) lists only projects the user is a team member or the PM of; the Owner (super_admin) still sees every project of its company."
+          - "Scope is the API list only; the app pages /app/projects and /app/tasks are covered by S0.5 (Owner \"Chọn W1\")."
+          - "Applies to every role; the list's task names follow the same rule; another company sees nothing."
+          - "No new permission and no new grant; project.view stays the route gate."
+          - "Any role that would lose projects it sees in the list today is named before the change (business-language decision if needed)."
+          - "RED/GREEN tests incl. tenant isolation and revoked permissions; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Interim exposure accepted by the owner (C1): since B1, Project Manager and Project Member see the names of all same-company projects (with task names) in the list; opening one still needs team membership. Finance, site_engineer and the Owner already saw the full list."
+
+      - id: S0.5
+        title: "App Projects page and Tasks page show only the user's projects; the Owner still sees all (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 4b6679fe1 to 0c56c4718; UatRecovery17gS05AppProjectsTasksPagesScopeTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.5 — owner 2026-12-12, verbatim: \"Chọn W1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 6)"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "/app/projects lists only projects the user leads or takes part in; /app/tasks lists only tasks of those projects, plus any task assigned to the user (Owner \"Chọn T1\"); the Owner sees every project and task of its company."
+          - "Both pages need project.view; no new grant; a legacy users.role value alone opens nothing."
+          - "RED/GREEN tests incl. tenant isolation; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Not covered (review F1): /app/dashboard, /app/workload, /operator/schedule, /operator/search and /app/calendar still show other company projects; suggested S0.6 (separate Owner decision)."
+          - "Review F2 resolved by Owner \"Chọn T1\" (2026-12-12): tasks assigned to the user stay on /app/tasks."
+
+      - id: S0.5a
+        title: "Test strength: T1 test also covers reviewer/watcher task_assignments rows (OWN-2026-024 S0.5 review D-1)"
+        priority: P3
+        status: proposed
+        updated_at: 2026-12-12
+        start_gate: "Not started; needs the owner's OK (owner instruction 2026-12-12)."
+        acceptance_criteria:
+          - "UatRecovery17g adds a reviewer and a watcher task_assignments row for a user in no project; neither task is listed on /app/tasks."
+          - "Test-only; no behaviour change."
+        notes:
+          - "Independent review of S0.5 (delta at 0c7d3151d): only observer is tested, so a check excluding only observer would still pass."
+      - id: S0.7
+        title: "Bug: Src\\CoreProject\\TaskService::createTaskAssignments writes role null when the request omits it (OWN-2026-024 S0.5 review D-2)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 4818eba0d; UatRecovery17iS07AssignmentRoleDefaultTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
+        acceptance_criteria:
+          - "Reproduce first: an assignment request without role through the CoreProject task path fails (task_assignments.role is NOT NULL) instead of saving."
+          - "Default the role to assignee (the column default and every other writer) or validate it; RED/GREEN tests; tenant isolation unchanged."
+        notes:
+          - "Found by reading code during the S0.5 independent review (delta at 0c7d3151d); not yet reproduced. Pre-existing, outside S0.5."
+
+      - id: S0.6
+        title: "Dashboard, Calendar, Operator schedule, Operator search and Workload follow the S0.5 rule (Workload: WL-1) (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; d1e0e8951, bab3f99fe; UatRecovery17hS06PagesScopeTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.6 — owner 2026-12-12, verbatim: \"Làm S0.6\"; Workload: \"Chọn WL-1\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md, O-8 Part 7)"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "Each page shows only projects the user leads or takes part in, plus tasks really assigned to it; the Owner sees all; another company never appears; no grant."
+          - "Workload: the Owner and task.assign holders keep the whole-company view (accepted residual); others only their own projects plus own assigned work."
+          - "RED/GREEN tests; full CI-equivalent validation incl. MySQL and Dusk; independent review."
+      - id: S0.8
+        title: "Search page checks per-type permissions (e.g. contract.view for contracts) (OWN-2026-024, found during S0.6)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 0acc13bae; UatRecovery17jS08SearchPermissionTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
+        acceptance_criteria:
+          - "/operator/search shows a result type only to holders of that type's view permission (RFI, submittal, change request, contract, NCR, site diary, material, vendor)."
+          - "Any role that would lose a result type it uses today is named first (Owner decision if needed); RED/GREEN; independent review."
+        notes:
+          - "Pre-existing: today anyone signed in can find contract titles etc. of the projects it may see, without the type's permission."
+
+      - id: S0.9
+        title: "Remaining pages that show other projects' data to non-Owners follow the S0.5 rule (OWN-2026-024, S0.6 review F3)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; bf74a52ea; UatRecovery17kS09RemainingPagesScopeTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.7-S0.9 — owner 2026-12-15, verbatim: \"làm luôn cả 3 việc bạn vừa đề cập\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 8)"
+        start_gate: "Done; pushed 2026-12-15 on owner \"Đồng ý đẩy lên\" as d7e7bb93b (CI 37/37)."
+        acceptance_criteria:
+          - "/operator/site-diaries, /operator/design-items, /app/documents/create (task list), project drop-downs on /app/documents and /app/tasks/create, /app/documents/approvals and /operator/change-requests/create (PM in no project): only projects the user leads or takes part in; Owner sees all."
+          - "RED/GREEN; full CI-equivalent validation incl. MySQL and Dusk; independent review."
+      - id: S0.10
+        title: "Operator schedule write routes act only on projects the user may see (OWN-2026-024, S0.6 review F4)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 15b52d4c6; UatRecovery17lS10ScheduleWritesAndCreateFormsTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.10 — owner 2026-12-15, verbatim: \"Làm S0.10\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 9)"
+        start_gate: "Done: independent review approved at 5e16788df; pushed 2026-12-16 (owner \"Đồng ý đẩy lên\"), CI 37/37."
+        acceptance_criteria:
+          - "update/destroy on /operator/schedule/tasks act only on a task the user may see (VisibleTaskScope, the /app/tasks rule: a task of a project it leads or takes part in, or a task assigned to it); a super_admin without Owner authority cannot delete a task of a hidden project unless the task is assigned to it."
+          - "store keeps the O-17 rule (PM or active participant holding task.create); project.view is not added (amended 2026-12-15 after the S0.10 review F1; register Part 9)."
+          - "The site-diary and design-item create forms list, autofill and save only for projects the user may see (DashboardProjectScope)."
+        notes:
+          - "Scope per the owner instruction also covers the site-diary and design-item create forms (list and save). Creating on the schedule keeps the O-17 rule; project.view was not added there (consistency with the other creation routes; register Part 9)."
+      - id: S0.12
+        title: "API write routes act only on projects the user may see: task delete (api/zena, api, api/v1) and site-diary / design-item create (OWN-2026-024, S0.10 review F5)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; UatRecovery17mS12ApiWritesTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.12 — owner 2026-12-16, typed: \"Làm tiếp việc còn mở\", then chose only \"API xóa/tạo\" of four open items (OWNER-DECISION-REGISTER.md, O-8 Part 10)"
+        start_gate: "Done: independent review approved at a461cd6f7; pushed 2026-12-16 (owner \"Đồng ý đẩy lên\"), CI 37/37."
+        acceptance_criteria:
+          - "DELETE api/zena/tasks/{id}, api/tasks/{task}, api/v1/tasks/{task} act only on a task the user may see (VisibleTaskScope); the Owner deletes any task of its company; a hidden task answers 404 exactly like a missing one."
+          - "POST api/zena/site-diaries and api/zena/design-items accept only a project the user may see (DashboardProjectScope); a hidden project answers like a missing one (422 on project_id); the Owner creates in any project of its company."
+        notes:
+          - "Narrows O-10's 'a task.delete holder still deletes' to tasks it may see; canonically only the Owner holds task.delete (register Part 10)."
+      - id: S0.13
+        title: "Opening a site diary, design item or document by its address follows its list-page rule; deleting task assignments and dependencies acts only on visible tasks (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; UatRecovery17nS13OpenByIdTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.13 — owner 2026-12-16, verbatim: \"Làm tiếp\" (relayed; OWNER-DECISION-REGISTER.md, O-8 Part 11)"
+        start_gate: "Independent review approved at f3f4a978c; pushed 2026-12-16 on owner \"Đồng ý đẩy lên\" (relayed)."
+        acceptance_criteria:
+          - "Web and API show/download/versions of site diaries, design items and documents open only what the record's list page lists (VisibleRecordScope); the Owner opens any record of its company; a hidden record answers exactly like a missing one, also when a web page is asked for JSON."
+          - "Deleting a task assignment (4 routes) or a task dependency acts only on a task the user may see (VisibleTaskScope); a hidden task answers like a missing one."
+        notes:
+          - "Writes by id on these records, task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 11)."
+      - id: S0.14
+        title: "Acting on a site diary or design item by its address (update, submit, approve, status, upload, block, unblock) follows the rule for opening it; a design item cannot be moved into a hidden project (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; ae06c60a7; UatRecovery17oS14ActByIdTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.14 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 12)"
+        start_gate: "Independent review approved (base 1644e4e23 plus file hashes, committed as ae06c60a7); pushed 2026-12-17 on owner \"Đồng ý đẩy lên\" (relayed)."
+        acceptance_criteria:
+          - "PUT api/zena/site-diaries/{id}, POST .../submit and .../approve, and the web /operator/site-diaries/{id}/submit and /approve act only on a diary the user may open (VisibleRecordScope); a hidden diary answers exactly like a missing one and is not changed; the Owner acts on any diary of its company."
+          - "PUT api/zena/design-items/{id}, POST .../status and .../documents, and the web /operator/design-items/{id}/status, /documents, /block and /unblock act only on an item the user may open (its project, or assigned to the user); a hidden item answers exactly like a missing one and is not changed; the Owner acts on any item of its company."
+          - "PUT api/zena/design-items/{id} accepts a new project_id only if the user may see that project (as create, S0.12); a hidden project answers like a missing one (422)."
+        notes:
+          - "No grant and no new business decision: every role that may act already opens and lists these records under the same rule (S0.9, S0.13). Documents by id, task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 12)."
+          - "Review F1 (Low): assert the JSON answer of web block/unblock for a hidden vs missing item. I3: TodayPerformanceTest query-count test fails on 2026-12-17 at base too (found, not changed)."
+      - id: S0.15
+        title: "Acting on a document by its address (edit, delete, link, submit, approve or reject, publish, archive, reopen, reactivate, approver, versions) follows the rule for opening it (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; UatRecovery17pS15DocumentActByIdTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.15 — owner 2026-12-17, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 13)"
+        start_gate: "Pushed 2026-12-18 (e6d859086..14f1cbd37); CI red on a test-only comparison with APP_DEBUG=true; fix reviewed (round 3 approved) and committed as 80674b06f; pushed 2026-12-18 on owner \"Đồng ý đẩy lên\" (relayed) as 14f1cbd37..bb9abecdd; CI 37/37 green."
+        acceptance_criteria:
+          - "Every write by id in Api\\SimpleDocumentController (update, destroy, attachLink, detachLink, submit, decision, publish, archive, reopen, reactivate, assignApprover, createVersion) on api/zena/documents, api/documents, api/v1/documents and api/documents-simple acts only on a document the user may open (VisibleRecordScope::document); a hidden document answers exactly like a missing one and is not changed (row, versions, approval events, files)."
+          - "The web /app/documents/{id}/submit, approve, reject, publish, archive, reopen, reactivate and approver act only on a document the user may open; a hidden document gets the same 404 as a missing one, as HTML and JSON."
+          - "The Owner acts on any document of its company; the designated approver outside the project still decides."
+        notes:
+          - "No grant and no new business decision: acting follows opening (S0.13), which follows the list page (S0.9). Task-assignment show and update, a task's assignee list, dependency list/add, the API lists and the client portal stay open (register Part 13)."
+          - "Found, not changed: DatabaseSeeder gives the Project Manager no project.view (production:rbac does)."
+          - "Independent review round 1 (2026-12-18): changes requested on tests only. Three guard tests (H4 documents-simple delete, Recovery03 state-machine guards and documents-simple member update) passed for a new reason, visibility; their actors now take part in the document's project and the tests assert the actor may open the document first. The production code is unchanged."
+          - "Review Info F5: no test pins hidden vs missing under invalid input or without the permission; the uploader outside the project is untested. F6 (existed before): createVersion records the acting user as uploaded_by, which then lets it open the document."
+          - "CI on 14f1cbd37 (2026-12-18): with APP_DEBUG=true the web JSON error answer carries a stack trace naming the test line, and missing and hidden were requested from different lines. The test now requests all three from one line and compares the whole answer with debug off and on (register Part 13)."
+      - id: S0.16
+        title: "A task's assignments and dependencies (open, list, create, change, add a dependency) follow the rule for seeing the task (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; ec0cfdf2b; UatRecovery17qS16TaskAssignmentsDependenciesTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.16 — owner 2026-12-18, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item, preferring writes; OWNER-DECISION-REGISTER.md, O-8 Part 14)"
+        start_gate: "Independent review approved (round 2; base bb9abecdd plus file hashes, committed as ec0cfdf2b); pushed 2026-12-19 on owner \"Đồng ý đẩy lên\" (relayed) as bb9abecdd..657e8a90d; CI 37/37 green."
+        acceptance_criteria:
+          - "Opening one assignment (api and v1 task-assignments), a task's assignees (dashboard and v1 dashboard) and a task's dependencies (api/zena) answers a task the user may not see (VisibleTaskScope) exactly like a missing one (404)."
+          - "The assignment lists (api/task-assignments with or without filters, v1 ?task_id, dashboard and v1 dashboard users/{id}/assignments) list only assignments of tasks the user may see."
+          - "Creating an assignment (dashboard, v1 dashboard, v1 task-assignments) and changing one (four PUT routes) answers a missing, hidden or another company's task alike (404); nothing is written."
+          - "Adding a dependency acts only on a task the user may see (404) and only to a task the user may see (hidden or foreign fails like missing, 422); another company's task stays 404; no link is written."
+          - "The Owner keeps every task of its company; a task really assigned to the user keeps opening; seeing a task does not give the authority to assign or link (403, pinned by a test)."
+        notes:
+          - "No grant and no new business decision: follows VisibleTaskScope (W1, T1, S0.6; S0.12/S0.13). Finance or site_engineer outside a project no longer read its tasks' assignees, as on the task list."
+          - "Found, not changed: dependency lists still show a hidden dependency task; users/{id}/assignments/stats counts hidden tasks; POST api/task-assignments fails 500 for everyone (existed before); removing a dependency checks the dependency id against every company (missing 422, other company 404, hidden 400; review F1); the web form POST /app/tasks/{task}/assignee answers a hidden task with a redirect and a missing one 404 (review F2). A reviewer or observer outside the project no longer sees its own assignment there, per T1 (review F3)."
+      - id: S0.17
+        title: "The API lists of documents, site diaries and design items hold only the records the user may open (OWN-2026-024, recorded open items)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; c09655839; UatRecovery17rS17ApiListsTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.17 — owner 2026-12-19, verbatim: \"Làm tiếp việc còn mở\" (relayed; slice chosen by AI as the highest-risk bounded open item; OWNER-DECISION-REGISTER.md, O-8 Part 15)"
+        start_gate: "Independent review approved (round 2; base 657e8a90d plus file hashes, committed as c09655839); pushed 2026-12-19 on owner \"Đồng ý với đề xuất của bạn\" (typed) as 657e8a90d..85dc68506; CI 37/37 green."
+        acceptance_criteria:
+          - "GET api/zena/site-diaries and api/zena/design-items list only records of projects the user leads or takes part in, plus design items assigned to the user."
+          - "GET api/documents, api/v1/documents, api/zena/documents and api/documents-simple list only documents of those projects, plus documents the user uploaded or is the designated approver of; totals and pages count only these."
+          - "Filters and search cannot bring a hidden record back; the Owner lists every record of its company, including a soft-deleted project's; never another company's."
+        notes:
+          - "No grant and no new business decision: as the web pages (S0.9) and opening one record (S0.13). Project Manager and Project Member outside a project no longer list its diaries and design items."
+          - "Found, not changed: the API task lists and opening a task (api/tasks, api/zena/tasks, api/projects/{id}/tasks, api/v1/tasks) are not limited to visible tasks; recommended next. GET api/projects/{project} and api/zena/projects/{id} return the project's documents to any team member (also a removed one) without document.view, and api/zena/change-requests/{id} and api/zena/submittals/{id} return linked documents of projects the user takes no part in (review F1). The client portal shows design items not yet sent to the client; needs an Owner decision."
+      - id: S0.18
+        title: "Site diary: site staff write and submit, the project's manager or the Owner approves or returns, nobody approves a diary it wrote (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 81028aa54, 060c65e52; UatRecovery18aS18SiteDiaryRolesTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.18 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 1 and 2)"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "production:rbac adds exactly: Project Manager site_diary.create and site_diary.approve; Project Member site_diary.create; site_engineer site_diary.view and site_diary.create."
+          - "A diary is written, edited (draft only) and submitted by those roles only in a project they take part in."
+          - "Approve and return need site_diary.approve and being that project's manager or the company Owner; nobody approves a diary it wrote any part of, as author or by a later change; a return needs a reason and puts the diary back to draft."
+          - "No diary is dated after today in Vietnam; a decision made meanwhile is never overwritten; every step is audited."
+        notes:
+          - "The team leader in the Owner's table is the canonical Project Member, so design staff in a project may also write its diary."
+          - "Found, not changed: project staff may edit each other's drafts; diaries have no photos."
+      - id: S0.19
+        title: "Inspections and defects follow the Owner's table of 2026-12-19 (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; f84268643; UatRecovery18bS19InspectionRolesTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "S0.19 — owner 2026-12-19, typed, verbatim: \"Đồng ý bảng quyền trên\" (OWNER-DECISION-REGISTER.md, O-8 Part 16, table lines 3 to 6); started on owner \"Bắt đầu nghiệm thu\" (relayed, 2026-12-22)"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "Inspection and defect (NCR) pages, lists and APIs are limited to projects the user takes part in, before any grant."
+          - "A Project Manager or the Owner can create a QC plan and an inspection; the assigned inspector or the Project Manager carries it out and records defects; the assigned person updates a defect; a Project Manager or the Owner closes it."
+          - "A corrective task can be created from a defect by someone allowed to manage it."
+        notes:
+          - "Measured on 85dc68506: no screen or API creates a QC plan, so no inspection can be created; the corrective task is refused for an Owner outside the project (O-17)."
+      - id: S0.20
+        title: "The API task lists, opening one task and the work-template project tasks follow the task page (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 9e26a99fe; UatRecovery18cS20ApiTasksTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "No new decision: follows S0.5 \"Chọn W1\" and \"Chọn T1\" (register Parts 6 and 15); started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-22), the next slice recommended in Part 15"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "GET api/tasks, api/zena/tasks, api/v1/tasks and api/projects/{projectId}/tasks list only tasks of a project the user leads or takes part in, plus tasks really assigned to it; the Owner its whole company; filters, totals and pages cannot bring a hidden task back."
+          - "GET api/tasks/{task}, api/zena/tasks/{id} and api/v1/tasks/{task} answer a hidden task exactly like a missing one."
+          - "The api/v1/work-template project task endpoints answer a project the user may not see exactly like a missing project."
+        notes:
+          - "Measured on 5d87392eb: any task.view holder listed and opened every task of its company through these APIs (register Part 15)."
+      - id: S0.21
+        title: "Changing a task, its status, escalating it and the bulk task export follow the task page (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; e61dcfd8d; UatRecovery18dS21TaskActionsTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "No new decision: follows S0.5 \"Chọn W1\" and \"Chọn T1\" (register Parts 6, 15 and 18); started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-23); closes the S0.20 independent review's F1"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "PUT api/tasks/{task}, api/zena/tasks/{id}, api/v1/tasks/{task}, PATCH api/zena/tasks/{id}/status and POST api/zena/tasks/{id}/escalate-overdue answer a task the user may not see exactly like a missing one and change or send nothing; a visible task the policy refuses stays 403."
+          - "A task change cannot name a hidden task: as a dependency it fails like a missing one, and no api/v1 validation rule reads a hidden task."
+          - "POST api/tasks/bulk/export counts and writes only tasks the user may see; naming a hidden task or project counts like a missing one; the Owner its whole company."
+        notes:
+          - "Measured on 19fda38b3: a hidden task answered 403 (not 404) on PUT, its details on escalate-overdue, a hidden dependency was accepted, and the export counted the whole company (S0.20 review F1)."
+      - id: S0.22
+        title: "Upgrade axios 1.20.0 to 1.21.0 for advisory GHSA-6746-99mh-37fc (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; e329ac823; npm audit 0, build and Dusk 26/26; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "Owner typed \"Đồng ý nâng axios\" (2026-12-23) after the advisory was reported (register Part 20)"
+        start_gate: "Done: independent review approved; pushed on the owner's OK."
+        acceptance_criteria:
+          - "package.json asks for axios ^1.21.0 and package-lock.json resolves axios 1.21.0 from registry.npmjs.org; no other package changes."
+          - "npm audit (as the CI scan runs it, --package-lock-only) finds 0 vulnerabilities; composer audit finds no advisory."
+          - "npm ci and npm run build succeed; the browser (Dusk) suite passes on the new build."
+        notes:
+          - "CI on 19fda38b3: the Security Vulnerability Scan failed only on GHSA-6746-99mh-37fc (high, axios 1.20.0, fixed in 1.21.0, published 2026-12-22)."
+      - id: S0.23
+        title: "Documents shown inside a project, change request or submittal follow the rule for opening a document (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-24
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 9fcc1ce18; UatRecovery18eS23LinkedDocumentsTest; full validation green; independent review approved (round 2)."
+        owner_decision: "No new decision: follows the API rule for opening a document (S0.13, S0.17); started on the owner's \"Làm phần tài liệu\" (2026-12-23, relayed)"
+        start_gate: "Pushed 2026-12-24 on the owner's typed \"Đồng ý đẩy lên\"; CI 37/37 (register Part 21)."
+        acceptance_criteria:
+          - "GET api/projects, api/projects/{project} and their api/zena aliases, GET api/zena/change-requests/{id} and GET api/zena/submittals/{id} show only documents the API would open for the user: document.view, and a project it leads or takes part in, or its own upload or approval; never a deleted document; the Owner its whole company."
+          - "The record around the documents is answered as before, and the document list stays present (empty when nothing may be shown)."
+          - "No grant; nobody gains a view."
+        notes:
+          - "Measured on fcae0ceee: a member removed from a project, or without document.view, received every document of the project; any holder of the change-request or submittal view code received its linked documents (S0.17 review F1). The project list had the same gap (new)."
+      - id: S0.24
+        title: "No answer carries a user's sign-in secrets (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-24
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 43868247d; UatRecovery18fS24AccountSecurityFieldsTest; full validation green; independent review approved (round 2)."
+        owner_decision: "No new decision; started on the owner's \"Làm tiếp luôn\" (2026-12-23, relayed)"
+        start_gate: "Pushed 2026-12-24 on the owner's typed \"Đồng ý đẩy lên\"; CI 37/37 (register Part 22)."
+        acceptance_criteria:
+          - "No API answer, export, event or audit entry that serialises a user carries the two-factor secret, recovery codes, password history, e-mail tokens or single sign-on identity, nor the password hash or remember token."
+          - "Sign-in still works, and the application still reads the stored values."
+          - "No grant; which other profile fields colleagues may see is left to the owner."
+        notes:
+          - "Found, not changed: the API password reset answers 500; two-factor and password history cannot run (missing import and library)."
+      - id: S0.25
+        title: "A user who forgot the password can set a new one (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-24
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 8e878c427; UatRecovery18gS25ForgottenPasswordTest; full validation green; independent review approved (round 2)."
+        owner_decision: "No new decision; started on the owner's \"Sửa tiếp\" (2026-12-24, relayed)"
+        start_gate: "Pushed 2026-12-24 on the owner's typed \"Đồng ý đẩy lên\"; CI 37/37 (register Part 23)."
+        acceptance_criteria:
+          - "From the login page: ask for a link, open it from the e-mail, choose a new password, sign in; the same through the API."
+          - "Same answer whether or not an address has an account; a link works once, for 60 minutes, for its own account only; deactivated accounts stay closed; requests are limited."
+          - "A reset ends the user's sessions and API tokens; no token or password in answers or logs; the admin reset keeps working."
+        notes:
+          - "Real use needs e-mail sending and APP_URL configured: owner decision, not part of this item. Two-factor and password reuse are out of scope."
+      - id: S0.26
+        title: "Faults that hit everybody: sign-in circle without a role, MySQL errors (phase tasks, quotes, contract page), task list filters, watchers (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-24
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 6b2d14cd5; UatRecovery18hS26BrokenForEverybodyTest; full validation green; independent review approved (round 2)."
+        owner_decision: "No new decision; started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-24)"
+        start_gate: "Pushed 2026-12-24 on the owner's typed \"Đồng ý đẩy lên\"; CI 37/37 (register Part 24)."
+        acceptance_criteria:
+          - "An account that may not open the start page gets a page with a way to sign out, never an endless redirect; other first denials go back as before."
+          - "On MySQL the work-template tasks of a phase can be listed, opened and changed, a quote can be sent, and the page of a construction contract opens."
+          - "The filters assignee_id, watcher_id, overdue, due_soon and search of the API task lists work and only narrow the tasks the user already sees."
+          - "A task can be created with watchers; watching opens nothing."
+        notes:
+          - "Found, not changed: two dashboard interfaces that no page uses fail on MySQL (register Part 24)."
+      - id: S0.27
+        title: "A task the user may not see stays hidden on its web pages, as a dependency, in counts and in the v1 project answers (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; fd92c99df; independent review approved (round 2); full validation green (register Part 25)"
+        owner_decision: "No new decision; started on the owner's typed \"Làm tiếp việc còn mở\" (2026-12-24)"
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 25)."
+        acceptance_criteria:
+          - "The task page, its edit, document and history pages and its forms answer a hidden task exactly like a missing one; who may see the task keeps all of them."
+          - "Dependencies and assignment counts leave out hidden tasks; removing a dependency does not tell whether a task exists."
+          - "The v1 project list holds only projects the user may see; v1 project answers carry only tasks the user may see."
+        notes:
+          - "Unchanged on purpose: opening a project, its edit page and its one-page summary by address (O-3)."
+      - id: S0.28
+        title: "Upgrade predis/predis 3.8.1 to 3.8.2 for advisories GHSA-wq5p-q267-q2qv and GHSA-694h-p8j6-pw4j (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 98d6d1a8e; independent review approved (round 1); full validation green (register Part 26)"
+        owner_decision: "Owner typed \"Vá Predis ngay\" in the coordinating session (2026-12-25; register Part 26)"
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 26)."
+        acceptance_criteria:
+          - "composer.lock resolves predis/predis 3.8.2; no other package, application code or scan setting changes."
+          - "composer audit finds no advisory, with none ignored."
+        notes:
+          - "CI on 93914920d: the Security Vulnerability Scan failed on these two advisories only, both reported 2026-12-25."
+      - id: S0.29
+        title: "Only the Owner, the PM and participants open or change a project, its one-page summary, milestones and baselines (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 3a8849919; independent review approved (round 3); full validation green (register Part 27)"
+        owner_decision: "Owner typed \"Chọn Giới hạn\" in the coordinating session (2026-12-25), then \"Giới hạn sửa\" in the side session (2026-12-25; register Part 27); replaces O-3 for opening and changing one project"
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 27)."
+        acceptance_criteria:
+          - "A project the reader may not see is answered exactly like a missing one, on every page, read and change listed in register Part 27."
+          - "A System Admin can still appoint the manager of any project of the company (O-16), through a form that shows only its name and manager, and changes nothing else there."
+          - "The Owner, the PM and participants keep every page; no permission is granted."
+          - "No page links or sends a reader to a project the reader may not open."
+        notes:
+          - "Also fixed: changing the progress of a work group failed in any project with participants."
+      - id: S0.30
+        title: "Change requests follow the project: only the Owner, the PM and participants read, create, change or decide them (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; d39d48caf; independent review approved (round 2); full validation green (register Part 28)"
+        owner_decision: "Owner typed \"Giới hạn\" in the side session (2026-12-25; register Part 28)"
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 28)."
+        acceptance_criteria:
+          - "A change request of a project the user may not see is answered exactly like a missing one, on every page and route listed in register Part 28, and nothing is written."
+          - "The Owner, the PM and participants keep every action their permissions allow; no permission is granted."
+        notes:
+          - "Found, not changed: creating a change request fails for many projects with a Vietnamese name (the number is cut from the first three bytes of the name), and for a second project whose name starts with the same three."
+      - id: S0.31
+        title: "A change request can be created in every project, whatever its name (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-25
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 404970f9b; independent review approved (round 2); full validation (register Part 29)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-25; register Part 29)"
+        start_gate: "Pushed 2026-12-25 on the owner's typed \"Đồng ý đẩy lên\" (register Part 29)."
+        acceptance_criteria:
+          - "Creating a change request works for every project name, on both addresses, and for projects whose names start alike."
+          - "Numbers already given do not change; no permission or data changes."
+        notes:
+          - "RFI and submittal numbers were cut from the project's name in the same way; fixed in S0.32."
+      - id: S0.32
+        title: "An RFI and a submittal can be created in every project, whatever its name (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-26
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; 278324030; independent review approved (round 3); full validation (register Part 30)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-25; register Part 30)"
+        start_gate: "Pushed 2026-12-26 on the owner's typed OK (register Part 30)."
+        acceptance_criteria:
+          - "Creating an RFI or a submittal works for every project name, and for projects whose names start alike."
+          - "Numbers already given do not change; no permission or data changes."
+      - id: S0.33
+        title: "Photos of site diaries, inspections and defects (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-26
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; ca4beec4a; independent review approved (round 3); full validation (register Part 31)"
+        owner_decision: "Owner typed \"Làm phần ảnh\" in the side session (2026-12-26; register Part 31)"
+        start_gate: "Pushed 2026-12-26 on the owner's typed OK (register Part 31)."
+        acceptance_criteria:
+          - "Whoever may write the diary, carry out the inspection or handle the defect adds photos while that record is open; whoever may open the record sees them; anyone else gets 404."
+          - "Who changes the photos of a diary may not approve it; no new permission or grant."
+      - id: S0.34
+        title: "Pages show the system's own times in Vietnamese time (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-26
+        done_evidence: "17c96e07b; independent review approved (round 2); full validation (register Part 32)"
+        owner_decision: "Owner typed \"Làm tiếp việc còn mở\" in the side session (2026-12-26; register Part 32)"
+        start_gate: "Pushed 2026-12-26 on the owner's typed OK (register Part 32)."
+        acceptance_criteria:
+          - "Pages, reports and mails show the moments the system recorded in Asia/Ho_Chi_Minh, except the timesheet (S0.35); stored data, API timestamps and typed dates do not change."
+      - id: S0.35
+        title: "Timesheet: the timer stores UTC, a typed working time is stored as typed (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-26
+        done_evidence: "1de0fef36; independent review approved (round 3); full validation (register Part 33)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-26; register Part 33)"
+        start_gate: "Pushed on the owner's typed OK 2026-12-26 (6d0ccfe31, CI 37/37; register Part 33)."
+        acceptance_criteria:
+          - "Timer and typed entries are stored, shown and compared in the time at the site; existing entries are not changed."
+      - id: S0.36
+        title: "\"Today\" is taken from the UTC clock: before 07:00 in Vietnam it is still yesterday (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-26
+        done_evidence: "930c46342; independent review approved (round 3); full validation (register Part 34)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-26; register Part 34)"
+        start_gate: "Pushed on the owner's typed OK 2026-12-26 (12b2b9be2, CI 36/37: new library advisories, S0.37; register Part 34)."
+        acceptance_criteria:
+          - "Default dates, date rules, overdue by day, done today and the current month use the day at the site; stored data does not change."
+      - id: S0.37
+        title: "Security scan: new advisories for nesbot/carbon and axios (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-26
+        done_evidence: "5d10483fe; independent review approved; full validation (register Part 35)"
+        owner_decision: "Owner typed \"Đồng ý nâng\" in the side session (2026-12-26; register Part 35)"
+        start_gate: "Pushed on the owner's typed OK (a69196ac9, CI 37/37; register Part 35)."
+        acceptance_criteria:
+          - "composer audit and npm audit report nothing; only the lock files change."
+      - id: S0.38
+        title: "Overdue from the day after the deadline in every list (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-27
+        done_evidence: "8a9061b09; independent review approved; full validation (register Part 36)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-27; register Part 36)"
+        start_gate: "Pushed on the owner's typed OK (f7802b8a8, CI 37/37; register Part 36)."
+        acceptance_criteria:
+          - "No list counts an item as overdue on its due day; the day is the one at the site; stored data does not change."
+      - id: S0.39
+        title: "The remaining errors a user can meet: task update, notification rules, activity feed, cancelled work, two-factor button (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-27
+        done_evidence: "16de5e7f5; independent review approved; full validation (register Part 37)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-27; register Part 37)"
+        start_gate: "Pushed on the owner's typed OK (879c3f03a, CI 37/37; register Part 37)."
+        acceptance_criteria:
+          - "None of the named addresses answers 500; nobody sees more than before; cancelled work is not overdue; stored data does not change."
+      - id: S0.40
+        title: "Client portal: only design items sent to the client, and no unsent rework (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-27
+        done_evidence: "16c538972; independent review approved; full validation (register Part 38)"
+        owner_decision: "Owner typed \"Chỉ mục đã gửi\" and \"Vẫn cho thấy\" in the coordinating session (2026-12-27; register Part 38)"
+        start_gate: "Pushed on the owner's typed OK (879c3f03a, CI 37/37; register Part 38)."
+        acceptance_criteria:
+          - "An item never sent answers a client like a missing one; an item sent back stays visible without the work done since; staff see no change."
+      - id: S0.41
+        title: "Old API addresses that only fail: repair six, remove the rest unless a test uses them (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-27
+        done_evidence: "e249ada77; independent review approved; full validation (register Part 39)"
+        owner_decision: "Owner typed \"Sửa 6, bỏ còn lại\" in the side session (2026-12-27; register Part 39)"
+        start_gate: "Pushed on 2026-12-27 on the owner's typed OK; CI 37 of 37 (register Part 39)."
+        acceptance_criteria:
+          - "The six addresses answer without showing more than before; 99 addresses are gone; no test or data is deleted; the 52 kept ones are recorded."
+      - id: S0.42
+        title: "Project managers view and create RFIs and submittals, and edit and send their own (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-28
+        done_evidence: "5b269568b; independent review approved; full validation (register Part 40)"
+        owner_decision: "Owner typed \"Cho quản lý dự án tạo\" in the coordinating session and \"Cho xem và gửi\" in the side session (2026-12-27; register Part 40)"
+        start_gate: "Pushed on 2026-12-28 on the owner's typed OK; CI 37 of 37. A release must run production:rbac once (register Part 40)."
+        acceptance_criteria:
+          - "The Project Manager role holds the six permissions, only in projects the person takes part in; no approving, rejecting, answering, closing or deleting; no other role gains anything."
+      - id: S0.43
+        title: "Tell whoever can approve when a submittal is sent (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "20b3fa7f8; independent review approved; full validation (register Part 41)"
+        owner_decision: "Owner typed \"tiếp tục việc còn dở\" in the side session (2026-12-28; register Part 41)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 41)."
+        acceptance_criteria:
+          - "Everybody who can approve a submittal and sees its project is told once when it is sent, never the sender; no permission changes."
+      - id: S0.44
+        title: "Upgrade four PHP libraries for five new advisories (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "7083acb07; independent review approved; full validation (register Part 42)"
+        owner_decision: "Owner typed \"Đồng ý nâng\" in the side session (2026-12-29; register Part 42)"
+        start_gate: "Pushed 2026-12-29 with the owner's OK (8156c3dba..796333ef3)."
+        acceptance_criteria:
+          - "composer audit reports nothing; only the four packages change in composer.lock."
+      - id: S0.45
+        title: "Repair the import of users, projects and tasks from a file (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "8ff2d4a65; independent review approved; full validation (register Part 43)"
+        owner_decision: "Owner typed \"Sửa thành 1 phần riêng\" in the side session (2026-12-29; register Part 43)"
+        start_gate: "Pushed 2026-12-29 with the owner's OK (register Part 43)."
+        acceptance_criteria:
+          - "An .xlsx or .csv file is stored whole or not at all; errors name the row; no right is widened."
+      - id: S0.46
+        title: "Page to import users, projects and tasks from a file; real Excel and Google Sheets files tried (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "4b5079378; independent review approved; full validation (register Part 44)"
+        owner_decision: "Owner typed \"làm tiếp những mục còn lại\" in the side session (2026-12-29; register Part 44)"
+        start_gate: "Pushed 2026-12-29 with the owner's OK (register Part 44)."
+        acceptance_criteria:
+          - "The page opens for nobody the import address refuses; a refused file stores nothing and names its rows; the samples carry the columns the import reads."
+      - id: S0.47
+        title: "Change requests, payment certificates and contract instalments keep the figures typed (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-29
+        done_evidence: "5cfc6fc9c; independent review approved; full validation (register Part 45)"
+        owner_decision: "Owner typed \"Sửa 3 lỗi\" in the side session (2026-12-29; register Part 45)"
+        start_gate: "Pushed 2026-12-30 with the owner's OK (register Part 45)."
+        acceptance_criteria:
+          - "A change request keeps its cost, days, reason and alternatives; certificate quantities are stored and paid; a draft contract can be put in force and an instalment marked as received."
+      - id: S0.48
+        title: "People of a construction project are told in the app about work, diaries, inspections and RFIs (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-30
+        done_evidence: "b1a235662; independent review approved; full validation (register Part 46)"
+        owner_decision: "Owner typed \"Làm tiếp việc còn mở\" in the side session (2026-12-30; register Part 46)"
+        start_gate: "Pushed 2026-12-30 with the owner's OK (register Part 46)."
+        acceptance_criteria:
+          - "The person concerned, and only a person who can open the record, gets one in-app notice that opens it; the API keeps an instalment the treasury follows."
+      - id: S0.49
+        title: "A contract whose instalments have a treasury route is not deleted (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-30
+        done_evidence: "c5d3310c7; independent review approved; full validation (register Part 47)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-30; register Part 47)"
+        start_gate: "Pushed 2026-12-30 with the owner's OK (register Part 47)."
+        acceptance_criteria:
+          - "Both API addresses refuse to delete such a contract, and no treasury route is made for a contract that is gone."
+      - id: S0.50
+        title: "Only a contract nothing was recorded on is deleted (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-30
+        done_evidence: "0cb0d2222; independent review approved; full validation (register Part 48)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-30; register Part 48)"
+        start_gate: "Pushed 2026-12-30 with the owner's OK (register Part 48)."
+        acceptance_criteria:
+          - "Instalments, expenses, certificates, bills of quantities and material receipts each keep the contract, and nothing is added to a contract that is gone."
+      - id: S0.51
+        title: "Quantities and costs in use are not deleted (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-30
+        done_evidence: "610a78c63; independent review approved; full validation (register Part 49)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-30; register Part 49)"
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 49)."
+        acceptance_criteria:
+          - "A bill of quantities, a line of it or an expense that a certificate or the treasury uses is kept, with a reason, and nothing changes."
+      - id: S0.52
+        title: "Deleting a project hides it at the old address too (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "26bdcf574; independent review approved; full validation (register Part 50)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" in the side session (2026-12-31; register Part 50)"
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 50)."
+        acceptance_criteria:
+          - "Both API addresses hide a deleted project and keep its contracts, bills of quantities and certificates."
+          - "A task, bill of quantities, material request or material receipt is not recorded on a hidden project."
+          - "A contract made from a won opportunity does not go to a hidden project."
+      - id: S0.53
+        title: "Upgrade ws to 8.23.4 for four advisories (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "3724c26c7; independent review approved; build output unchanged (register Part 51)"
+        owner_decision: "Owner typed \"Đồng ý nâng\" in the side session (2026-12-31; register Part 51)"
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 51)."
+        acceptance_criteria:
+          - "npm audit reports no advisory and the built interface is unchanged."
+      - id: S0.54
+        title: "A knowledge article and a notification rule take only a project of the user's company (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "9d3cf7df5; independent review approved; full validation (register Part 52)"
+        owner_decision: "Owner typed \"Ranh giới công ty\" in the coordinating session, relayed (2026-12-31; register Part 52)"
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 52)."
+        acceptance_criteria:
+          - "The id of another company's project, or of a hidden one, is refused exactly like a missing one when creating or editing an article and when creating a rule."
+      - id: S0.55
+        title: "Documents, notifications, work steps and assignments take only ids of the user's company (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "577270741; independent review approved; full validation (register Part 53)"
+        owner_decision: "Owner typed \"Làm tiếp việc còn mở\" (2026-12-31; register Part 53)"
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 53)."
+        acceptance_criteria:
+          - "The id of another company's project or person, or of a hidden project, is answered exactly like a missing one at the addresses named in register Part 53, and nothing is stored."
+      - id: S0.56
+        title: "Record who created, changed or deleted a project (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "c9229cd3c; independent review approved; full validation (register Part 54)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2026-12-31; register Part 54)"
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 54)."
+        acceptance_criteria:
+          - "Every way for a person to create, change or delete a project leaves a row with the person and the old and new values, in the same transaction as the change (register Part 54)."
+      - id: S0.57
+        title: "Record who changed or deleted a task (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-31
+        done_evidence: "1b523626f; independent review approved; full validation (register Part 55)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2026-12-31; register Part 55)"
+        start_gate: "Pushed 2026-12-31 with the owner's OK (register Part 55)."
+        acceptance_criteria:
+          - "Every working way for a person to change or delete a task leaves a row with the person and the old and new values, in the same transaction as the change (register Part 55)."
+      - id: S0.58
+        title: "Bug: three edits of a task were lost (v1 progress, list of dependencies, bulk status) (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2027-01-01
+        done_evidence: "55383226d; independent review approved; full validation (register Part 56)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2026-12-31; register Part 56)"
+        start_gate: "Pushed 2027-01-01 with the owner's OK (register Part 56)."
+        acceptance_criteria:
+          - "The progress, the list of dependencies and the bulk status sent for a task are stored or refused with a reason, never lost (register Part 56)."
+      - id: S0.59
+        title: "Bug: answers give the id of a hidden task, and links made with a task cannot be removed (OWN-2026-024)"
+        priority: P1
+        status: done
+        updated_at: 2027-01-01
+        done_evidence: "78bbfdac3; independent review approved; full validation (register Part 57)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2027-01-01; register Part 57)"
+        start_gate: "Pushed 2027-01-01 with the owner's OK (register Part 57)."
+        acceptance_criteria:
+          - "No answer names a task the user may not see among the tasks a task waits for, and every such link can be removed one by one (register Part 57)."
+      - id: S0.60
+        title: "Bug: answers give the id of a hidden parent task (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2027-01-01
+        done_evidence: "01cee5be1; independent review approved; full validation (register Part 58)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2027-01-01; register Part 58)"
+        start_gate: "Pushed 2027-01-02 with the owner's OK (register Part 58)."
+        acceptance_criteria:
+          - "No answer gives the id of a parent task the user may not see, and the stored parent never changes (register Part 58)."
+      - id: S0.61
+        title: "Bug: the parent of a new task is accepted and not stored (OWN-2026-024)"
+        priority: P2
+        status: done
+        updated_at: 2027-01-02
+        done_evidence: "a6d58764b; independent review approved; full validation (register Part 59)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (2027-01-02; register Part 59)"
+        start_gate: "Pushed 2027-01-02 with the owner's OK (register Part 59)."
+        acceptance_criteria:
+          - "A new task keeps the parent that was sent, and deleting a parent never deletes the tasks below it (register Part 59)."
+      - id: S0.62
+        title: "Bug: a task can wait for its parent, empty optional fields answer 500, mock:clean loses subtasks (OWN-2026-024)"
+        priority: P3
+        status: done
+        updated_at: 2027-01-02
+        done_evidence: "65a77476c; independent review approved; full validation (register Part 60)"
+        owner_decision: "Owner typed \"Đồng ý sửa\" (after the push of Part 59; register Part 60)"
+        start_gate: "Committed locally; no push without the owner's OK (register Part 60)."
+        acceptance_criteria:
+          - "No edit makes a task wait for its parent, an empty optional field is as not sent, and mock:clean keeps real subtasks (register Part 60)."
+      - id: S0.11
+        title: "Bug: migration 2025_09_20_132400 add_missing_fields_to_components_table cannot roll back when its foreign key was never created (OWN-2026-024)"
+        priority: P3
+        status: proposed
+        updated_at: 2026-12-13
+        start_gate: "Not started; needs the owner's OK."
+        acceptance_criteria:
+          - "down() drops the tenant_id / created_by foreign keys only when they exist (the try/catch inside the Blueprint closure never catches, because the drop runs later); reproduce on MySQL with a non-default collation first."
+        notes:
+          - "Found while setting up local Dusk (2026-12-13); CI (server-default collation) is not affected."
 
   - id: EPIC-1
     name: Process Template Engine (WorkTemplate v2)
@@ -231,6 +953,22 @@ epics:
         notes:
           - "Search supports q plus filters for document_type, discipline, package, status, revision, and project_id."
           - "Cross-tenant leakage is blocked by tenant-scoped document queries and route middleware."
+      - id: S2.5
+        title: "Web: attach a document to a task; the task page lists its documents (OWN-2026-024 DOC-TASK-1)"
+        priority: P1
+        status: done
+        updated_at: 2026-12-23
+        done_evidence: "https://github.com/kha997/zenamanagephp/pull/422; UatRecovery15DocTask1TaskDocumentsTest; independent review approved; CI 37/37 on fcae0ceee."
+        owner_decision: "DOC-TASK-1 — owner 2026-12-08, verbatim: \"Đồng ý đề xuất\" (docs/audits/UAT-RECOVERY-01/OWNER-DECISION-REGISTER.md)"
+        start_gate: "After ZENA Design Pilot v0.1 is complete (owner proposal). Gate status is recorded in the DOC-TASK-1 decision record."
+        acceptance_criteria:
+          - "The web document form can link a new document to one task of the chosen project (optional), reusing the S2.2 link contract (documents.linked_entity_type = task, linked_entity_id = the task's exact stored id)."
+          - "The task must belong to the same company and the same project; a foreign, other-project or case-changed task id is refused and nothing is stored."
+          - "The task page lists the documents linked to that task. Default rule (owner): whoever can see the task can see its documents; nobody else gains access."
+          - "No new permission and no new grant; linking needs the existing document.create; the link is audited."
+          - "RED/GREEN tests incl. tenant isolation and revoked permissions; MySQL 8.0.46 Recovery and SQLite suites; independent review."
+        notes:
+          - "Separate from the open-items work and from PR #422 content until the owner approves a push."
 
   - id: EPIC-3
     name: Change Order (ChangeRequest v2)

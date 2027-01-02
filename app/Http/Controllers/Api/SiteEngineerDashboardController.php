@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\QcInspection;
 use App\Models\Rfi;
 use App\Models\Task;
+use App\Support\SiteTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -58,20 +59,18 @@ class SiteEngineerDashboardController extends Controller
                     'id' => $project->id,
                     'name' => $project->name,
                     'status' => $project->status,
-                    'progress' => $project->progress_percentage ?? 0,
-                    'site_tasks' => $project->tasks()->where('assignee_id', $user->id)->count(),
+                    'progress' => $project->progress ?? 0,
+                    'site_tasks' => Task::where('project_id', $project->id)->byAssignee((string) $user->id)->count(),
                 ];
             }),
             'summary' => [
                 'assigned_projects' => $projects->count(),
                 'site_tasks' => Task::whereIn('project_id', $projectIds)
                     ->where('tenant_id', $user->tenant_id)
-                    ->where('assigned_to', $user->id)
-                    ->where('type', 'site')->count(),
+                    ->byAssignee((string) $user->id)->count(),
                 'completed_site_tasks' => Task::whereIn('project_id', $projectIds)
                     ->where('tenant_id', $user->tenant_id)
-                    ->where('assigned_to', $user->id)
-                    ->where('type', 'site')
+                    ->byAssignee((string) $user->id)
                     ->where('status', 'completed')->count(),
                 'material_requests' => Schema::hasTable('zena_material_requests')
                     ? MaterialRequest::whereIn('project_id', $projectIds)
@@ -80,8 +79,9 @@ class SiteEngineerDashboardController extends Controller
                 'qc_inspections' => $qcWidget['inspections']['total'],
             ],
             'qc_widget' => $qcWidget,
-            'recent_activities' => $this->getRecentActivities($projectIds->all()),
-            'site_conditions' => $this->getSiteConditions($projectIds->all()),
+            // OWN-2026-024 S0.41: these two held invented examples; nothing records them yet, so they are empty.
+            'recent_activities' => [],
+            'site_conditions' => [],
         ];
 
         return $this->zenaSuccessResponse($overview);
@@ -92,7 +92,8 @@ class SiteEngineerDashboardController extends Controller
         return Project::query()
             ->where('tenant_id', $tenantId)
             ->whereHas('projectUsers', function ($q) use ($userId) {
-                $q->where('user_id', $userId);
+                // Leaving a project soft-deletes the row, which this model does not know.
+                $q->where('user_id', $userId)->whereNull('project_user_roles.deleted_at');
             });
     }
 
@@ -135,7 +136,7 @@ class SiteEngineerDashboardController extends Controller
                 'done',
             ])
             ->whereNotNull('end_date')
-            ->where('end_date', '<', now())
+            ->where('end_date', '<', SiteTime::today()->toDateString())
             ->get()
             ->filter(function (Task $task): bool {
                 return in_array(self::CAPA_CONTEXT_TAG, (array) $task->tags, true);
@@ -204,8 +205,9 @@ class SiteEngineerDashboardController extends Controller
         $status = $request->input('status');
         $priority = $request->input('priority');
 
-        $query = Task::where('assigned_to', $user->id)
-            ->where('type', 'site');
+        // OWN-2026-024 S0.41: tasks have no type; the list holds the tasks assigned to the user, in projects that still exist.
+        $query = (new Task())->scopeByAssignee(Task::query(), (string) $user->id);
+        $query->whereIn('tasks.project_id', Project::query()->select('id'));
 
         if ($projectId) {
             $query->where('project_id', $projectId);
@@ -219,8 +221,8 @@ class SiteEngineerDashboardController extends Controller
             $query->where('priority', $priority);
         }
 
-        $tasks = $query->with(['project:id,name', 'assignedUser:id,name'])
-            ->orderBy('due_date', 'asc')
+        $tasks = $query->with(['project:id,name', 'assignee:id,name'])
+            ->orderBy('end_date', 'asc')
             ->get()
             ->map(function ($task) {
                 return [
@@ -229,9 +231,9 @@ class SiteEngineerDashboardController extends Controller
                     'description' => $task->description,
                     'status' => $task->status,
                     'priority' => $task->priority,
-                    'due_date' => $task->due_date,
+                    'due_date' => $task->end_date,
                     'project' => $task->project,
-                    'assigned_user' => $task->assignedUser,
+                    'assigned_user' => $task->assignee,
                     'created_at' => $task->created_at,
                 ];
             });
@@ -463,7 +465,7 @@ class SiteEngineerDashboardController extends Controller
         }
 
         $projectId = $request->input('project_id');
-        $date = $request->input('date', now()->format('Y-m-d'));
+        $date = $request->input('date', SiteTime::today()->format('Y-m-d'));
 
         // Get site engineer's projects
         $projects = Project::whereHas('users', function ($q) use ($user) {
@@ -487,65 +489,6 @@ class SiteEngineerDashboardController extends Controller
         ];
 
         return $this->zenaSuccessResponse($report);
-    }
-
-    /**
-     * Get site tasks count for a project and user.
-     */
-    private function getSiteTasksCount(string $projectId, string $userId): int
-    {
-        return Task::where('project_id', $projectId)
-            ->where('assigned_to', $userId)
-            ->where('type', 'site')
-            ->count();
-    }
-
-    /**
-     * Get recent activities.
-     */
-    private function getRecentActivities(array $projectIds): array
-    {
-        // Sample data - in real implementation, this would come from activity log
-        return [
-            [
-                'id' => '1',
-                'type' => 'task_completed',
-                'description' => 'Site task "Foundation Pouring" completed',
-                'project_id' => $projectIds[0] ?? null,
-                'user' => 'Site Engineer',
-                'timestamp' => now()->subHours(2),
-            ],
-            [
-                'id' => '2',
-                'type' => 'material_requested',
-                'description' => 'Material request for concrete submitted',
-                'project_id' => $projectIds[0] ?? null,
-                'user' => 'Site Engineer',
-                'timestamp' => now()->subHours(4),
-            ],
-        ];
-    }
-
-    /**
-     * Get site conditions.
-     */
-    private function getSiteConditions(array $projectIds): array
-    {
-        // Sample data - in real implementation, this would come from site monitoring
-        return [
-            [
-                'project_id' => $projectIds[0] ?? null,
-                'condition' => 'weather',
-                'status' => 'good',
-                'description' => 'Clear skies, optimal working conditions',
-            ],
-            [
-                'project_id' => $projectIds[0] ?? null,
-                'condition' => 'access',
-                'status' => 'good',
-                'description' => 'Site access clear, no obstructions',
-            ],
-        ];
     }
 
     /**

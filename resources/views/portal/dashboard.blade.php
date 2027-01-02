@@ -48,7 +48,7 @@
                                             {{ $statusLabels[$quote->status] ?? $quote->status }}
                                         </span>
                                     </td>
-                                    <td class="px-4 py-2 text-slate-500">{{ $quote->sent_at ? \Carbon\Carbon::parse($quote->sent_at)->format('d/m/Y') : '—' }}</td>
+                                    <td class="px-4 py-2 text-slate-500">{{ $quote->sent_at ? \App\Support\SiteTime::format($quote->sent_at, 'd/m/Y') : '—' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -77,7 +77,7 @@
                     @foreach ($designItems as $item)
                         <li class="text-sm">
                             <a href="{{ route('portal.design-items.show', ['tenantSlug' => $tenant->slug, 'id' => $item->id]) }}" class="font-medium text-slate-900 hover:underline">{{ $item->name }}</a>
-                            — {{ $item->review_status }}
+                            — {{ \App\Support\ClientDesignScope::statusLabel($item) }}
                             @if ($item->review_status === 'sent_to_client')
                                 <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Chờ bạn phản hồi</span>
                             @endif
@@ -137,9 +137,9 @@
                                 <tr class="border-t border-slate-100">
                                     <td class="py-2">{{ $payment->name }}</td>
                                     <td class="py-2 text-right">{{ number_format((float) $payment->amount, 0, ',', '.') }}₫</td>
-                                    <td class="py-2 text-right">{{ \Carbon\Carbon::parse($payment->due_date)->format('d/m/Y') }}</td>
+                                    <td class="py-2 text-right">{{ $payment->due_date?->format('d/m/Y') ?? '—' }}</td>
                                     <td class="py-2 text-right">
-                                        @if (\Carbon\Carbon::parse($payment->due_date)->lt(now()))
+                                        @if (\App\Support\SiteTime::isPastDue($payment->due_date))
                                             <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">Quá hạn</span>
                                         @else
                                             <span class="rounded bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">Chưa đến hạn</span>

@@ -151,7 +151,8 @@ class ProjectPhase extends Model
      */
     public function getEstimatedDurationAttribute(): int
     {
-        return $this->visibleTasks()->sum('duration_days');
+        // MySQL gives SUM() as a string.
+        return (int) $this->visibleTasks()->sum('duration_days');
     }
 
     /**

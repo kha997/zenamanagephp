@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SiteTime;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -74,7 +75,7 @@ class MaterialRequest extends Model
      */
     public function getIsOverdueAttribute(): bool
     {
-        return $this->required_date && $this->required_date->isPast() && $this->status !== 'fulfilled';
+        return SiteTime::isPastDue($this->required_date) && $this->status !== 'fulfilled';
     }
 
     /**
@@ -90,7 +91,7 @@ class MaterialRequest extends Model
      */
     public function scopeOverdue($query)
     {
-        return $query->where('required_date', '<', now())
+        return $query->where('required_date', '<', SiteTime::today()->toDateString())
             ->where('status', '!=', 'fulfilled');
     }
 

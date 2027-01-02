@@ -1,0 +1,87 @@
+OWN-2026-024 High findings — RED run, 2026-12-01 (SQLite).
+The final tests 09d–09i against the runtime as committed at 0c24009c7 for the 14 repaired files (new helper classes left in
+place, unreferenced by the old runtime), then restored and verified by checksum. 46 tests: 36 failed, 10 passed.
+The passing tests pin route coverage and behaviour that already worked. Failure text is the first assertion line only.
+
+pass  09dIlog1InteractionLogIsolationTest::test_every_routed_interaction_log_action_is_known
+FAIL  09dIlog1InteractionLogIsolationTest::test_a_foreign_log_cannot_be_read_changed_or_deleted_and_looks_missing
+      Failed asserting that two strings are identical.
+FAIL  09dIlog1InteractionLogIsolationTest::test_a_foreign_project_cannot_be_listed_or_receive_a_log
+      Failed asserting that 200 is identical to 404.
+FAIL  09dIlog1InteractionLogIsolationTest::test_the_list_needs_a_project
+      Failed asserting that 500 is identical to 422.
+FAIL  09dIlog1InteractionLogIsolationTest::test_rows_that_cross_the_boundary_stay_unreachable
+      Failed asserting that 200 is identical to 404.
+FAIL  09dIlog1InteractionLogIsolationTest::test_a_linked_task_must_belong_to_the_project_and_looks_missing_otherwise
+      Failed asserting that 500 is identical to 422.
+FAIL  09dIlog1InteractionLogIsolationTest::test_an_update_does_not_reveal_whether_a_task_exists_elsewhere
+      Failed asserting that 200 is identical to 500.
+FAIL  09dIlog1InteractionLogIsolationTest::test_only_the_creator_or_an_approver_changes_or_deletes_a_log
+      Failed asserting that 200 is identical to 403.
+pass  09dIlog1InteractionLogIsolationTest::test_the_owning_company_keeps_everything_that_worked_before
+FAIL  09dIlog1InteractionLogIsolationTest::test_logs_of_a_deleted_project_are_unreachable
+      Failed asserting that 200 is identical to 404.
+FAIL  09dIlog1InteractionLogIsolationTest::test_the_service_itself_stays_inside_the_company
+      create in a foreign project was accepted
+FAIL  09dIlog1InteractionLogIsolationTest::test_the_service_refuses_an_approval_without_the_permission
+      Failed asserting that 'Invalid event name format. Expected: Domain.Entity.Action or LegacyFormat, got: InteractionLog.ClientApproved' [ASCII](length: 
+pass  09eWtpt1TemplateTaskIsolationTest::test_every_routed_template_task_action_is_covered_here
+FAIL  09eWtpt1TemplateTaskIsolationTest::test_a_foreign_project_gives_nothing_and_looks_missing
+      Failed asserting that 200 is identical to 404.
+FAIL  09eWtpt1TemplateTaskIsolationTest::test_a_deleted_project_gives_nothing
+      Failed asserting that 200 is identical to 404.
+pass  09eWtpt1TemplateTaskIsolationTest::test_a_foreign_task_under_an_own_project_stays_unreachable
+FAIL  09eWtpt1TemplateTaskIsolationTest::test_a_phase_must_belong_to_the_same_project
+      Failed asserting that 200 is identical to 422.
+pass  09eWtpt1TemplateTaskIsolationTest::test_the_owning_company_keeps_everything_that_worked_before
+pass  09fCwt1CoreWorkTemplateIsolationTest::test_every_routed_core_template_action_is_covered_here
+FAIL  09fCwt1CoreWorkTemplateIsolationTest::test_a_foreign_template_cannot_be_read_changed_deleted_or_copied_and_looks_missing
+      GET /api/v1/work-templates/01M8S236PZ72K6MTH66998DSNA: {"status":"error","success":false,"message":"Server Error","error":{"id":"req_blNIR3Y6","code":
+FAIL  09fCwt1CoreWorkTemplateIsolationTest::test_a_foreign_template_cannot_be_applied_to_an_own_project
+      Failed asserting that 422 is identical to 404.
+FAIL  09fCwt1CoreWorkTemplateIsolationTest::test_the_list_never_includes_another_company_or_a_deleted_template
+      {"status":"error","success":false,"message":"Server Error","error":{"id":"req_UvZJ1n09","code":"E500.SERVER_ERROR","message":"Server Error","details":
+FAIL  09fCwt1CoreWorkTemplateIsolationTest::test_a_role_name_without_the_template_permission_gets_nothing
+      GET api/work-templates/{x}: {"status":"error","success":false,"message":"Server Error","error":{"id":"req_ZHLYwq0A","code":"E500.SERVER_ERROR","messag
+FAIL  09fCwt1CoreWorkTemplateIsolationTest::test_each_action_needs_exactly_its_own_permission
+      Failed asserting that 500 is identical to 403.
+FAIL  09fCwt1CoreWorkTemplateIsolationTest::test_a_template_name_used_by_another_company_is_not_revealed
+      Failed asserting that 422 is not identical to 422.
+pass  09fCwt1CoreWorkTemplateIsolationTest::test_the_owning_company_keeps_the_writes_that_worked_before
+FAIL  09gCr1ChangeRequestCreateIsolationTest::test_a_foreign_or_deleted_project_is_refused_exactly_like_a_missing_one
+      Failed asserting that two strings are identical.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_users_cannot_be_created_in_another_company
+      Failed asserting that 200 is identical to 400.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_only_profile_fields_are_taken_from_a_new_user_row
+      Failed asserting that two strings are not identical.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_a_foreign_user_cannot_be_updated_and_looks_missing
+      Failed asserting that two arrays are identical.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_an_update_never_writes_identity_or_authority_fields
+      Failed asserting that two arrays are identical.
+pass  09hBlk1BulkOperationsIsolationTest::test_an_own_profile_update_and_deactivation_still_work
+FAIL  09hBlk1BulkOperationsIsolationTest::test_a_foreign_user_cannot_be_deleted_and_looks_missing
+      Failed asserting that two arrays are identical.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_a_mixed_delete_removes_only_own_users
+      Failed asserting that 2 is identical to 1.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_privileged_accounts_need_owner_authority_and_nobody_removes_themselves_or_the_last_owner
+      Failed asserting that two arrays are identical.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_one_request_cannot_remove_every_owner
+      Failed asserting that two arrays are identical.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_a_bulk_edit_cannot_move_a_project_to_another_company_or_change_a_foreign_one
+      Failed asserting that two arrays are identical.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_projects_cannot_be_created_in_another_company_or_with_borrowed_people
+      Failed asserting that 200 is identical to 400.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_the_service_stays_inside_the_company_without_any_request_scope
+      Failed asserting that 1 is identical to 0.
+FAIL  09hBlk1BulkOperationsIsolationTest::test_the_service_refuses_to_act_without_an_authenticated_company
+      accepted without an authenticated user
+FAIL  09iDash1DashboardProjectAccessTest::test_no_legacy_role_value_opens_a_project_the_user_does_not_take_part_in
+      Failed asserting that 2 is identical to 1.
+FAIL  09iDash1DashboardProjectAccessTest::test_the_api_hides_a_project_the_user_does_not_take_part_in
+      Failed asserting that two arrays are identical.
+pass  09iDash1DashboardProjectAccessTest::test_a_foreign_project_gives_no_data_even_to_the_owner
+FAIL  09iDash1DashboardProjectAccessTest::test_pm_participant_and_owner_see_their_projects_and_removal_ends_it
+      Failed asserting that 0 is identical to 1.
+FAIL  09iDash1DashboardProjectAccessTest::test_participation_without_project_view_or_in_a_deleted_project_shows_nothing
+      Failed asserting that 1 is identical to 0.
+pass  09iDash1DashboardProjectAccessTest::test_the_project_scope_itself_never_leaves_the_company

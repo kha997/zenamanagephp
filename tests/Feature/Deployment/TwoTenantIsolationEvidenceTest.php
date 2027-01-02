@@ -57,7 +57,7 @@ class TwoTenantIsolationEvidenceTest extends TestCase
         $tenantA = Tenant::factory()->create(['name' => 'GAP-049 Evidence Tenant A']);
         $tenantB = Tenant::factory()->create(['name' => 'GAP-049 Evidence Tenant B']);
 
-        $userA = $this->createTenantUser($tenantA);
+        $userA = $this->createTenantUser($tenantA, [], null, ['project.view']); // O-8 B1: reads need project.view
         $projectB = Project::factory()->create(['tenant_id' => $tenantB->id]);
 
         Sanctum::actingAs($userA);
@@ -97,8 +97,9 @@ class TwoTenantIsolationEvidenceTest extends TestCase
         $tenantA = Tenant::factory()->create(['name' => 'GAP-049 Evidence Tenant A3']);
         $tenantB = Tenant::factory()->create(['name' => 'GAP-049 Evidence Tenant B3']);
 
-        $userA = $this->createTenantUser($tenantA);
-        $projectA = Project::factory()->create(['tenant_id' => $tenantA->id]);
+        $userA = $this->createTenantUser($tenantA, [], null, ['project.view']); // O-8 B1: reads need project.view
+        // OWN-2026-024 S0.4: the list shows only projects the user belongs to, so the user leads them.
+        $projectA = Project::factory()->create(['tenant_id' => $tenantA->id, 'pm_id' => $userA->id]);
         $projectB = Project::factory()->create(['tenant_id' => $tenantB->id]);
 
         Sanctum::actingAs($userA);

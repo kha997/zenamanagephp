@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\Task;
+use App\Support\SiteTime;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,13 +41,13 @@ class DashboardController extends Controller
 
             $overdueTasks = Task::whereHas('project', function ($q) use ($tenantId) {
                 $q->where('tenant_id', $tenantId);
-            })->where('due_date', '<', now())
+            })->where('end_date', '<', SiteTime::today()->toDateString())
               ->whereNotIn('status', ['completed', 'cancelled'])
               ->count();
 
             $onScheduleProjects = Project::where('tenant_id', $tenantId)
                 ->where('status', 'active')
-                ->where('end_date', '>=', now())
+                ->where('end_date', '>=', SiteTime::today()->toDateString())
                 ->count();
 
             // Calculate changes (mock data for now)
@@ -106,7 +107,7 @@ class DashboardController extends Controller
         // Check for overdue tasks
         $overdueCount = Task::whereHas('project', function ($q) use ($tenantId) {
             $q->where('tenant_id', $tenantId);
-        })->where('due_date', '<', now())
+        })->where('end_date', '<', SiteTime::today()->toDateString())
           ->whereNotIn('status', ['completed', 'cancelled'])
           ->count();
 
@@ -122,7 +123,8 @@ class DashboardController extends Controller
         // Check for approaching deadlines
         $approachingDeadlines = Project::where('tenant_id', $tenantId)
             ->where('status', 'active')
-            ->whereBetween('end_date', [now(), now()->addDays(7)])
+            ->where('end_date', '>=', SiteTime::today()->toDateString())
+            ->whereDate('end_date', '<=', SiteTime::today()->addDays(7)->toDateString())
             ->count();
 
         if ($approachingDeadlines > 0) {

@@ -176,6 +176,7 @@
             
             <button type="submit" class="btn">Login</button>
         </form>
+        <p style="margin:1rem 0 0;text-align:center;font-size:0.9rem;"><a href="{{ route('password.reset') }}" style="color:#2563eb;">Forgot Password?</a></p>
         <script>
             // GAP-130: a second submit would carry the CSRF token the first sign-in just regenerated (HTTP 419).
             document.querySelectorAll('form[data-single-submit]').forEach(function (form) {

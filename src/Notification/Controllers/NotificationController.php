@@ -291,6 +291,21 @@ class NotificationController
     }
 
     /**
+     * Thống kê notifications của chính user hiện tại
+     *
+     * @return JsonResponse
+     */
+    public function getStatistics(): JsonResponse
+    {
+        $currentUserId = $this->getUserId();
+        if (!$currentUserId) {
+            return JSendResponse::error('Người dùng chưa được xác thực', 401);
+        }
+
+        return JSendResponse::success($this->notificationService->getUserStatistics($currentUserId));
+    }
+
+    /**
      * Gửi notification test (chỉ admin)
      *
      * @param Request $request

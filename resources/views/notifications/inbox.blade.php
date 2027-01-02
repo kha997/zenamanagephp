@@ -25,7 +25,7 @@
                             @if ($notification->body)
                                 <span class="operator-notification-body">{{ \Illuminate\Support\Str::limit((string) $notification->body, 240) }}</span>
                             @endif
-                            <span class="operator-notification-time">{{ $notification->created_at?->timezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</span>
+                            <span class="operator-notification-time">{{ \App\Support\SiteTime::format($notification->created_at, 'H:i d/m/Y') }}</span>
                         </a>
                     </li>
                 @endforeach

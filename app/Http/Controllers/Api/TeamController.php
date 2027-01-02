@@ -346,7 +346,11 @@ class TeamController extends Controller
             ->join('users', 'users.id', '=', 'team_members.user_id')
             ->where('team_members.team_id', $model->id)
             ->whereNull('team_members.left_at')
-            ->get();
+            // Named columns only: a join reads the whole users row, password hash included (OWN-2026-024 S0.24). `role` is the role in the team.
+            ->get([
+                'users.id', 'users.name', 'users.email', 'users.avatar',
+                'team_members.team_id', 'team_members.user_id', 'team_members.role', 'team_members.joined_at',
+            ]);
 
         return response()->json([
             'success' => true,

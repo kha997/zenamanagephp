@@ -120,6 +120,8 @@ class SubmittalNotificationTest extends TestCase
     public function test_no_self_notification(): void
     {
         $this->project->forceFill(['pm_id' => $this->user->id])->save();
+        // OWN-2026-024 S0.43 fixture: nobody else can approve, so only the sender's own notice is in question.
+        $this->pm->roles()->detach();
         $id = $this->createDraft();
 
         $this->withZenaAuth()->postJson($this->zena('submittals.submit', ['id' => $id]))->assertStatus(200);
@@ -218,6 +220,8 @@ class SubmittalNotificationTest extends TestCase
         $permissionNames = [
             'submittal.view', 'submittal.create', 'submittal.edit', 'submittal.delete',
             'submittal.submit', 'submittal.review', 'submittal.approve', 'submittal.reject',
+            // OWN-2026-024 S0.42 fixture: the company Owner as in real life; a submittal opens only for who may see its project.
+            'project.view', \App\Support\Rbac\RbacProtection::OWNER_AUTHORITY_CODE,
         ];
 
         foreach ($permissionNames as $permissionName) {

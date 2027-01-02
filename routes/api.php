@@ -155,21 +155,15 @@ Route::group([], function () {
             // SSO routes
             Route::prefix('oidc')->group(function () {
                 Route::get('providers', [SSOController::class, 'getOIDCProviders']);
-                Route::get('{provider}/initiate', [SSOController::class, 'initiateOIDC']);
-                Route::post('{provider}/callback', [SSOController::class, 'handleOIDCCallback']);
             });
 
             Route::prefix('saml')->group(function () {
                 Route::get('providers', [SSOController::class, 'getSAMLProviders']);
-                Route::get('{provider}/initiate', [SSOController::class, 'initiateSAML']);
-                Route::post('{provider}/callback', [SSOController::class, 'handleSAMLCallback']);
-                Route::post('{provider}/logout', [SSOController::class, 'initiateSAMLLogout']);
             });
 
             // Generic SSO routes
             Route::get('sso/providers', [SSOController::class, 'getSSOProviders']);
             Route::get('sso/config', [SSOController::class, 'getSSOConfig']);
-            Route::post('sso/test', [SSOController::class, 'testSSOConnection']);
 
             Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
                 // Protected auth routes
@@ -256,10 +250,6 @@ Route::group([], function () {
             |--------------------------------------------------------------------------
             */
             Route::apiResource('users', UserController::class);
-            Route::prefix('users')->group(function () {
-                Route::get('profile', [UserController::class, 'profile']);
-                Route::put('profile', [UserController::class, 'updateProfile']);
-            });
 
             /*
             |--------------------------------------------------------------------------
@@ -267,11 +257,28 @@ Route::group([], function () {
             |--------------------------------------------------------------------------
             */
             // Unified Project Management Routes
-            Route::apiResource('projects', \App\Http\Controllers\Api\ProjectController::class);
+            // OWN-2026-024 O-8, Owner decision QĐ-O8-1c "Chọn B1": the project list and one project need project.view (held by
+            // every canonical role once Finance is granted it) instead of the parameterless role-name gate.
+            Route::apiResource('projects', \App\Http\Controllers\Api\ProjectController::class)->only(['index', 'show'])
+                ->withoutMiddleware(['rbac'])
+                ->middleware('rbac:project.view');
             Route::prefix('projects')->group(function () {
-                Route::post('{project}/status', [\App\Http\Controllers\Api\ProjectController::class, 'updateStatus']);
                 Route::get('statistics', [\App\Http\Controllers\Api\ProjectController::class, 'statistics']);
                 Route::get('dropdown', [\App\Http\Controllers\Api\ProjectController::class, 'dropdown']);
+            });
+
+            // UAT-RECOVERY-03b (S3b): project WRITE routes. The controller already enforces exactly these permissions
+            // (Api\ProjectController::store/update/destroy/updateStatus/recalculate*), so the parameterless `rbac` gate
+            // is replaced by the same permission at route level. Authentication + tenant isolation stay in force.
+            // Route names are preserved. Read routes above keep the parameterless gate (Owner decision O-8).
+            Route::withoutMiddleware(['rbac'])->group(function () {
+                $projects = \App\Http\Controllers\Api\ProjectController::class;
+                Route::post('projects', [$projects, 'store'])->middleware('rbac:project.create')->name('projects.store');
+                Route::match(['put', 'patch'], 'projects/{project}', [$projects, 'update'])->middleware('rbac:project.update')->name('projects.update');
+                Route::delete('projects/{project}', [$projects, 'destroy'])->middleware('rbac:project.delete')->name('projects.destroy');
+                Route::post('projects/{project}/status', [$projects, 'updateStatus'])->middleware('rbac:project.update');
+                Route::post('projects/{projectId}/recalculate-progress', [$projects, 'recalculateProgress'])->middleware('rbac:project.update');
+                Route::post('projects/{projectId}/recalculate-actual-cost', [$projects, 'recalculateActualCost'])->middleware('rbac:project.update');
             });
 
             // (Route milestones + project-templates đã gỡ 22/07: Api\ProjectMilestoneController
@@ -285,53 +292,19 @@ Route::group([], function () {
             // Real-time Collaboration Routes
             Route::prefix('realtime')->group(function () {
                 Route::get('projects/{project}/activity-feed', [\App\Http\Controllers\Api\RealTimeController::class, 'getProjectActivityFeed']);
-                Route::get('projects/{project}/notification-history', [\App\Http\Controllers\Api\RealTimeController::class, 'getNotificationHistory']);
                 Route::get('projects/{project}/activity-statistics', [\App\Http\Controllers\Api\RealTimeController::class, 'getActivityStatistics']);
-                Route::get('user/activities', [\App\Http\Controllers\Api\RealTimeController::class, 'getUserRecentActivities']);
-                Route::get('user/notification-preferences', [\App\Http\Controllers\Api\RealTimeController::class, 'getNotificationPreferences']);
-                Route::put('user/notification-preferences', [\App\Http\Controllers\Api\RealTimeController::class, 'updateNotificationPreferences']);
-                Route::post('send-notification', [\App\Http\Controllers\Api\RealTimeController::class, 'sendCustomNotification']);
-                Route::post('websocket-auth', [\App\Http\Controllers\Api\RealTimeController::class, 'getWebSocketAuth']);
-                Route::get('connection-status', [\App\Http\Controllers\Api\RealTimeController::class, 'getConnectionStatus']);
             });
 
             // Advanced Integrations Routes
             Route::prefix('integrations')->group(function () {
-                // Calendar Integration Routes
-                Route::prefix('calendar')->group(function () {
-                    Route::get('/', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'index']);
-                    Route::post('google/connect', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'connectGoogle']);
-                    Route::post('outlook/connect', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'connectOutlook']);
-                    Route::post('{integration}/sync', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'syncCalendar']);
-                    Route::delete('{integration}', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'disconnect']);
-                    Route::get('overview', [\App\Http\Controllers\Api\CalendarIntegrationController::class, 'getOverview']);
-                });
-
                 // Cloud Storage Routes
                 Route::prefix('storage')->group(function () {
                     Route::post('upload/s3', [\App\Http\Controllers\Api\CloudStorageController::class, 'uploadToS3']);
-                    Route::post('upload/gcs', [\App\Http\Controllers\Api\CloudStorageController::class, 'uploadToGCS']);
                     Route::post('upload/multiple', [\App\Http\Controllers\Api\CloudStorageController::class, 'uploadToMultiple']);
                     Route::delete('s3/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'deleteFromS3']);
                     Route::delete('gcs/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'deleteFromGCS']);
                     Route::get('s3/url/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'getS3Url']);
                     Route::get('gcs/url/{path}', [\App\Http\Controllers\Api\CloudStorageController::class, 'getGCSUrl']);
-                    Route::get('stats/{provider}', [\App\Http\Controllers\Api\CloudStorageController::class, 'getStats']);
-                });
-
-                // Third-party API Routes
-                Route::prefix('third-party')->group(function () {
-                    Route::post('slack/notify', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendSlackNotification']);
-                    Route::post('teams/notify', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendTeamsNotification']);
-                    Route::post('discord/notify', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendDiscordNotification']);
-                    Route::post('github/create-issue', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createGitHubIssue']);
-                    Route::post('jira/create-issue', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createJiraIssue']);
-                    Route::post('trello/create-card', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createTrelloCard']);
-                    Route::post('asana/create-task', [\App\Http\Controllers\Api\ThirdPartyController::class, 'createAsanaTask']);
-                    Route::post('webhook/send', [\App\Http\Controllers\Api\ThirdPartyController::class, 'sendWebhook']);
-                    Route::post('webhook/test', [\App\Http\Controllers\Api\ThirdPartyController::class, 'testWebhook']);
-                    Route::get('weather/{city}', [\App\Http\Controllers\Api\ThirdPartyController::class, 'getWeather']);
-                    Route::get('currency/rates', [\App\Http\Controllers\Api\ThirdPartyController::class, 'getCurrencyRates']);
                 });
             });
 
@@ -339,46 +312,11 @@ Route::group([], function () {
             Route::prefix('performance')->group(function () {
                 // Cache Management Routes
                 Route::prefix('cache')->group(function () {
-                    Route::get('stats', [\App\Http\Controllers\Api\PerformanceController::class, 'getCacheStats']);
-                    Route::post('flush', [\App\Http\Controllers\Api\PerformanceController::class, 'flushCache']);
-                    Route::post('flush/{tag}', [\App\Http\Controllers\Api\PerformanceController::class, 'flushCacheByTag']);
-                    Route::get('keys', [\App\Http\Controllers\Api\PerformanceController::class, 'getCacheKeys']);
                     Route::delete('key/{key}', [\App\Http\Controllers\Api\PerformanceController::class, 'deleteCacheKey']);
-                });
-
-                // Database Optimization Routes
-                Route::prefix('database')->group(function () {
-                    Route::post('optimize', [\App\Http\Controllers\Api\PerformanceController::class, 'optimizeDatabase']);
-                    Route::post('optimize/{table}', [\App\Http\Controllers\Api\PerformanceController::class, 'optimizeTable']);
-                    Route::get('stats', [\App\Http\Controllers\Api\PerformanceController::class, 'getDatabaseStats']);
-                    Route::get('slow-queries', [\App\Http\Controllers\Api\PerformanceController::class, 'getSlowQueries']);
-                    Route::post('create-indexes', [\App\Http\Controllers\Api\PerformanceController::class, 'createMissingIndexes']);
-                    Route::get('fragmentation', [\App\Http\Controllers\Api\PerformanceController::class, 'getTableFragmentation']);
-                });
-
-                // Performance Monitoring Routes
-                Route::prefix('monitoring')->group(function () {
-                    Route::get('metrics', [\App\Http\Controllers\Api\PerformanceController::class, 'getSystemMetrics']);
-                    Route::get('trends', [\App\Http\Controllers\Api\PerformanceController::class, 'getPerformanceTrends']);
-                    Route::get('alerts', [\App\Http\Controllers\Api\PerformanceController::class, 'getPerformanceAlerts']);
-                    Route::get('health', [\App\Http\Controllers\Api\PerformanceController::class, 'getHealthStatus']);
-                });
-
-                // Rate Limiting Routes
-                Route::prefix('rate-limit')->group(function () {
-                    Route::get('status', [\App\Http\Controllers\Api\PerformanceController::class, 'getRateLimitStatus']);
-                    Route::post('reset', [\App\Http\Controllers\Api\PerformanceController::class, 'resetRateLimit']);
-                    Route::get('stats', [\App\Http\Controllers\Api\PerformanceController::class, 'getRateLimitStats']);
                 });
 
                 // CDN Integration Routes
                 Route::prefix('cdn')->group(function () {
-                    Route::post('purge', [\App\Http\Controllers\Api\PerformanceController::class, 'purgeCDNCache']);
-                    Route::post('purge/{provider}', [\App\Http\Controllers\Api\PerformanceController::class, 'purgeCDNCacheByProvider']);
-                    Route::post('upload', [\App\Http\Controllers\Api\PerformanceController::class, 'uploadToCDN']);
-                    Route::get('stats/{provider}', [\App\Http\Controllers\Api\PerformanceController::class, 'getCDNStats']);
-                    Route::get('health/{provider}', [\App\Http\Controllers\Api\PerformanceController::class, 'checkCDNHealth']);
-                    Route::get('config', [\App\Http\Controllers\Api\PerformanceController::class, 'getCDNConfig']);
                     Route::get('url/{path}', [\App\Http\Controllers\Api\PerformanceController::class, 'generateCDNUrl']);
                 });
             });
@@ -443,9 +381,8 @@ Route::group([], function () {
             */
 
             Route::prefix('projects/{projectId}')->group(function () {
-                Route::get('tasks', [TaskController::class, 'index']);
-                Route::post('recalculate-progress', [ProjectController::class, 'recalculateProgress']);
-                Route::post('recalculate-actual-cost', [ProjectController::class, 'recalculateActualCost']);
+                Route::get('tasks', [TaskController::class, 'index'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:task.view'); // O-8 phase 1b
 
                 // Project-specific baselines
                 Route::apiResource('baselines', BaselineController::class)
@@ -460,9 +397,11 @@ Route::group([], function () {
                 Route::post('baselines/from-current', [BaselineController::class, 'createFromCurrent'])->name('project.baselines.from-current');
                 Route::get('baselines/report', [BaselineController::class, 'report'])->name('project.baselines.report');
 
-                // Project-specific interaction logs
-                Route::get('interaction-logs', [InteractionLogController::class, 'indexByProject']);
-                Route::get('interaction-logs/client-visible', [InteractionLogController::class, 'clientVisible']);
+                // Project-specific interaction logs — OWN-2026-024 O-8 phase 1 (Owner "Chọn A"): canonical code, not role names.
+                Route::get('interaction-logs', [InteractionLogController::class, 'indexByProject'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:interaction_log.read');
+                Route::get('interaction-logs/client-visible', [InteractionLogController::class, 'clientVisible'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:interaction_log.read');
             });
 
             /*
@@ -498,13 +437,7 @@ Route::group([], function () {
             | Drawing Management Routes
             |--------------------------------------------------------------------------
             */
-            Route::apiResource('drawings', \App\Http\Controllers\Api\DrawingController::class);
-            Route::prefix('drawings')->group(function () {
-                Route::get('{drawing}/download', [\App\Http\Controllers\Api\DrawingController::class, 'download']);
-                Route::post('{drawing}/approve', [\App\Http\Controllers\Api\DrawingController::class, 'approve']);
-                Route::post('{drawing}/reject', [\App\Http\Controllers\Api\DrawingController::class, 'reject']);
-                Route::get('statistics', [\App\Http\Controllers\Api\DrawingController::class, 'statistics']);
-            });
+            Route::apiResource('drawings', \App\Http\Controllers\Api\DrawingController::class)->only(['show', 'destroy']);
 
             /*
             |--------------------------------------------------------------------------
@@ -575,15 +508,21 @@ Route::group([], function () {
             | Task Management Routes
             |--------------------------------------------------------------------------
             */
-            Route::apiResource('tasks', TaskController::class);
-            Route::apiResource('task-assignments', TaskAssignmentController::class);
-
-            // Task-specific routes
-            Route::prefix('tasks')->group(function () {
-            });
+            // OWN-2026-024 O-8 phase 1b: canonical, revocable codes instead of the parameterless role-name gate. Edit/delete of a
+            // task stay on task.view at the gate because TaskPolicy lets any assignee edit its own task (no code needed there) and
+            // decides delete itself; assignment writes need task.assign, which TaskPolicy::assign already requires.
+            Route::apiResource('tasks', TaskController::class)
+                ->withoutMiddleware(['rbac'])
+                ->middlewareFor(['index', 'show', 'update', 'destroy'], 'rbac:task.view')
+                ->middlewareFor('store', 'rbac:task.create');
+            Route::apiResource('task-assignments', TaskAssignmentController::class)
+                ->withoutMiddleware(['rbac'])
+                ->middlewareFor(['index', 'show'], 'rbac:task.view')
+                ->middlewareFor(['store', 'update', 'destroy'], 'rbac:task.assign');
 
             Route::prefix('tasks/{taskId}')->group(function () {
-                Route::get('interaction-logs', [InteractionLogController::class, 'indexByTask']);
+                Route::get('interaction-logs', [InteractionLogController::class, 'indexByTask'])
+                    ->withoutMiddleware(['rbac'])->middleware('rbac:interaction_log.read'); // O-8 phase 1 (Owner "Chọn A")
             });
 
             /*
@@ -625,10 +564,26 @@ Route::group([], function () {
             |--------------------------------------------------------------------------
             */
             Route::prefix('v1')->middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
-                Route::apiResource('interaction-logs', InteractionLogController::class);
-                Route::prefix('interaction-logs')->group(function () {
-                    Route::patch('{id}/approve', [InteractionLogController::class, 'approve']);
-                    Route::get('export', [InteractionLogController::class, 'export']);
+                // OWN-2026-024 O-8 phase 1 (Owner decision 2026-12-10 "Chọn A"): canonical, revocable codes instead of the
+                // parameterless role-name gate. Read = interaction_log.read; create = interaction_log.create; approve =
+                // interaction_log.approve. Update/delete need read at the gate; the controller still allows only the creator or an
+                // interaction_log.approve holder (InteractionLogTenantBoundary::mayChange).
+                Route::withoutMiddleware(['rbac'])->group(function () {
+                    Route::get('interaction-logs', [InteractionLogController::class, 'index'])
+                        ->name('interaction-logs.index')->middleware('rbac:interaction_log.read');
+                    Route::post('interaction-logs', [InteractionLogController::class, 'store'])
+                        ->name('interaction-logs.store')->middleware('rbac:interaction_log.create');
+                    Route::get('interaction-logs/{interaction_log}', [InteractionLogController::class, 'show'])
+                        ->name('interaction-logs.show')->middleware('rbac:interaction_log.read');
+                    Route::match(['put', 'patch'], 'interaction-logs/{interaction_log}', [InteractionLogController::class, 'update'])
+                        ->name('interaction-logs.update')->middleware('rbac:interaction_log.read');
+                    Route::delete('interaction-logs/{interaction_log}', [InteractionLogController::class, 'destroy'])
+                        ->name('interaction-logs.destroy')->middleware('rbac:interaction_log.read');
+                    // Registered after the resource routes, as before (GET export still resolves to show first).
+                    Route::prefix('interaction-logs')->group(function () {
+                        Route::patch('{id}/approve', [InteractionLogController::class, 'approve'])->middleware('rbac:interaction_log.approve');
+                        Route::get('export', [InteractionLogController::class, 'export'])->middleware('rbac:interaction_log.read');
+                    });
                 });
 
                 require base_path('src/ChangeRequest/routes/api.php');
@@ -680,7 +635,6 @@ Route::group([], function () {
                 Route::post('/preferences', [App\Http\Controllers\Api\DashboardController::class, 'saveUserPreferences']);
 
                 // Real-time Updates
-                Route::get('/sse', [App\Http\Controllers\Api\DashboardSSEController::class, 'stream']);
                 Route::post('/broadcast', [App\Http\Controllers\Api\DashboardSSEController::class, 'broadcastToUser']);
 
                 // Customization - DISABLED (Service not implemented)
@@ -731,45 +685,26 @@ Route::group([], function () {
 
                 /*
                 |--------------------------------------------------------------------------
-                | Simple User Management Routes (With Authentication)
-                |--------------------------------------------------------------------------
-                */
-                Route::prefix('simple')->middleware(['production.security'])->as('dashboard.simple.')->group(function () {
-                    Route::apiResource('users', UserController::class);
-                });
-
-                /*
-                |--------------------------------------------------------------------------
-                | Simple User Management V2 Routes (With SimpleJwtAuth)
-                |--------------------------------------------------------------------------
-                */
-                Route::prefix('users-v2')->middleware(['production.security'])->group(function () {
-                    Route::get('/', [UserControllerV2::class, 'index']);
-                    Route::post('/', [UserControllerV2::class, 'store']);
-                    Route::get('/profile', [UserControllerV2::class, 'profile']);
-                    Route::get('/{id}', [UserControllerV2::class, 'show']);
-                    Route::put('/{id}', [UserControllerV2::class, 'update']);
-                    Route::delete('/{id}', [UserControllerV2::class, 'destroy']);
-                });
-
-                /*
-                |--------------------------------------------------------------------------
                 | Task Assignment Routes
                 |--------------------------------------------------------------------------
                 */
-                Route::prefix('tasks')->group(function () {
-                    Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments']);
-                    Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store']);
-                });
+                // OWN-2026-024 O-8 phase 1 (Owner direction B, 2026-12-04): canonical, revocable codes instead of the parameterless
+                // role-name gate. Reads need task.view; writes need task.assign (the controller also requires the project PM).
+                Route::withoutMiddleware(['rbac'])->group(function () {
+                    Route::prefix('tasks')->group(function () {
+                        Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments'])->middleware('rbac:task.view');
+                        Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store'])->middleware('rbac:task.assign');
+                    });
 
-                Route::prefix('assignments')->group(function () {
-                    Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update']);
-                    Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy']);
-                });
+                    Route::prefix('assignments')->group(function () {
+                        Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update'])->middleware('rbac:task.assign');
+                        Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy'])->middleware('rbac:task.assign');
+                    });
 
-                Route::prefix('users')->group(function () {
-                    Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments']);
-                    Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats']);
+                    Route::prefix('users')->group(function () {
+                        Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments'])->middleware('rbac:task.view');
+                        Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats'])->middleware('rbac:task.view');
+                    });
                 });
             });
 
@@ -858,7 +793,6 @@ Route::group([], function () {
                     Route::post('/preferences', [App\Http\Controllers\Api\DashboardController::class, 'saveUserPreferences'])->name('preferences.store');
 
                     // Real-time Updates
-                    Route::get('/sse', [App\Http\Controllers\Api\DashboardSSEController::class, 'stream'])->name('sse');
                     Route::post('/broadcast', [App\Http\Controllers\Api\DashboardSSEController::class, 'broadcastToUser'])->name('broadcast');
 
                     Route::prefix('customization')->as('customization.')->group(function () {
@@ -907,7 +841,7 @@ Route::group([], function () {
                     |--------------------------------------------------------------------------
                     */
                     Route::prefix('simple')->middleware(['production.security'])->as('dashboard.simple.')->group(function () {
-                        Route::apiResource('users', UserController::class);
+                        Route::apiResource('users', UserController::class)->only(['index', 'store']);
                     });
 
                     /*
@@ -929,19 +863,22 @@ Route::group([], function () {
                     | Task Assignment Routes
                     |--------------------------------------------------------------------------
                     */
-                    Route::prefix('tasks')->as('tasks.assignments.')->group(function () {
-                        Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments'])->name('index');
-                        Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store'])->name('store');
-                    });
+                    // OWN-2026-024 O-8 phase 1: same codes as the api/dashboard group above.
+                    Route::withoutMiddleware(['rbac'])->group(function () {
+                        Route::prefix('tasks')->as('tasks.assignments.')->group(function () {
+                            Route::get('/{taskId}/assignments', [TaskAssignmentController::class, 'getTaskAssignments'])->middleware('rbac:task.view')->name('index');
+                            Route::post('/{taskId}/assignments', [TaskAssignmentController::class, 'store'])->middleware('rbac:task.assign')->name('store');
+                        });
 
-                    Route::prefix('assignments')->as('assignments.')->group(function () {
-                        Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update'])->name('update');
-                        Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy'])->name('destroy');
-                    });
+                        Route::prefix('assignments')->as('assignments.')->group(function () {
+                            Route::put('/{assignmentId}', [TaskAssignmentController::class, 'update'])->middleware('rbac:task.assign')->name('update');
+                            Route::delete('/{assignmentId}', [TaskAssignmentController::class, 'destroy'])->middleware('rbac:task.assign')->name('destroy');
+                        });
 
-                    Route::prefix('users')->as('users.assignments.')->group(function () {
-                        Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments'])->name('index');
-                        Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats'])->name('stats');
+                        Route::prefix('users')->as('users.assignments.')->group(function () {
+                            Route::get('/{userId}/assignments', [TaskAssignmentController::class, 'getUserAssignments'])->middleware('rbac:task.view')->name('index');
+                            Route::get('/{userId}/assignments/stats', [TaskAssignmentController::class, 'getUserStats'])->middleware('rbac:task.view')->name('stats');
+                        });
                     });
                 });
             });
@@ -951,14 +888,6 @@ Route::group([], function () {
                 Route::prefix('sidebar-configs')->group(function () {
                     Route::get('/', [App\Http\Controllers\Api\SidebarConfigController::class, 'index'])->name('api.sidebar-configs.index');
                     Route::post('/', [App\Http\Controllers\Api\SidebarConfigController::class, 'store'])->name('api.sidebar-configs.store');
-                    Route::get('/{sidebarConfig}', [App\Http\Controllers\Api\SidebarConfigController::class, 'show'])->name('api.sidebar-configs.show');
-                    Route::put('/{sidebarConfig}', [App\Http\Controllers\Api\SidebarConfigController::class, 'update'])->name('api.sidebar-configs.update');
-                    Route::delete('/{sidebarConfig}', [App\Http\Controllers\Api\SidebarConfigController::class, 'destroy'])->name('api.sidebar-configs.destroy');
-
-                    // Custom routes
-                    Route::get('/role/{role}', [App\Http\Controllers\Api\SidebarConfigController::class, 'getForRole'])->name('api.sidebar-configs.get-for-role');
-                    Route::post('/clone', [App\Http\Controllers\Api\SidebarConfigController::class, 'clone'])->name('api.sidebar-configs.clone');
-                    Route::put('/role/{role}/reset', [App\Http\Controllers\Api\SidebarConfigController::class, 'reset'])->name('api.sidebar-configs.reset');
                     Route::get('/default/{role}', [App\Http\Controllers\Api\SidebarConfigController::class, 'getDefault'])->name('api.sidebar-configs.get-default');
                 });
             });
@@ -985,8 +914,9 @@ Route::group([], function () {
         // Include Z.E.N.A API routes
         require __DIR__ . '/api_zena.php';
 
-        Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
-            // Export routes
+        // OWN-2026-024 O-8, Owner decision QĐ-O8-1c "Chọn B1": bulk export needs work.export (Owner and Project Manager).
+        // Finance and site_engineer, who exported by role name before, lose it on purpose.
+        Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac:work.export'])->withoutMiddleware(['rbac'])->group(function () {
             Route::post('/tasks/bulk/export', [ExportController::class, 'exportTasks']);
             Route::post('/projects/bulk/export', [ExportController::class, 'exportProjects']);
         });
@@ -1017,16 +947,14 @@ Route::prefix('auth')->middleware(['rate.limit:auth'])->group(function () {
 
 Route::middleware(['auth:sanctum', 'tenant.isolation', 'rbac'])->group(function () {
     // Analytics routes
-    Route::get('/analytics/tasks', [AnalyticsController::class, 'getTasksAnalytics']);
-    Route::get('/analytics/projects', [AnalyticsController::class, 'getProjectsAnalytics']);
     Route::get('/analytics/dashboard', [AnalyticsController::class, 'getDashboardAnalytics']);
 });
 
 // Admin Dashboard API Routes (protected)
-Route::prefix('admin/dashboard')->middleware(['auth:sanctum', 'tenant.isolation', 'rbac:admin'])->group(function () {
+// OWN-2026-024 H2a: host-level console = explicit platform permission (was the non-permission string `rbac:admin`, which only
+// the legacy super_admin short-circuit could pass). /activities and /alerts (static mock data, zero references) were retired (D2).
+Route::prefix('admin/dashboard')->middleware(['auth:sanctum', 'tenant.isolation', 'rbac:platform.ops.view'])->group(function () {
     Route::get('/stats', [App\Http\Controllers\Api\Admin\DashboardController::class, 'getStats'])->name('api.v1.admin.dashboard.stats');
-    Route::get('/activities', [App\Http\Controllers\Api\Admin\DashboardController::class, 'getActivities'])->name('api.v1.admin.dashboard.activities');
-    Route::get('/alerts', [App\Http\Controllers\Api\Admin\DashboardController::class, 'getAlerts'])->name('api.v1.admin.dashboard.alerts');
     Route::get('/metrics', [App\Http\Controllers\Api\Admin\DashboardController::class, 'getMetrics'])->name('api.v1.admin.dashboard.metrics');
 });
 
@@ -1046,27 +974,35 @@ Route::middleware(['auth:sanctum', 'tenant.isolation', 'rate.limit:api'])->group
     Route::middleware(['rbac'])->group(function () {
         Route::get('dashboard/data', [\App\Http\Controllers\Api\DashboardController::class, 'getDashboardData']);
         Route::get('dashboard/analytics', [\App\Http\Controllers\Api\DashboardController::class, 'getAnalytics']);
-        Route::get('dashboard/notifications', [\App\Http\Controllers\Api\DashboardController::class, 'getNotifications']);
+        Route::get('dashboard/notifications', [\App\Http\Controllers\Api\DashboardController::class, 'getNotifications'])
+            ->withoutMiddleware(['rbac'])->middleware('rbac:notification.read'); // O-8 phase 1 (Owner "Chọn A"): own inbox only
         Route::get('dashboard/preferences', [\App\Http\Controllers\Api\DashboardController::class, 'getPreferences']);
     });
 
-    // Cache Management Routes
-    Route::prefix('cache')->middleware(['rbac:admin'])->group(function () {
-        Route::get('stats', [\App\Http\Controllers\Api\CacheController::class, 'getStats']);
-        Route::get('config', [\App\Http\Controllers\Api\CacheController::class, 'getConfig']);
-        Route::post('invalidate/key', [\App\Http\Controllers\Api\CacheController::class, 'invalidateKey']);
-        Route::post('invalidate/tags', [\App\Http\Controllers\Api\CacheController::class, 'invalidateTags']);
-        Route::post('invalidate/pattern', [\App\Http\Controllers\Api\CacheController::class, 'invalidatePattern']);
-        Route::post('warmup', [\App\Http\Controllers\Api\CacheController::class, 'warmUp']);
-        Route::post('clear', [\App\Http\Controllers\Api\CacheController::class, 'clearAll']);
+    // Cache Management Routes — OWN-2026-024 H2a: read = platform.ops.view, shared-cache mutation = platform.cache.manage.
+    Route::prefix('cache')->group(function () {
+        Route::middleware(['rbac:platform.ops.view'])->group(function () {
+            Route::get('stats', [\App\Http\Controllers\Api\CacheController::class, 'getStats']);
+            Route::get('config', [\App\Http\Controllers\Api\CacheController::class, 'getConfig']);
+        });
+        Route::middleware(['rbac:platform.cache.manage'])->group(function () {
+            Route::post('invalidate/key', [\App\Http\Controllers\Api\CacheController::class, 'invalidateKey']);
+            Route::post('invalidate/tags', [\App\Http\Controllers\Api\CacheController::class, 'invalidateTags']);
+            Route::post('invalidate/pattern', [\App\Http\Controllers\Api\CacheController::class, 'invalidatePattern']);
+            Route::post('warmup', [\App\Http\Controllers\Api\CacheController::class, 'warmUp']);
+            Route::post('clear', [\App\Http\Controllers\Api\CacheController::class, 'clearAll']);
+        });
     });
 
     // WebSocket Management Routes
     Route::prefix('websocket')->group(function () {
-        Route::middleware(['rbac:admin'])->group(function () {
+        // OWN-2026-024 H2a: read = platform.ops.view; anything that publishes (incl. the GET /test probe) = platform.realtime.broadcast.
+        Route::middleware(['rbac:platform.ops.view'])->group(function () {
             Route::get('info', [\App\Http\Controllers\Api\WebSocketController::class, 'getConnectionInfo']);
             Route::get('stats', [\App\Http\Controllers\Api\WebSocketController::class, 'getStats']);
             Route::get('channels', [\App\Http\Controllers\Api\WebSocketController::class, 'getChannels']);
+        });
+        Route::middleware(['rbac:platform.realtime.broadcast'])->group(function () {
             Route::get('test', [\App\Http\Controllers\Api\WebSocketController::class, 'testConnection']);
             Route::post('broadcast', [\App\Http\Controllers\Api\WebSocketController::class, 'broadcast']);
             Route::post('notification', [\App\Http\Controllers\Api\WebSocketController::class, 'sendNotification']);
@@ -1078,12 +1014,17 @@ Route::middleware(['auth:sanctum', 'tenant.isolation', 'rate.limit:api'])->group
     });
 
     // Legacy Route Monitoring Routes (protected)
-    Route::prefix('legacy-routes')->middleware(['rbac:admin'])->group(function () {
-        Route::get('/usage', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'getUsageStats']);
-        Route::get('/migration-phase', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'getMigrationPhaseStats']);
-        Route::get('/report', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'generateReport']);
-        Route::post('/record-usage', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'recordUsage']);
-        Route::post('/cleanup', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'cleanup']);
+    // OWN-2026-024 H2a: reports = platform.ops.view; writing or clearing the shared telemetry = platform.maintenance.execute.
+    Route::prefix('legacy-routes')->group(function () {
+        Route::middleware(['rbac:platform.ops.view'])->group(function () {
+            Route::get('/usage', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'getUsageStats']);
+            Route::get('/migration-phase', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'getMigrationPhaseStats']);
+            Route::get('/report', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'generateReport']);
+        });
+        Route::middleware(['rbac:platform.maintenance.execute'])->group(function () {
+            Route::post('/record-usage', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'recordUsage']);
+            Route::post('/cleanup', [App\Http\Controllers\Api\LegacyRouteMonitoringController::class, 'cleanup'])->middleware('platform.guarded:legacy-routes.cleanup');
+        });
     });
 
     // Dashboard preferences update (no caching)

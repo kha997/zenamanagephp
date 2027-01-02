@@ -4,7 +4,7 @@
 </div>
 <div class="operator-field">
     <label for="{{ $prefix }}_date">Ngày giao dịch <span class="text-rose-600">*</span></label>
-    <input id="{{ $prefix }}_date" name="transaction_date" type="date" class="operator-input" value="{{ old('transaction_date', now()->toDateString()) }}" required>
+    <input id="{{ $prefix }}_date" name="transaction_date" type="date" class="operator-input" value="{{ old('transaction_date', \App\Support\SiteTime::today()->toDateString()) }}" required>
 </div>
 <div class="operator-field">
     <label for="{{ $prefix }}_reference">Số tham chiếu</label>

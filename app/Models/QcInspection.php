@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\SiteTime;
 use App\Traits\TenantScope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -115,7 +116,7 @@ class QcInspection extends Model
      */
     public function getIsOverdueAttribute(): bool
     {
-        return $this->inspection_date && $this->inspection_date->isPast() && $this->status === 'scheduled';
+        return SiteTime::isPastDue($this->inspection_date) && $this->status === 'scheduled';
     }
 
     /**
@@ -131,7 +132,7 @@ class QcInspection extends Model
      */
     public function scopeOverdue($query)
     {
-        return $query->where('inspection_date', '<', now())
+        return $query->where('inspection_date', '<', SiteTime::today()->toDateString())
             ->where('status', 'scheduled');
     }
 

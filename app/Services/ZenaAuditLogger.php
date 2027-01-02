@@ -22,6 +22,8 @@ class ZenaAuditLogger
         'template_version_id',
         'format',
         'pdf',
+        // OWN-2026-024 S0.18: why a site diary was sent back (the row itself keeps only the current return).
+        'return_reason',
     ];
 
     private const FORBIDDEN_META_PATTERNS = [

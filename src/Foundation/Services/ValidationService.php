@@ -2,6 +2,7 @@
 
 namespace Src\Foundation\Services;
 
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +21,7 @@ class ValidationService
         $rules = [
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
-            'start_date' => 'required|date|after_or_equal:today',
+            'start_date' => 'required|date|after_or_equal:' . SiteTime::today()->toDateString(),
             'end_date' => 'required|date|after:start_date',
             'tenant_id' => 'required|exists:tenants,id'
         ];

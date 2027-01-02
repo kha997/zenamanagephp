@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TimeTracking\TimeEntry;
 use App\Models\User;
 use App\Services\TimeTracking\TimeReportService;
+use App\Support\SiteTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -26,8 +27,8 @@ class TimeReportPageController extends Controller
     {
         $user = $this->user();
         abort_unless($this->reports->canView($user), 403);
-        $from = self::date((string) $request->query('from', ''), Carbon::now()->startOfMonth());
-        $to = self::date((string) $request->query('to', ''), Carbon::now()->endOfMonth());
+        $from = self::date((string) $request->query('from', ''), SiteTime::wallClock()->startOfMonth());
+        $to = self::date((string) $request->query('to', ''), SiteTime::wallClock()->endOfMonth());
         if ($to->lessThan($from)) {
             [$from, $to] = [$to, $from];
         }

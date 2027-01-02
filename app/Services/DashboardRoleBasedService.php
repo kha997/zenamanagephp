@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Models\UserDashboard;
 use App\Services\Dashboard\DashboardWidgetCatalog;
 use App\Services\Dashboard\WidgetDataContext;
+use App\Support\DashboardProjectScope;
+use App\Support\SiteTime;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -188,22 +190,8 @@ class DashboardRoleBasedService
 
     public function assertProjectContext(User $user, ?string $projectId): void
     {
-        if ($projectId === null) {
-            return;
-        }
-
-        $query = Project::query()
-            ->whereKey($projectId)
-            ->where('tenant_id', $user->tenant_id);
-
-        if ($user->role !== 'system_admin') {
-            $query->where(function ($projectQuery) use ($user) {
-                $projectQuery->where('pm_id', $user->id)
-                    ->orWhereHas('projectUsers', fn ($projectUsers) => $projectUsers->where('user_id', $user->id));
-            });
-        }
-
-        if (!$query->exists()) {
+        // OWN-2026-024 DASH-1: canonical permission and project relationship, never users.role.
+        if ($projectId !== null && !DashboardProjectScope::allows($user, $projectId)) {
             throw new ForbiddenDashboardProject((string) $projectId);
         }
     }
@@ -217,15 +205,10 @@ class DashboardRoleBasedService
         $tenantId = $user->tenant_id;
 
         $query = Project::where('tenant_id', $tenantId);
+        $query->whereIn('id', DashboardProjectScope::ids($user));
 
-        // Role-based project access
         if ($projectId) {
             $query->where('id', $projectId);
-        } elseif ($role !== 'system_admin') {
-            // Non-admin users only see assigned projects
-            $query->whereHas('projectUsers', function ($q) use ($user) {
-                $q->where('user_id', $user->id);
-            });
         }
 
         $projects = $query->get();
@@ -252,14 +235,14 @@ class DashboardRoleBasedService
         switch ($role) {
             case 'project_manager':
                 $overview['overdue_tasks'] = Task::whereIn('project_id', $projects->pluck('id'))
-                    ->where('due_date', '<', now())
-                    ->where('status', '!=', 'completed')
+                    ->where('end_date', '<', SiteTime::today()->toDateString())
+                    ->whereNotIn('status', ['completed', 'cancelled'])
                     ->count();
                 break;
 
             case 'site_engineer':
                 $overview['daily_inspections'] = Inspection::whereIn('project_id', $projects->pluck('id'))
-                    ->whereDate('scheduled_date', today())
+                    ->whereDate('scheduled_date', SiteTime::today())
                     ->count();
                 break;
 
@@ -282,20 +265,14 @@ class DashboardRoleBasedService
         $tenantId = $user->tenant_id;
 
         $query = Task::where('tenant_id', $tenantId);
+        $query->whereIn('project_id', DashboardProjectScope::ids($user));
 
         if ($projectId) {
             $query->where('project_id', $projectId);
         }
 
-        // Role-based task access
+        // Role-based narrowing inside the projects the user may see
         switch ($role) {
-            case 'project_manager':
-                // PM sees all tasks in assigned projects
-                $query->whereHas('project.projectUsers', function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                });
-                break;
-
             case 'site_engineer':
                 // Site engineer sees assigned tasks
                 $query->where('assigned_to', $user->id);
@@ -319,8 +296,8 @@ class DashboardRoleBasedService
             'completed_tasks' => $tasks->where('status', 'completed')->count(),
             'in_progress_tasks' => $tasks->where('status', 'in_progress')->count(),
             'pending_tasks' => $tasks->where('status', 'pending')->count(),
-            'overdue_tasks' => $tasks->where('due_date', '<', now())
-                ->where('status', '!=', 'completed')
+            'overdue_tasks' => $tasks->filter(fn ($task) => SiteTime::isPastDue($task->end_date))
+                ->whereNotIn('status', ['completed', 'cancelled'])
                 ->count(),
             'completion_rate' => $tasks->count() > 0
                 ? round(($tasks->where('status', 'completed')->count() / $tasks->count()) * 100, 2)
@@ -347,19 +324,14 @@ class DashboardRoleBasedService
         $tenantId = $user->tenant_id;
 
         $query = RFI::where('tenant_id', $tenantId);
+        $query->whereIn('project_id', DashboardProjectScope::ids($user));
 
         if ($projectId) {
             $query->where('project_id', $projectId);
         }
 
-        // Role-based RFI access
+        // Role-based narrowing inside the projects the user may see
         switch ($role) {
-            case 'project_manager':
-                $query->whereHas('project.projectUsers', function ($q) use ($user) {
-                    $q->where('user_id', $user->id);
-                });
-                break;
-
             case 'design_lead':
                 $query->where('discipline', 'design');
                 break;
@@ -376,7 +348,7 @@ class DashboardRoleBasedService
             'open_rfis' => $rfis->where('status', 'open')->count(),
             'answered_rfis' => $rfis->where('status', 'answered')->count(),
             'closed_rfis' => $rfis->where('status', 'closed')->count(),
-            'overdue_rfis' => $rfis->where('due_date', '<', now())
+            'overdue_rfis' => $rfis->filter(fn ($rfi) => SiteTime::isPastDue($rfi->due_date))
                 ->where('status', '!=', 'closed')
                 ->count(),
             'average_response_time' => $this->calculateAverageResponseTime($rfis),
@@ -402,13 +374,10 @@ class DashboardRoleBasedService
         $tenantId = $user->tenant_id;
 
         $query = Project::where('tenant_id', $tenantId);
+        $query->whereIn('id', DashboardProjectScope::ids($user));
 
         if ($projectId) {
             $query->where('id', $projectId);
-        } elseif ($role !== 'system_admin') {
-            $query->whereHas('projectUsers', function ($q) use ($user) {
-                $q->where('user_id', $user->id);
-            });
         }
 
         $projects = $query->get();
@@ -724,19 +693,17 @@ class DashboardRoleBasedService
             return ['current_project' => null, 'available_projects' => []];
         }
 
-        $project = Project::where('id', $projectId)
-            ->where('tenant_id', $user->tenant_id)
-            ->first();
+        $visible = Project::where('tenant_id', $user->tenant_id);
+        $visible->whereIn('id', DashboardProjectScope::ids($user));
+        $project = $visible->where('id', $projectId)->first();
 
         if (!$project) {
             return ['current_project' => null, 'available_projects' => []];
         }
 
-        $availableProjects = Project::where('tenant_id', $user->tenant_id)
-            ->whereHas('projectUsers', function ($q) use ($user) {
-                $q->where('user_id', $user->id);
-            })
-            ->get()
+        $availableQuery = Project::where('tenant_id', $user->tenant_id);
+        $availableQuery->whereIn('id', DashboardProjectScope::ids($user));
+        $availableProjects = $availableQuery->get()
             ->map(function ($p) {
                 return [
                     'id' => $p->id,

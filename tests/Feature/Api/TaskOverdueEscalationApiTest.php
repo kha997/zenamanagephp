@@ -42,6 +42,7 @@ class TaskOverdueEscalationApiTest extends TestCase
         $this->actor = $this->createTenantUser($this->tenant, [], ['admin'], [
             'task.view',
             'task.escalate-overdue',
+            'project.view', // OWN-2026-024 S0.21 fixture: changing a task follows the task page (VisibleTaskScope), which needs project.view and a project the user leads or takes part in.
         ]);
         $this->assignee = $this->createTenantUser($this->tenant, [], ['admin'], [
             'notification.view',

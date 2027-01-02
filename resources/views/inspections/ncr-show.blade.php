@@ -21,6 +21,8 @@
                 <div class="whitespace-pre-line text-slate-800">{{ $ncr->description }}</div>
             </x-ui.card>
 
+            @include('site-photos._card')
+
             @if ($ncr->root_cause || $ncr->corrective_action || $ncr->preventive_action || $ncr->resolution)
                 <x-ui.card title="Phân tích và xử lý">
                     <div class="space-y-4">
@@ -55,12 +57,17 @@
                 };
             @endphp
 
-            @if ($nextStatus !== null)
+            {{-- OWN-2026-024 S0.19: its assignee moves a defect forward; the project's manager or the Owner closes it. --}}
+            @if ($nextStatus !== null && ($nextStatus === 'closed' ? $mayClose : $mayUpdate))
                 <x-ui.card :title="$nextLabel">
-                    @if ($errors->any())
+                    {{-- Photo errors are shown at the photos. --}}
+                    @php
+                        $formErrors = collect($errors->getMessages())->reject(fn ($messages, $field) => str_starts_with($field, 'photo'))->flatten();
+                    @endphp
+                    @if ($formErrors->isNotEmpty())
                         <div class="operator-error-list">
                             <ul class="space-y-1 text-sm">
-                                @foreach ($errors->all() as $error)
+                                @foreach ($formErrors as $error)
                                     <li>{{ $error }}</li>
                                 @endforeach
                             </ul>
@@ -91,6 +98,25 @@
                 </x-ui.card>
             @endif
 
+            @if ($mayAssign && $ncr->status !== 'closed')
+                <x-ui.card title="Người xử lý">
+                    <form method="POST" action="{{ route('operator.inspections.ncrs.update-assignee', ['inspection' => $inspectionId, 'ncr' => $ncr->id]) }}" class="space-y-4">
+                        @csrf
+                        <div class="operator-field">
+                            <label for="assigned_to">Giao cho</label>
+                            <select id="assigned_to" name="assigned_to" class="operator-select" required>
+                                <option value="">Chọn người xử lý</option>
+                                @foreach ($assignees as $assignee)
+                                    <option value="{{ $assignee->id }}" @selected((string) old('assigned_to', $ncr->assigned_to) === (string) $assignee->id)>{{ $assignee->name }}</option>
+                                @endforeach
+                            </select>
+                            @error('assigned_to')<span class="text-sm text-rose-600">{{ $message }}</span>@enderror
+                        </div>
+                        <button type="submit" class="operator-button operator-button-secondary">Lưu người xử lý</button>
+                    </form>
+                </x-ui.card>
+            @endif
+
             <x-ui.card title="Task CAPA">
                 <div class="space-y-4">
                     @forelse ($ncr->capaTasks as $capaTask)
@@ -102,7 +128,7 @@
                         <p class="text-sm text-slate-600">Chưa có task CAPA cho NCR này.</p>
                     @endforelse
 
-                    @if ($ncr->status !== 'closed')
+                    @if ($ncr->status !== 'closed' && $mayOpenTask)
                         <form method="POST" action="{{ route('operator.inspections.ncrs.capa-tasks.store', ['inspection' => $inspectionId, 'ncr' => $ncr->id]) }}">
                             @csrf
                             <button type="submit" class="operator-button operator-button-secondary">Tạo task CAPA</button>
@@ -120,8 +146,8 @@
                     <x-ui.field-value label="Phiên kiểm định" :value="$ncr->inspection?->title" />
                     <x-ui.field-value label="Người tạo" :value="$ncr->creator?->name" />
                     <x-ui.field-value label="Giao cho" :value="$ncr->assignee?->name ?? 'Chưa giao'" />
-                    <x-ui.field-value label="Ngày tạo" :value="optional($ncr->created_at)->format('d/m/Y H:i')" />
-                    <x-ui.field-value label="Ngày khắc phục" :value="optional($ncr->resolved_at)->format('d/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày tạo" :value="\App\Support\SiteTime::format($ncr->created_at, 'd/m/Y H:i')" />
+                    <x-ui.field-value label="Ngày khắc phục" :value="\App\Support\SiteTime::format($ncr->resolved_at, 'd/m/Y H:i')" />
                 </div>
             </x-ui.card>
         </div>

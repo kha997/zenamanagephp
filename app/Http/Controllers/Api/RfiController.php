@@ -14,6 +14,10 @@ use App\Models\UserRoleProject;
 use App\Services\RfiEscalationService;
 use App\Services\RfiLifecycleService;
 use App\Services\ZenaAuditLogger;
+use App\Support\DashboardProjectScope;
+use App\Support\ProjectRecordNumber;
+use App\Support\SiteTime;
+use App\Support\VisibleRecordScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +25,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 class RfiController extends ApiBaseController
 {
@@ -101,14 +107,15 @@ class RfiController extends ApiBaseController
 
             /** @var \App\Models\User $user */
             $validator = Validator::make($request->all(), [
-                'project_id' => 'required|exists:projects,id',
+                'project_id' => 'required|string',
                 'title' => 'required|string|max:255',
                 'subject' => 'nullable|string|max:255',
                 'question' => 'nullable|string',
                 'description' => 'required|string',
                 'priority' => 'required|in:low,medium,high,urgent',
-                'due_date' => 'nullable|date|after:today',
-                'assigned_to' => 'nullable|exists:users,id',
+                'due_date' => 'nullable|date|after:' . SiteTime::today()->toDateString(),
+                'assigned_to' => ['nullable', $this->companyUser()],
+                'asked_by' => ['nullable', $this->companyUser()],
                 'location' => 'nullable|string|max:255',
                 'drawing_reference' => 'nullable|string|max:255',
             ]);
@@ -123,12 +130,12 @@ class RfiController extends ApiBaseController
                 return $this->notFound('Project not found');
             }
 
-            $rfi = Rfi::create([
+            $rfi = ProjectRecordNumber::rfi((string) $project->id, fn (string $number): Rfi => Rfi::create([
                 'tenant_id' => $this->tenantId(),
                 'project_id' => $project->id,
                 'subject' => $request->input('subject', $request->input('title')),
                 'question' => $request->input('question', $request->input('description')),
-                'asked_by' => $request->input('asked_by', $user->id),
+                'asked_by' => $request->input('asked_by') ?: $user->id,
                 'title' => $request->input('title'),
                 'description' => $request->input('description'),
                 'priority' => $request->input('priority'),
@@ -138,8 +145,8 @@ class RfiController extends ApiBaseController
                 'drawing_reference' => $request->input('drawing_reference'),
                 'status' => 'open',
                 'created_by' => $user->id,
-                'rfi_number' => $this->generateRfiNumber($request->input('project_id')),
-            ]);
+                'rfi_number' => $number,
+            ]));
 
             $rfi->load(['project:id,name', 'createdBy:id,name', 'assignedTo:id,name']);
 
@@ -152,6 +159,7 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            app(\App\Services\SiteWorkNotices::class)->rfiAssigned((string) $rfi->id, (string) $user->id);
 
             return $this->successResponse($rfi, 'RFI created successfully', 201);
         } catch (\Exception $e) {
@@ -208,7 +216,7 @@ class RfiController extends ApiBaseController
                 'description' => 'sometimes|string',
                 'priority' => 'sometimes|in:low,medium,high,urgent',
                 'due_date' => 'nullable|date',
-                'assigned_to' => 'nullable|exists:users,id',
+                'assigned_to' => ['nullable', $this->companyUser()],
                 'location' => 'nullable|string|max:255',
                 'drawing_reference' => 'nullable|string|max:255',
                 'status' => 'sometimes|in:' . implode(',', $this->allowedNonTerminalStatusValuesForUpdate()),
@@ -218,6 +226,7 @@ class RfiController extends ApiBaseController
                 return $this->validationError($validator->errors());
             }
 
+            $assigneeBefore = (string) $rfi->getAttribute('assigned_to');
             $rfi->update($request->only([
                 'title', 'subject', 'question', 'description', 'priority', 'due_date',
                 'assigned_to', 'location', 'drawing_reference', 'status',
@@ -234,6 +243,9 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            if ((string) $rfi->getAttribute('assigned_to') !== $assigneeBefore) {
+                app(\App\Services\SiteWorkNotices::class)->rfiAssigned((string) $rfi->id, (string) $user->id);
+            }
 
             return $this->successResponse($rfi, 'RFI updated successfully');
         } catch (ModelNotFoundException $e) {
@@ -295,7 +307,7 @@ class RfiController extends ApiBaseController
             $rfi = $this->rfiForTenant($id);
 
             $validator = Validator::make($request->all(), [
-                'assigned_to' => 'required|exists:users,id',
+                'assigned_to' => ['required', $this->companyUser()],
                 'notes' => 'nullable|string',
             ]);
 
@@ -303,6 +315,7 @@ class RfiController extends ApiBaseController
                 return $this->validationError($validator->errors());
             }
 
+            $assigneeBefore = (string) $rfi->getAttribute('assigned_to');
             $rfi->update([
                 'assigned_to' => $request->input('assigned_to'),
                 'status' => 'in_progress',
@@ -321,6 +334,9 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            if ((string) $rfi->getAttribute('assigned_to') !== $assigneeBefore) {
+                app(\App\Services\SiteWorkNotices::class)->rfiAssigned((string) $rfi->id, (string) $user->id);
+            }
 
             return $this->successResponse($rfi, 'RFI assigned successfully');
         } catch (ModelNotFoundException $e) {
@@ -379,6 +395,7 @@ class RfiController extends ApiBaseController
                 $rfi->project_id,
                 $this->tenantId()
             );
+            app(\App\Services\SiteWorkNotices::class)->rfiAnswered((string) $rfi->id, (string) $user->id);
 
             return $this->successResponse($rfi, 'RFI response submitted successfully');
         } catch (ModelNotFoundException $e) {
@@ -460,7 +477,8 @@ class RfiController extends ApiBaseController
 
             $validator = Validator::make($request->all(), [
                 'escalation_reason' => 'required|string',
-                'escalated_to' => 'required|exists:users,id',
+                // OWN-2026-024 S0.55: a missing person is answered below, like a person of another company.
+                'escalated_to' => 'required|string',
             ]);
 
             if ($validator->fails()) {
@@ -515,7 +533,11 @@ class RfiController extends ApiBaseController
             }
 
             /** @var \App\Models\User $user */
-            $rfi = $this->rfiForTenant($id);
+            // Whoever the RFI was escalated to may resolve it, also from outside the project; anybody else must see the project.
+            $rfi = $this->rfiForTenant($id, null, false);
+            if ($rfi->escalated_to !== $user->id) {
+                $rfi = $this->rfiForTenant($id);
+            }
 
             if (!$this->userIsActive($user)) {
                 return $this->errorResponse('Deactivated users cannot resolve escalations', 403);
@@ -610,26 +632,6 @@ class RfiController extends ApiBaseController
         }
     }
 
-    /**
-     * Generate unique RFI number.
-     */
-    private function generateRfiNumber(string $projectId): string
-    {
-        return DB::transaction(function () use ($projectId): string {
-            $project = Project::find($projectId);
-            $projectCode = $project ? strtoupper(substr($project->name, 0, 3)) : 'PRJ';
-
-            $lastRfi = Rfi::where('project_id', $projectId)
-                ->orderBy('created_at', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            $sequence = $lastRfi ? (int) substr($lastRfi->rfi_number, -4) + 1 : 1;
-
-            return $projectCode . '-RFI-' . str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-        });
-    }
-
     private function tenantId(): string
     {
         $tenantId = request()->attributes->get('tenant_id');
@@ -645,7 +647,7 @@ class RfiController extends ApiBaseController
         return (string) $tenantId;
     }
 
-    private function rfiQuery(array $relations = null): Builder
+    private function rfiQuery(array $relations = null, bool $visibleOnly = true): Builder
     {
         $relations ??= [
             'project:id,name',
@@ -653,19 +655,32 @@ class RfiController extends ApiBaseController
             'assignedTo:id,name',
         ];
 
-        return Rfi::with($relations)->where('tenant_id', $this->tenantId());
+        $query = Rfi::with($relations)->where('tenant_id', $this->tenantId());
+        if ($visibleOnly) {
+            VisibleRecordScope::listRfis($query, Auth::user());
+        }
+
+        return $query;
     }
 
-    private function rfiForTenant(string $id, array $relations = null): Rfi
+    private function rfiForTenant(string $id, array $relations = null, bool $visibleOnly = true): Rfi
     {
-        return $this->rfiQuery($relations)->where('id', $id)->firstOrFail();
+        return $this->rfiQuery($relations, $visibleOnly)->where('id', $id)->firstOrFail();
     }
 
+    /** A project the user may not see is answered like a missing one (OWN-2026-024 S0.42). */
     private function projectForTenant(string $projectId): ?Project
     {
         return Project::where('id', $projectId)
             ->where('tenant_id', $this->tenantId())
+            ->whereIn('id', DashboardProjectScope::idsFor(Auth::user()))
             ->first();
+    }
+
+    /** A person of the same company; anybody else is refused like an unknown id (OWN-2026-024 S0.42). */
+    private function companyUser(): Exists
+    {
+        return Rule::exists('users', 'id')->where('tenant_id', $this->tenantId());
     }
 
     private function userIsActive(User $user): bool

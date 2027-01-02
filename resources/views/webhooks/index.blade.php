@@ -58,7 +58,7 @@
                         <td class="text-sm text-slate-600 max-w-xs truncate">{{ $endpoint->url }}</td>
                         <td class="text-sm text-slate-600">{{ implode(', ', (array) $endpoint->event_keys) }}</td>
                         <td><x-ui.status-badge :status="$endpoint->is_active ? 'active' : 'inactive'" /></td>
-                        <td class="text-sm text-slate-600">{{ optional($endpoint->last_delivered_at)->format('d/m/Y H:i') ?? '—' }}</td>
+                        <td class="text-sm text-slate-600">{{ \App\Support\SiteTime::format($endpoint->last_delivered_at, 'd/m/Y H:i') ?? '—' }}</td>
                         <td class="text-sm text-slate-600">{{ $endpoint->failure_count }}</td>
                         <td>
                             <div class="flex flex-wrap items-center gap-3">

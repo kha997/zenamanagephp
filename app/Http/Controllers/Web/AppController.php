@@ -7,6 +7,7 @@ use App\Models\EventRecord;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -27,7 +28,7 @@ class AppController extends Controller
             'completedToday' => Task::query()
                 ->where('tenant_id', $tenantId)
                 ->where('status', 'done')
-                ->whereDate('updated_at', now()->toDateString())
+                ->whereBetween('updated_at', SiteTime::dayBounds(SiteTime::today()))
                 ->count(),
             'teamMembers' => User::query()->where('tenant_id', $tenantId)->count(),
             'projects' => Project::query()->where('tenant_id', $tenantId)->count(),
@@ -38,13 +39,17 @@ class AppController extends Controller
 
         return view('app.dashboard', [
             'dashboardStats' => $dashboardStats,
+            // OWN-2026-024 S0.6: only projects this user leads or takes part in; the Owner sees all.
             'recentProjects' => Project::query()
                 ->where('tenant_id', $tenantId)
+                ->whereIn('id', \App\Support\DashboardProjectScope::ids($this->viewer()))
                 ->orderByDesc('updated_at')
                 ->limit(5)
                 ->get(['id', 'tenant_id', 'name', 'code', 'status', 'progress']),
+            // OWN-2026-024 S0.6 (Owner OK): activity of this user's projects, or with no project; the Owner sees all.
             'recentEvents' => EventRecord::query()
                 ->where('tenant_id', $tenantId)
+                ->where(fn ($q) => $q->whereNull('project_id')->orWhereIn('project_id', \App\Support\DashboardProjectScope::ids($this->viewer())))
                 ->with('actor:id,name')
                 ->orderByDesc('occurred_at')
                 ->limit(8)
@@ -52,13 +57,26 @@ class AppController extends Controller
         ]);
     }
 
+    /** OWN-2026-024 S0.5: the signed-in user (the route requires auth); used for the project scope of the pages. */
+    private function viewer(): User
+    {
+        $user = Auth::user();
+        if (!$user instanceof User) {
+            abort(401);
+        }
+
+        return $user;
+    }
+
     public function projects()
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): only the projects this user leads or takes part in; the Owner sees all.
         $projects = Project::query()
             ->where('tenant_id', $tenantId)
             ->with('latestBaseline')
+            ->whereIn('id', \App\Support\DashboardProjectScope::ids($this->viewer()))
             ->orderByDesc('updated_at')
             ->get(['id', 'tenant_id', 'name', 'code', 'status', 'progress', 'start_date', 'end_date', 'budget_total']);
 
@@ -81,9 +99,15 @@ class AppController extends Controller
             $assignedTo = '';
         }
 
-        $tasksQuery = Task::query()
-            ->where('tenant_id', $tenantId)
-            ->with(['project:id,tenant_id,name,code', 'assignee:id,name'])
+        // OWN-2026-024 S0.5 (Owner "Chọn W1"): only tasks of the projects this user leads or takes part in; the Owner sees all.
+        // Owner "Chọn T1": plus any task assigned to this user (assigned_to, assignee_id or a task_assignments assignee row), even in a
+        // project the user no longer leads or takes part in.
+        $tasksQuery = \App\Support\VisibleTaskScope::apply(
+            Task::query()
+                ->where('tenant_id', $tenantId)
+                ->with(['project:id,tenant_id,name,code', 'assignee:id,name']),
+            $this->viewer()
+        )
             ->orderByDesc('updated_at')
             ->limit(200);
 
@@ -102,11 +126,11 @@ class AppController extends Controller
     {
         $tenantId = (string) Auth::user()?->tenant_id;
 
-        $tasks = Task::query()
-            ->where('tenant_id', $tenantId)
+        // OWN-2026-024 S0.6: tasks of this user's projects plus tasks really assigned to it (T1); the Owner sees all.
+        $tasks = \App\Support\VisibleTaskScope::apply(Task::query()->where('tenant_id', $tenantId), $this->viewer())
             ->whereNotNull('end_date')
-            ->whereDate('end_date', '>=', now()->toDateString())
-            ->whereDate('end_date', '<=', now()->addDays(30)->toDateString())
+            ->whereDate('end_date', '>=', SiteTime::today()->toDateString())
+            ->whereDate('end_date', '<=', SiteTime::today()->addDays(30)->toDateString())
             ->with('project:id,tenant_id,name,code')
             ->orderBy('end_date')
             ->get(['id', 'tenant_id', 'project_id', 'name', 'title', 'status', 'end_date']);

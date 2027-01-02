@@ -15,7 +15,7 @@
         <div class="space-y-4 p-4 text-sm">
             <dl class="grid max-w-xl grid-cols-2 gap-2">
                 <dt class="text-slate-600">Mã công ty (slug)</dt><dd><code>{{ $tenant->slug }}</code></dd>
-                <dt class="text-slate-600">Ngày tạo</dt><dd>{{ optional($tenant->created_at)->format('d/m/Y') }}</dd>
+                <dt class="text-slate-600">Ngày tạo</dt><dd>{{ \App\Support\SiteTime::format($tenant->created_at, 'd/m/Y') }}</dd>
                 <dt class="text-slate-600">Tài khoản</dt><dd>{{ $activeUsers }} đang hoạt động / {{ $totalUsers }}</dd>
             </dl>
             <form method="POST" action="{{ route('app.admin.company.update') }}" class="grid max-w-xl gap-3" data-testid="company-form">

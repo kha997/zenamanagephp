@@ -7,6 +7,7 @@ namespace App\Services\Payroll;
 use App\Models\AuditLog;
 use App\Models\Payroll\StaffMember;
 use App\Models\User;
+use App\Support\SiteTime;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -123,7 +124,7 @@ class StaffService
             'annual_bonus_estimate' => number_format((float) $bonus, 2, '.', ''),
             'start_date' => $start,
             'end_date' => $end,
-            'is_active' => $end === null || $end >= now()->toDateString(),
+            'is_active' => $end === null || $end >= SiteTime::today()->toDateString(),
         ];
     }
 

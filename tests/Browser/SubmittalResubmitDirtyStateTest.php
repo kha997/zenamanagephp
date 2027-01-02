@@ -24,9 +24,9 @@ class SubmittalResubmitDirtyStateTest extends DuskTestCase
             $tenant,
             ['password' => \Illuminate\Support\Facades\Hash::make('password')],
             ['admin'],
-            ['submittal.view', 'submittal.edit', 'submittal.submit']
+            ['submittal.view', 'submittal.edit', 'submittal.submit', 'project.view'] // OWN-2026-024 S0.42 fixture: the user is the project's PM and sees it
         );
-        $project = Project::factory()->create(['tenant_id' => (string) $tenant->id]);
+        $project = Project::factory()->create(['tenant_id' => (string) $tenant->id, 'pm_id' => (string) $user->id]);
 
         $submittal = Submittal::query()->create([
             'id' => (string) Str::ulid(),
@@ -60,13 +60,13 @@ class SubmittalResubmitDirtyStateTest extends DuskTestCase
             $browser->loginAs($user)
                 ->visit(route('operator.submittals.show', $submittal->id))
                 ->assertVisible('#resubmit-button')
-                ->assertNotDisabled('#resubmit-button')
+                ->assertEnabled('#resubmit-button')
                 ->type('#title', ' edited')
                 ->assertDisabled('#resubmit-button')
                 ->assertVisible('#unsaved-changes-warning')
                 ->press('Lưu thay đổi')
                 ->waitForRoute('operator.submittals.show', $submittal->id)
-                ->assertNotDisabled('#resubmit-button');
+                ->assertEnabled('#resubmit-button');
         });
     }
 }
